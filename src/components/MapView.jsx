@@ -27,8 +27,10 @@ function MapBoundsReporter({ onChange }) {
   const report = useCallback(() => {
     const bounds = map.getBounds();
     onChange({
-      south: bounds.getSouth(), west: bounds.getWest(),
-      north: bounds.getNorth(), east: bounds.getEast()
+      south: bounds.getSouth(),
+      west: bounds.getWest(),
+      north: bounds.getNorth(),
+      east: bounds.getEast()
     }, map.getZoom());
   }, [map, onChange]);
   useMapEvents({ moveend: report, zoomend: report });
@@ -39,41 +41,42 @@ function MapBoundsReporter({ onChange }) {
 function MapClick({ pickMode, onPick }) {
   useMapEvents({
     click(event) {
-      if (pickMode) onPick({ lat: Number(event.latlng.lat.toFixed(6)), lng: Number(event.latlng.lng.toFixed(6)) });
+      if (pickMode) {
+        onPick({
+          lat: Number(event.latlng.lat.toFixed(6)),
+          lng: Number(event.latlng.lng.toFixed(6))
+        });
+      }
     }
   });
   return null;
 }
 
 function markerIcon(status, active) {
-  const tone = status === 'both' ? 'both' : status === 'visited' ? 'visited' : 'empty';
   return L.divIcon({
     className: 'leaflet-our-marker-wrap',
-    html: `<div class="our-marker ${tone} ${active ? 'active' : ''}"><span>✦</span></div>`,
-    iconSize: [30, 38],
-    iconAnchor: [15, 34]
+    html: `<div class="our-marker ${status} ${active ? 'active' : ''}"><span>•</span></div>`,
+    iconSize: [34, 42],
+    iconAnchor: [17, 37]
   });
 }
 
-const osmCandidateIcon = L.divIcon({
+const candidateIcon = L.divIcon({
   className: 'osm-candidate-wrap',
   html: '<div class="osm-candidate-marker"><span>🍟</span></div>',
   iconSize: [38, 38],
   iconAnchor: [19, 19]
 });
 
-export default function MapView({ restaurants, visits, members, selectedId, onSelect, pickMode, onPick }) {
-  const center = [60, 100];
+export default function MapView({ restaurants, visits, members, currentUserId, selectedId, onSelect, pickMode, onPick }) {
   const selectedPlace = restaurants.find(item => item.id === selectedId);
   const [bounds, setBounds] = useState(null);
-  const [zoom, setZoom] = useState(3);
-  const [searchMessage, setSearchMessage] = useState('');
+  const [zoom, setZoom] = useState(4);
   const [query, setQuery] = useState('');
-  const [locationQuery, setLocationQuery] = useState('');
-  const [locationResults, setLocationResults] = useState([]);
-  const [geocodeLoading, setGeocodeLoading] = useState(false);
   const [osmCandidates, setOsmCandidates] = useState([]);
   const [osmLoading, setOsmLoading] = useState(false);
+  const [reverseLoading, setReverseLoading] = useState(false);
+  const [searchMessage, setSearchMessage] = useState('');
   const [flyCenter, setFlyCenter] = useState(null);
 
   const onBoundsChange = useCallback((nextBounds, nextZoom) => {
@@ -83,13 +86,11 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
 
   useEffect(() => {
     if (pickMode) {
-      setSearchMessage('Перемести карту к нужному городу, приблизь район и нажми «Найти здесь».');
+      setSearchMessage('Приблизь карту к району и нажми «Найти маки здесь» или выбери точку вручную.');
     } else {
-      setSearchMessage('');
       setQuery('');
-      setLocationQuery('');
-      setLocationResults([]);
       setOsmCandidates([]);
+      setSearchMessage('');
     }
   }, [pickMode]);
 
@@ -97,111 +98,121 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
     place.source && place.source_id ? `${place.source}:${place.source_id}` : ''
   )), [restaurants]);
 
-  const filteredOsmCandidates = useMemo(() => {
+  const filteredCandidates = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('ru');
-    return osmCandidates.filter(place => {
-      if (!term) return true;
-      return [place.name, place.address, place.city, place.region]
-        .some(value => String(value || '').toLocaleLowerCase('ru').includes(term));
-    });
+    if (!term) return osmCandidates;
+    return osmCandidates.filter(place =>
+      [place.name, place.address, place.city, place.region]
+        .some(value => String(value || '').toLocaleLowerCase('ru').includes(term))
+    );
   }, [osmCandidates, query]);
 
-  const searchLocation = useCallback(async () => {
-    const term = locationQuery.trim();
-    if (term.length < 2) {
-      setSearchMessage('Введи название города или района.');
-      return;
-    }
-    setGeocodeLoading(true);
-    setLocationResults([]);
-    setSearchMessage('');
+  const completePick = useCallback(async place => {
+    const selected = { ...place };
+    if (selected.lat == null || selected.lng == null) return;
+    setReverseLoading(true);
+    setSearchMessage('Определяем адрес…');
     try {
-      const response = await fetch(`/api/geocode?q=${encodeURIComponent(term)}`);
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Не удалось найти это место');
-      const results = Array.isArray(payload.results) ? payload.results : [];
-      setLocationResults(results);
-      if (!results.length) setSearchMessage('Место не найдено. Попробуй другое написание.');
-    } catch (error) {
-      setSearchMessage(error.message || 'Поиск города временно недоступен.');
+      if (!selected.address || !selected.city) {
+        const params = new URLSearchParams({ lat: String(selected.lat), lon: String(selected.lng) });
+        const response = await fetch(`/api/reverse?${params.toString()}`);
+        if (response.ok) {
+          const payload = await response.json();
+          selected.address = selected.address || payload.address || '';
+          selected.city = selected.city || payload.city || '';
+          selected.region = selected.region || payload.region || '';
+          selected.osm_type = selected.osm_type || payload.osm_type || '';
+          selected.osm_id = selected.osm_id || payload.osm_id || '';
+        }
+      }
+    } catch {
+      // A point can still be saved by its coordinates if reverse geocoding is unavailable.
     } finally {
-      setGeocodeLoading(false);
+      setReverseLoading(false);
     }
-  }, [locationQuery]);
+    onPick({
+      ...selected,
+      name: selected.name || 'Вкусно — и точка',
+      source: selected.source || (selected.osm_id ? 'osm' : 'manual'),
+      source_id: selected.source_id || (selected.osm_id
+        ? `${selected.osm_type || 'node'}:${selected.osm_id}`
+        : `coord:${Number(selected.lat).toFixed(5)}:${Number(selected.lng).toFixed(5)}`)
+    });
+  }, [onPick]);
 
-  const chooseLocation = useCallback(place => {
-    setFlyCenter([Number(place.lat), Number(place.lng)]);
-    setLocationQuery(place.name);
-    setLocationResults([]);
-    setOsmCandidates([]);
-    setSearchMessage(`Карта перемещена: ${place.label || place.name}. Теперь нажми «Найти здесь».`);
-  }, []);
+  const handleMapPick = useCallback(point => {
+    completePick({ ...point, name: 'Вкусно — и точка', source: 'manual' });
+  }, [completePick]);
 
   const findOsmRestaurants = useCallback(async () => {
     if (!bounds || zoom < 11) {
-      setSearchMessage('Приблизь карту до города или района — тогда можно искать рестораны в этой области.');
+      setSearchMessage('Приблизь карту до района, чтобы искать рестораны поблизости.');
       return;
     }
     setOsmLoading(true);
     setSearchMessage('');
     try {
       const params = new URLSearchParams({
-        south: bounds.south.toFixed(5), west: bounds.west.toFixed(5),
-        north: bounds.north.toFixed(5), east: bounds.east.toFixed(5)
+        south: bounds.south.toFixed(5),
+        west: bounds.west.toFixed(5),
+        north: bounds.north.toFixed(5),
+        east: bounds.east.toFixed(5)
       });
       const response = await fetch(`/api/places?${params.toString()}`);
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Не удалось найти рестораны в OpenStreetMap');
+      if (!response.ok) throw new Error(payload.error || 'Поиск временно недоступен');
       const places = Array.isArray(payload.places) ? payload.places : [];
       setOsmCandidates(places);
       setSearchMessage(places.length
-        ? `Найдено ${places.length} точек в этой области. Выбери ресторан в списке или нажми на метку карты.`
-        : 'В этой области OpenStreetMap пока не содержит отмеченных ресторанов сети. Можно открыть официальную карту или выбрать точку вручную.');
+        ? `Найдено точек: ${places.length}. Нажми на ресторан в списке или на метку.`
+        : 'В этой области OSM пока не содержит отмеченных ресторанов сети. Можно поставить точку вручную.');
     } catch (error) {
-      setSearchMessage(error.message || 'Поиск OpenStreetMap временно недоступен. Попробуй ещё раз.');
+      setSearchMessage(error.message || 'Не удалось связаться с OpenStreetMap.');
     } finally {
       setOsmLoading(false);
     }
   }, [bounds, zoom]);
 
   const selectOsmPlace = useCallback(place => {
-    if (place.lat == null || place.lng == null) return;
     setFlyCenter([Number(place.lat), Number(place.lng)]);
-    onPick({
+    completePick({
       ...place,
       source: 'osm',
       source_id: `${place.osm_type || 'node'}:${place.osm_id}`
     });
-  }, [onPick]);
+  }, [completePick]);
 
   const locateMe = useCallback(() => {
     if (!navigator.geolocation) {
-      setSearchMessage('Геолокация не поддерживается этим браузером.');
+      setSearchMessage('Этот браузер не поддерживает определение местоположения.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
       position => {
         setFlyCenter([position.coords.latitude, position.coords.longitude]);
-        setSearchMessage('Карта перемещена к твоему местоположению. Нажми «Найти здесь», чтобы загрузить рестораны рядом.');
+        setSearchMessage('Переместил карту к тебе. Приблизь район и нажми «Найти маки здесь».');
       },
-      () => setSearchMessage('Не удалось определить местоположение. Разреши доступ к геолокации в браузере.'),
+      () => setSearchMessage('Разреши доступ к местоположению в настройках браузера.'),
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
     );
   }, []);
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'}>
-    <MapContainer center={center} zoom={3} minZoom={2} maxZoom={19} scrollWheelZoom preferCanvas>
+    <MapContainer center={[58, 50]} zoom={4} minZoom={2} maxZoom={19} scrollWheelZoom preferCanvas>
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <MapBoundsReporter onChange={onBoundsChange} />
-      <MapClick pickMode={pickMode} onPick={onPick} />
+      <MapClick pickMode={pickMode} onPick={handleMapPick} />
       <ChangeView place={selectedPlace} />
       <FlyToCenter center={flyCenter} />
-      {restaurants.filter(item => item.lat != null && item.lng != null).map(place => {
-        const ids = new Set(visits.filter(v => v.restaurant_id === place.id).map(v => v.user_id));
-        const status = ids.size > 1 ? 'both' : ids.size ? 'visited' : 'empty';
+
+      {restaurants.filter(place => place.lat != null && place.lng != null).map(place => {
+        const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
+        const mine = placeVisits.some(visit => visit.user_id === currentUserId);
+        const friend = placeVisits.some(visit => visit.user_id !== currentUserId);
+        const status = mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'empty';
         return <Marker
           key={place.id}
           position={[Number(place.lat), Number(place.lng)]}
@@ -209,11 +220,12 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
           eventHandlers={{ click: () => onSelect(place.id) }}
         />;
       })}
-      {pickMode && filteredOsmCandidates.map(place =>
+
+      {pickMode && filteredCandidates.map(place =>
         <Marker
           key={`osm-${place.osm_type}-${place.osm_id}`}
           position={[Number(place.lat), Number(place.lng)]}
-          icon={osmCandidateIcon}
+          icon={candidateIcon}
           eventHandlers={{ click: event => {
             L.DomEvent.stopPropagation(event.originalEvent);
             selectOsmPlace(place);
@@ -224,28 +236,8 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
 
     {pickMode && <div className="map-picker-panel">
       <div className="map-picker-heading">
-        <div><b>Выбрать ресторан</b><small>OpenStreetMap · точки в видимой области карты</small></div>
-        <span className="map-picker-count">{osmCandidates.length ? osmCandidates.length.toLocaleString('ru-RU') : '—'}</span>
-      </div>
-      <div className="map-city-search">
-        <MapPin size={15} />
-        <input value={locationQuery} onChange={event => setLocationQuery(event.target.value)}
-          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); searchLocation(); } }}
-          placeholder="Найти город или район…" />
-        <button type="button" onClick={searchLocation} disabled={geocodeLoading} aria-label="Найти место">
-          {geocodeLoading ? <LoaderCircle className="spin" size={15} /> : <Search size={15} />}
-        </button>
-      </div>
-      {locationResults.length > 0 && <div className="map-picker-results map-location-results">
-        {locationResults.map(place => <button type="button" key={place.id} className="map-picker-result"
-          onClick={() => chooseLocation(place)}>
-          <span className="map-picker-result-icon"><MapPin size={15} /></span>
-          <span className="map-picker-result-copy"><b>{place.name}</b><small>{place.label}</small></span>
-          <span className="map-picker-result-status">Перейти</span>
-        </button>)}
-      </div>}
-      <div className="map-picker-message">
-        Каталог сети отвечает HTTP 403 для сторонних приложений. Поэтому точки ищем в OpenStreetMap; там могут быть не все рестораны.
+        <div><b>Добавить ресторан</b><small>Найди точку в OpenStreetMap или выбери её вручную</small></div>
+        <span className="map-picker-count">{osmCandidates.length || ''}</span>
       </div>
       <div className="map-city-search">
         <Search size={15} />
@@ -253,37 +245,38 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
         {query && <button type="button" onClick={() => setQuery('')} aria-label="Очистить фильтр">×</button>}
       </div>
       <div className="map-picker-results">
-        {osmLoading && <div className="map-picker-empty"><LoaderCircle className="spin" size={18} /> Ищем рестораны в OpenStreetMap…</div>}
-        {!osmLoading && osmCandidates.length === 0 && <div className="map-picker-empty">Приблизь карту к городу или району и нажми «Найти здесь».</div>}
-        {!osmLoading && osmCandidates.length > 0 && filteredOsmCandidates.length === 0 && <div className="map-picker-empty">По этому фильтру ничего не найдено.</div>}
-        {!osmLoading && filteredOsmCandidates.slice(0, 60).map(place => {
+        {osmLoading && <div className="map-picker-empty"><LoaderCircle className="spin" size={18} /> Ищем рестораны…</div>}
+        {!osmLoading && osmCandidates.length === 0 && <div className="map-picker-empty">Приблизь карту до нужного района и нажми «Найти маки здесь».</div>}
+        {!osmLoading && osmCandidates.length > 0 && filteredCandidates.length === 0 && <div className="map-picker-empty">Ничего не найдено по этому фильтру.</div>}
+        {!osmLoading && filteredCandidates.slice(0, 50).map(place => {
           const osmId = `${place.osm_type || 'node'}:${place.osm_id}`;
           const alreadyAdded = existingKeys.has(`osm:${osmId}`);
           return <button type="button" key={osmId} className={`map-picker-result ${alreadyAdded ? 'already-added' : ''}`}
             onClick={() => !alreadyAdded && selectOsmPlace(place)} disabled={alreadyAdded}>
             <span className="map-picker-result-icon"><Store size={15} /></span>
-            <span className="map-picker-result-copy"><b>{place.name}</b><small>{[place.city, place.address, place.region].filter(Boolean).join(' · ') || 'Адрес не указан'}</small></span>
-            {alreadyAdded ? <span className="map-picker-result-status">В вашей карте</span> : <span className="map-picker-result-add">+</span>}
+            <span className="map-picker-result-copy"><b>{place.name}</b><small>{[place.address, place.city, place.region].filter(Boolean).join(' · ') || 'Адрес уточняется по карте'}</small></span>
+            {alreadyAdded ? <span className="map-picker-result-status">Уже есть</span> : <span className="map-picker-result-add">+</span>}
           </button>;
         })}
-        {!osmLoading && filteredOsmCandidates.length > 60 && <div className="map-picker-empty">Показаны первые 60 результатов. Уточни поиск.</div>}
+        {!osmLoading && filteredCandidates.length > 50 && <div className="map-picker-empty">Показаны первые 50 результатов. Уточни поиск.</div>}
       </div>
       {searchMessage && <div className="map-picker-message">{searchMessage}</div>}
       <div className="map-picker-bottom">
-        <button className="map-picker-secondary" onClick={locateMe} type="button"><MapPinned size={14} /> Рядом со мной</button>
+        <button className="map-picker-secondary" onClick={locateMe} type="button"><MapPinned size={14} /> Моё местоположение</button>
         <button className="map-picker-secondary" onClick={findOsmRestaurants} type="button" disabled={osmLoading || zoom < 11}>
           {osmLoading ? <LoaderCircle size={14} className="spin" /> : <Search size={14} />}
-          Найти здесь
+          Найти маки здесь
         </button>
       </div>
-      <a className="map-picker-official-link" href="https://vkusnoitochka.ru/restaurants" target="_blank" rel="noreferrer">Открыть официальную карту сети ↗</a>
+      {reverseLoading && <div className="map-picker-message"><LoaderCircle className="spin" size={14} /> Определяем адрес выбранной точки…</div>}
+      <a className="map-picker-official-link" href="https://vkusnoitochka.ru/restaurants" target="_blank" rel="noreferrer">Официальная карта сети ↗</a>
     </div>}
 
-    {pickMode && <div className="map-pick-hint"><MousePointer2 size={15} /> Выбери ресторан в списке или нажми на 🍟-метку. Для ручной точки — клик по карте.</div>}
+    {pickMode && <div className="map-pick-hint"><MousePointer2 size={15} /> Нажми на карту, чтобы выбрать точку</div>}
     {!pickMode && <div className="map-legend">
-      <span><i className="legend-dot visited" /> Отмечено</span>
-      <span><i className="legend-dot both" /> Были оба</span>
-      <span><i className="legend-dot empty" /> Ещё нет</span>
+      <span><i className="legend-dot mine" /> Мои</span>
+      <span><i className="legend-dot friend" /> Друга</span>
+      <span><i className="legend-dot both" /> Общие</span>
     </div>}
     <div className="map-brand"><MapPin size={13} /> OPENSTREETMAP</div>
   </div>;
