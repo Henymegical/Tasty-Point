@@ -1,10 +1,25 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
-const supabaseKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY)?.trim();
+// Public browser configuration only. Never read or expose SUPABASE_SECRET_KEY here.
+const supabaseUrl = (
+  import.meta.env.SUPABASE_URL ||
+  import.meta.env.NEXT_PUBLIC_SUPABASE_URL ||
+  import.meta.env.VITE_SUPABASE_URL
+)?.trim();
+
+const supabaseKey = (
+  import.meta.env.SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.SUPABASE_ANON_KEY ||
+  import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_ANON_KEY
+)?.trim();
 
 export const isSupabaseConfigured = Boolean(
-  supabaseUrl && supabaseKey && !supabaseUrl.includes('YOUR_PROJECT') && !supabaseKey.includes('YOUR_')
+  supabaseUrl && supabaseKey &&
+  !supabaseUrl.includes('YOUR_PROJECT') &&
+  !supabaseKey.includes('YOUR_')
 );
 
 export const supabase = isSupabaseConfigured
@@ -13,7 +28,14 @@ export const supabase = isSupabaseConfigured
     })
   : null;
 
-export const YANDEX_API_KEY = import.meta.env.VITE_YANDEX_MAPS_API_KEY?.trim() || '';
+// A Yandex JavaScript Maps key is used by the browser and should be restricted
+// to this site's HTTP Referer in the Yandex developer console.
+export const YANDEX_API_KEY = (
+  import.meta.env.YANDEX_MAPS_API_KEY ||
+  import.meta.env.VITE_YANDEX_MAPS_API_KEY ||
+  ''
+).trim();
+
 export const DEMO_STORAGE_KEY = 'our-macs-demo-v1';
 
 export function yandexMapsSearchUrl(query) {

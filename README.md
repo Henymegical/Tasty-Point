@@ -37,10 +37,14 @@ npm run dev
 5. В `.env.local` заполните:
 
 ```env
-VITE_SUPABASE_URL=https://ВАШ-ПРОЕКТ.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=ВАШ_PUBLISHABLE_KEY
-# Для старых проектов можно использовать VITE_SUPABASE_ANON_KEY
+SUPABASE_URL=https://ВАШ-ПРОЕКТ.supabase.co
+SUPABASE_PUBLISHABLE_KEY=ВАШ_PUBLISHABLE_KEY
 ```
+
+Для старых локальных конфигураций также поддерживаются `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_PUBLISHABLE_KEY` и `VITE_SUPABASE_ANON_KEY`. В браузер передаётся
+только URL проекта и публичный publishable/anon key. Не используйте
+`SUPABASE_SECRET_KEY`, `service_role` или пароль базы данных в клиентском приложении.
 
 Не вставляйте `service_role` key в браузер и не публикуйте его.
 
@@ -64,8 +68,10 @@ VITE_SUPABASE_PUBLISHABLE_KEY=ВАШ_PUBLISHABLE_KEY
 4. Добавьте в `.env.local`:
 
 ```env
-VITE_YANDEX_MAPS_API_KEY=ВАШ_КЛЮЧ
+YANDEX_MAPS_API_KEY=ВАШ_КЛЮЧ
 ```
+
+Старое имя `VITE_YANDEX_MAPS_API_KEY` тоже поддерживается. Ключ JavaScript API загружается в браузер, поэтому ограничьте его разрешёнными HTTP Referer-доменами в кабинете Яндекса.
 
 5. Перезапустите проект. Карта Яндекса появится в переключателе карты.
 
@@ -78,11 +84,9 @@ VITE_YANDEX_MAPS_API_KEY=ВАШ_КЛЮЧ
 1. Создайте пустой репозиторий на [GitHub](https://github.com/).
 2. Загрузите в него содержимое этой папки (без `node_modules`, если он уже появился).
 3. На [vercel.com](https://vercel.com/) выберите **Add New → Project** и импортируйте GitHub-репозиторий.
-4. В **Environment Variables** добавьте три переменные из `.env.local`:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_PUBLISHABLE_KEY` (или `VITE_SUPABASE_ANON_KEY` для старых проектов)
-   - `VITE_YANDEX_MAPS_API_KEY`
-5. Нажмите **Deploy**. Vercel соберёт Vite-приложение автоматически.
+4. Supabase Integration автоматически добавляет в Vercel переменные `SUPABASE_URL` и `SUPABASE_PUBLISHABLE_KEY`. Оставьте их с такими именами. Не включайте в браузер `SUPABASE_SECRET_KEY`, `SUPABASE_JWT_SECRET`, `POSTGRES_PASSWORD` и другие секреты.
+5. В **Environment Variables** добавьте `YANDEX_MAPS_API_KEY` со значением ключа JavaScript API Яндекса. Не добавляйте префикс `VITE_`: проект специально настроен читать это имя. Выберите среду **Production** (и Preview/Development, если они нужны).
+6. Нажмите **Deploy**. Vercel соберёт Vite-приложение автоматически.
 6. Добавьте выданный домен в HTTP Referer restrictions ключа Яндекса.
 7. При необходимости настройте Supabase Auth → URL Configuration: добавьте домен Vercel в Site URL и Redirect URLs.
 
