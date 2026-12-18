@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
   font-family: 'DM Sans', 'Manrope', sans-serif;
@@ -1408,4 +1408,93 @@ button, input, textarea, select { font-family: inherit; }
   .redesigned-app .collection-pill { max-width: 112px; font-size: 8px; }
   .redesigned-app .brand-name small { display: none; }
   .redesigned-app .detail-overlay { max-height: 39dvh; }
+}
+
+
+/* ------------------------------------------------------------------
+   МЗС — identity refresh: own monogram, editorial type, deep ink + coral
+   Inspired by the high-contrast visual language of music communities,
+   while keeping the map itself bright and practical.
+   ------------------------------------------------------------------ */
+.redesigned-app { --mzs-ink: #111217; --mzs-ink-soft: #1b1d24; --mzs-red: #e65d50; --mzs-red-soft: #fff0ed; font-family: 'Manrope', 'DM Sans', sans-serif; }
+.fries-mark.mzs-mark {
+  display: grid; place-items: center; position: relative; flex: 0 0 auto;
+  width: 34px; height: 34px; padding: 0; gap: 0; overflow: hidden;
+  border: 1px solid rgba(255,255,255,.16); border-radius: 11px;
+  background: #111217; box-shadow: inset 0 0 0 1px rgba(255,255,255,.025), 0 3px 9px rgba(0,0,0,.14);
+}
+.fries-mark.mzs-mark .mzs-letters {
+  display: block; width: auto; height: auto; margin: 0; padding: 0;
+  background: transparent; color: #fbf8f2; transform: rotate(-8deg);
+  font-family: 'Caveat', cursive; font-size: 19px; line-height: .9;
+  font-weight: 700; letter-spacing: -.09em; text-shadow: 0 1px 5px rgba(255,255,255,.12);
+}
+.fries-mark.mzs-mark i { display: none; }
+.fries-mark.mzs-mark::after {
+  content: ''; position: absolute; right: 5px; top: 5px;
+  width: 4px; height: 4px; border-radius: 50%; background: var(--mzs-red);
+  box-shadow: 0 0 8px rgba(230,93,80,.65);
+}
+.fries-mark.mzs-mark.small { width: 27px; height: 27px; transform: none; }
+.fries-mark.mzs-mark.small .mzs-letters { font-size: 16px; }
+.auth-logo .mzs-mark, .setup-brand .mzs-mark, .mobile-auth-logo .mzs-mark,
+.place-form-brand .mzs-mark {
+  background: #111217 !important; border: 1px solid rgba(255,255,255,.16);
+}
+.place-form-brand .mzs-mark { border-color: #e4e6ea; }
+.redesigned-app .brand-mark { background: transparent; }
+.redesigned-app .brand { min-width: 230px; gap: 11px; }
+.redesigned-app .brand-name { display: grid; gap: 0; color: #f7f5f0; line-height: 1; letter-spacing: 0; }
+.redesigned-app .brand-name b {
+  color: #fff7f2; font-family: 'Caveat', cursive; font-size: 23px;
+  font-weight: 700; letter-spacing: -.025em; line-height: .95;
+}
+.redesigned-app .brand-name small {
+  margin-top: 5px; color: #a7a9b1; font-family: 'Manrope', sans-serif;
+  font-size: 7px; font-weight: 800; letter-spacing: .16em;
+}
+.redesigned-app .topbar {
+  background: #111217; border-bottom: 1px solid #292b34;
+  box-shadow: 0 3px 18px rgba(13,15,20,.14); color: #f7f5f0;
+}
+.redesigned-app .topbar .collection-pill {
+  border-color: #30323b; background: #1b1d24; color: #f1eee8;
+}
+.redesigned-app .topbar .collection-pill svg { color: #a5a7b0; }
+.redesigned-app .topbar .collection-live { background: #e65d50; box-shadow: 0 0 9px rgba(230,93,80,.45); }
+.redesigned-app .topbar .button.secondary {
+  color: #f2efea; background: #1c1e25; border-color: #33353e;
+}
+.redesigned-app .topbar .button.secondary:hover { background: #292b34; border-color: #555762; }
+.redesigned-app .topbar .account-avatar {
+  background: #1c1e25; color: #f2efea; border-color: #383a44;
+}
+.redesigned-app .topbar .account-avatar:hover { background: #292b34; color: #fff; }
+.redesigned-app .add-round,
+.redesigned-app .map-floating-actions .button.primary {
+  background: var(--mzs-red); color: #fff; box-shadow: 0 7px 20px rgba(183,59,51,.2);
+}
+.redesigned-app .add-round:hover,
+.redesigned-app .map-floating-actions .button.primary:hover { background: #d94f45; }
+.redesigned-app .map-title-icon { color: #d84f46; background: #fff0ed; }
+.redesigned-app .detail-tag, .redesigned-app .detail-yandex { color: #d44f45; }
+.redesigned-app .restaurant-row.active { box-shadow: inset 2px 0 var(--mzs-red); }
+.redesigned-app .visit-person-card.mine { border-left-color: var(--mzs-red); }
+.redesigned-app .visit-edit-button:hover { border-color: #f2c5c0; background: #fff3f1; color: #c94d44; }
+.redesigned-app .leaflet-control-zoom { display: none !important; }
+.auth-logo > span, .mobile-auth-logo > b, .setup-brand > span {
+  font-family: 'Caveat', cursive; font-size: 24px; font-weight: 700;
+  letter-spacing: -.01em; text-transform: none;
+}
+.auth-logo .mzs-mark, .setup-brand .mzs-mark { width: 42px; height: 42px; border-radius: 12px; }
+.mobile-auth-logo > b { font-size: 22px; color: #252a33; }
+.setup-brand > span { color: #fff; }
+@media (max-width: 760px) {
+  .redesigned-app .topbar { background: #111217; border-color: #292b34; }
+  .redesigned-app .brand { min-width: 0; gap: 7px; }
+  .redesigned-app .brand-name b { font-size: 20px; }
+  .redesigned-app .brand-name small { font-size: 6px; letter-spacing: .12em; }
+  .redesigned-app .brand-mark { width: 34px; height: 34px; }
+  .redesigned-app .brand-mark .mzs-mark { width: 31px; height: 31px; }
+  .redesigned-app .topbar .collection-pill { color: #f1eee8; background: #1b1d24; border-color: #30323b; }
 }
