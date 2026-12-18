@@ -69,6 +69,9 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
   const [zoom, setZoom] = useState(3);
   const [searchMessage, setSearchMessage] = useState('');
   const [query, setQuery] = useState('');
+  const [locationQuery, setLocationQuery] = useState('');
+  const [locationResults, setLocationResults] = useState([]);
+  const [geocodeLoading, setGeocodeLoading] = useState(false);
   const [osmCandidates, setOsmCandidates] = useState([]);
   const [osmLoading, setOsmLoading] = useState(false);
   const [flyCenter, setFlyCenter] = useState(null);
@@ -84,6 +87,8 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
     } else {
       setSearchMessage('');
       setQuery('');
+      setLocationQuery('');
+      setLocationResults([]);
       setOsmCandidates([]);
     }
   }, [pickMode]);
@@ -100,6 +105,37 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
         .some(value => String(value || '').toLocaleLowerCase('ru').includes(term));
     });
   }, [osmCandidates, query]);
+
+  const searchLocation = useCallback(async () => {
+    const term = locationQuery.trim();
+    if (term.length < 2) {
+      setSearchMessage('Введи название города или района.');
+      return;
+    }
+    setGeocodeLoading(true);
+    setLocationResults([]);
+    setSearchMessage('');
+    try {
+      const response = await fetch(`/api/geocode?q=${encodeURIComponent(term)}`);
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Не удалось найти это место');
+      const results = Array.isArray(payload.results) ? payload.results : [];
+      setLocationResults(results);
+      if (!results.length) setSearchMessage('Место не найдено. Попробуй другое написание.');
+    } catch (error) {
+      setSearchMessage(error.message || 'Поиск города временно недоступен.');
+    } finally {
+      setGeocodeLoading(false);
+    }
+  }, [locationQuery]);
+
+  const chooseLocation = useCallback(place => {
+    setFlyCenter([Number(place.lat), Number(place.lng)]);
+    setLocationQuery(place.name);
+    setLocationResults([]);
+    setOsmCandidates([]);
+    setSearchMessage(`Карта перемещена: ${place.label || place.name}. Теперь нажми «Найти здесь».`);
+  }, []);
 
   const findOsmRestaurants = useCallback(async () => {
     if (!bounds || zoom < 11) {
@@ -191,13 +227,30 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
         <div><b>Выбрать ресторан</b><small>OpenStreetMap · точки в видимой области карты</small></div>
         <span className="map-picker-count">{osmCandidates.length ? osmCandidates.length.toLocaleString('ru-RU') : '—'}</span>
       </div>
+      <div className="map-city-search">
+        <MapPin size={15} />
+        <input value={locationQuery} onChange={event => setLocationQuery(event.target.value)}
+          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); searchLocation(); } }}
+          placeholder="Найти город или район…" />
+        <button type="button" onClick={searchLocation} disabled={geocodeLoading} aria-label="Найти место">
+          {geocodeLoading ? <LoaderCircle className="spin" size={15} /> : <Search size={15} />}
+        </button>
+      </div>
+      {locationResults.length > 0 && <div className="map-picker-results map-location-results">
+        {locationResults.map(place => <button type="button" key={place.id} className="map-picker-result"
+          onClick={() => chooseLocation(place)}>
+          <span className="map-picker-result-icon"><MapPin size={15} /></span>
+          <span className="map-picker-result-copy"><b>{place.name}</b><small>{place.label}</small></span>
+          <span className="map-picker-result-status">Перейти</span>
+        </button>)}
+      </div>}
       <div className="map-picker-message">
-        Открытый каталог сети сейчас не отдаёт данные для сторонних приложений (HTTP 403). Поэтому поиск работает по OpenStreetMap; там могут быть не все рестораны.
+        Каталог сети отвечает HTTP 403 для сторонних приложений. Поэтому точки ищем в OpenStreetMap; там могут быть не все рестораны.
       </div>
       <div className="map-city-search">
         <Search size={15} />
         <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Фильтр найденных ресторанов…" />
-        {query && <button type="button" onClick={() => setQuery('')} aria-label="Очистить поиск">×</button>}
+        {query && <button type="button" onClick={() => setQuery('')} aria-label="Очистить фильтр">×</button>}
       </div>
       <div className="map-picker-results">
         {osmLoading && <div className="map-picker-empty"><LoaderCircle className="spin" size={18} /> Ищем рестораны в OpenStreetMap…</div>}
