@@ -52,6 +52,10 @@ function MapClick({ pickMode, onPick }) {
   return null;
 }
 
+function displayCandidateName(name) {
+  return !name || /вкусно\\s*(?:[—–-]\\s*)?и\\s*точка/i.test(name) ? 'Мака' : name;
+}
+
 function markerIcon(status, active) {
   return L.divIcon({
     className: 'leaflet-our-marker-wrap',
@@ -132,7 +136,7 @@ export default function MapView({ restaurants, visibleRestaurants, visits, membe
     }
     onPick({
       ...selected,
-      name: selected.name || 'Вкусно — и точка',
+      name: selected.name || 'Мака',
       source: selected.source || (selected.osm_id ? 'osm' : 'manual'),
       source_id: selected.source_id || (selected.osm_id
         ? `${selected.osm_type || 'node'}:${selected.osm_id}`
@@ -141,7 +145,7 @@ export default function MapView({ restaurants, visibleRestaurants, visits, membe
   }, [onPick]);
 
   const handleMapPick = useCallback(point => {
-    completePick({ ...point, name: 'Вкусно — и точка', source: 'manual' });
+    completePick({ ...point, name: 'Мака', source: 'manual' });
   }, [completePick]);
 
   const findOsmRestaurants = useCallback(async () => {
@@ -198,7 +202,7 @@ export default function MapView({ restaurants, visibleRestaurants, visits, membe
   }, []);
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'}>
-    <MapContainer center={[58, 50]} zoom={4} minZoom={2} maxZoom={19} scrollWheelZoom preferCanvas>
+    <MapContainer center={[58, 50]} zoom={4} minZoom={2} maxZoom={19} zoomControl={false} scrollWheelZoom preferCanvas>
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -236,7 +240,7 @@ export default function MapView({ restaurants, visibleRestaurants, visits, membe
 
     {pickMode && <div className="map-picker-panel">
       <div className="map-picker-heading">
-        <div><b>Добавить ресторан</b><small>Найди точку в OpenStreetMap или выбери её вручную</small></div>
+        <div><b>Добавить мак</b><small>Найди точку в OpenStreetMap или выбери её вручную</small></div>
         <span className="map-picker-count">{osmCandidates.length || ''}</span>
       </div>
       <div className="map-city-search">
@@ -254,7 +258,7 @@ export default function MapView({ restaurants, visibleRestaurants, visits, membe
           return <button type="button" key={osmId} className={`map-picker-result ${alreadyAdded ? 'already-added' : ''}`}
             onClick={() => !alreadyAdded && selectOsmPlace(place)} disabled={alreadyAdded}>
             <span className="map-picker-result-icon"><Store size={15} /></span>
-            <span className="map-picker-result-copy"><b>{place.name}</b><small>{[place.address, place.city, place.region].filter(Boolean).join(' · ') || 'Адрес уточняется по карте'}</small></span>
+            <span className="map-picker-result-copy"><b>{displayCandidateName(place.name)}</b><small>{[place.address, place.city, place.region].filter(Boolean).join(' · ') || 'Адрес уточняется по карте'}</small></span>
             {alreadyAdded ? <span className="map-picker-result-status">Уже есть</span> : <span className="map-picker-result-add">+</span>}
           </button>;
         })}
@@ -269,7 +273,7 @@ export default function MapView({ restaurants, visibleRestaurants, visits, membe
         </button>
       </div>
       {reverseLoading && <div className="map-picker-message"><LoaderCircle className="spin" size={14} /> Определяем адрес выбранной точки…</div>}
-      <a className="map-picker-official-link" href="https://vkusnoitochka.ru/restaurants" target="_blank" rel="noreferrer">Официальная карта сети ↗</a>
+      <a className="map-picker-official-link" href="https://vkusnoitochka.ru/restaurants" target="_blank" rel="noreferrer">Список ресторанов сети ↗</a>
     </div>}
 
     {pickMode && <div className="map-pick-hint"><MousePointer2 size={15} /> Нажми на карту, чтобы выбрать точку</div>}
