@@ -1172,3 +1172,240 @@ button, input, textarea, select { font-family: inherit; }
 }
 
 .redesigned-app .legend-dot.empty { background: #aeb6c0; }
+
+
+/* Visit journal + map-first mobile layout */
+.redesigned-app .visit-form-fields {
+  display: grid;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid #e8ebee;
+  border-radius: 11px;
+  background: #fbfcfd;
+}
+.redesigned-app .visit-form-fields label {
+  display: grid;
+  gap: 6px;
+  color: #64707d;
+  font-size: 9px;
+  font-weight: 750;
+}
+.redesigned-app .visit-form-fields input,
+.redesigned-app .visit-form-fields textarea {
+  width: 100%;
+  min-height: 39px;
+  padding: 9px 10px;
+  border: 1px solid #e1e6eb;
+  border-radius: 8px;
+  outline: 0;
+  background: #fff;
+  color: #303945;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.redesigned-app .visit-form-fields textarea { min-height: 76px; }
+.redesigned-app .visit-form-fields input:focus,
+.redesigned-app .visit-form-fields textarea:focus {
+  border-color: #e4a06d;
+  box-shadow: 0 0 0 3px rgba(233,138,61,.09);
+}
+.redesigned-app .visit-form-fields p {
+  margin: -2px 0 0;
+  color: #9aa3ad;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.redesigned-app .visit-person-list { display: grid; gap: 9px; }
+.redesigned-app .visit-person-card {
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #e7eaee;
+  border-radius: 11px;
+  background: #fbfcfd;
+}
+.redesigned-app .visit-person-card.mine { border-left: 3px solid #e98a3d; }
+.redesigned-app .visit-person-card.friend { border-left: 3px solid #718dcc; }
+.redesigned-app .visit-person-head { display: flex; align-items: center; gap: 9px; }
+.redesigned-app .visit-person-info { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.redesigned-app .visit-person-info b { color: #35404b; font-size: 10px; font-weight: 800; }
+.redesigned-app .visit-person-info b i {
+  margin-left: 6px; color: #a0a8b1; font-style: normal; font-size: 8px; font-weight: 600;
+}
+.redesigned-app .visit-person-info small { color: #8d97a2; font-size: 8px; }
+.redesigned-app .visit-edit-button {
+  width: 29px; height: 29px; flex: 0 0 29px;
+  display: grid; place-items: center;
+  border: 1px solid #e5e9ed; border-radius: 8px;
+  background: #fff; color: #7d8995;
+}
+.redesigned-app .visit-edit-button:hover { border-color: #efc8a9; background: #fff6ef; color: #d47730; }
+.redesigned-app .visit-person-note {
+  margin: 9px 0 0 40px;
+  color: #586574; font-size: 9px; line-height: 1.55;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.redesigned-app .visit-no-note { color: #a3acb6; font-style: italic; }
+.redesigned-app .visit-person-card .visit-toggle {
+  min-height: 29px; padding: 0 9px; border: 1px solid #f3ddcb;
+  border-radius: 8px; background: #fff3e9; color: #c9702e;
+  font-size: 9px; font-weight: 750;
+}
+.redesigned-app .visit-edit-form {
+  display: grid; gap: 9px; margin: 10px 0 0 40px;
+}
+.redesigned-app .visit-edit-form label {
+  display: grid; gap: 5px; color: #6f7a86; font-size: 8px; font-weight: 750;
+}
+.redesigned-app .visit-edit-form input,
+.redesigned-app .visit-edit-form textarea {
+  display: block; width: 100%; min-height: 35px; padding: 8px 9px;
+  border: 1px solid #dfe4e9 !important; border-radius: 7px !important;
+  outline: 0; background: #fff !important; box-shadow: none !important;
+  color: #303945 !important; -webkit-text-fill-color: #303945;
+  font: inherit; font-size: 10px; line-height: 1.45; resize: vertical;
+}
+.redesigned-app .visit-edit-form input:focus,
+.redesigned-app .visit-edit-form textarea:focus {
+  border-color: #e4a06d !important; box-shadow: 0 0 0 3px rgba(233,138,61,.09) !important;
+}
+.redesigned-app .visit-edit-actions { display: flex; justify-content: flex-end; gap: 7px; }
+.redesigned-app .visit-edit-actions .button { min-height: 30px; padding: 0 10px; font-size: 8px; }
+.redesigned-app .detail-menu {
+  border: 1px solid #e7eaee; background: #fff; box-shadow: 0 8px 20px rgba(30,40,52,.1);
+}
+.redesigned-app .detail-menu button { color: #596573; font-size: 9px; }
+.redesigned-app .detail-menu button:hover { background: #f7f8fa; }
+
+/* Mobile: map is the screen; the place list is an optional bottom sheet. */
+.mobile-list-toggle, .mobile-list-close { display: none; }
+.sidebar-head-actions { display: flex; align-items: center; gap: 5px; }
+
+@media (max-width: 760px) {
+  .redesigned-app {
+    position: fixed; inset: 0; width: 100%; height: 100dvh;
+    min-height: 0; overflow: hidden; background: #eef1f4;
+  }
+  .redesigned-app .topbar {
+    position: relative; z-index: 20; height: 54px; min-height: 54px;
+    padding: 0 10px; background: rgba(255,255,255,.97);
+  }
+  .redesigned-app .topbar-center { display: flex; }
+  .redesigned-app .topbar-actions { display: flex; }
+  .redesigned-app .main-grid {
+    position: relative; display: block; width: 100%;
+    height: calc(100dvh - 54px); min-height: 0; overflow: hidden;
+  }
+  .redesigned-app .workspace {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    min-height: 0; overflow: hidden; background: #e8edf1;
+  }
+  .redesigned-app .map-view { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; }
+  .redesigned-app .sidebar { display: none !important; }
+  .redesigned-app.mobile-list-open .sidebar {
+    position: fixed; z-index: 850; display: flex !important;
+    left: 0; right: 0; bottom: 0;
+    width: 100%; height: min(58dvh, 500px); min-height: 260px;
+    padding: 17px 14px max(14px, env(safe-area-inset-bottom));
+    border: 1px solid #e2e6eb; border-bottom: 0;
+    border-radius: 19px 19px 0 0;
+    background: rgba(255,255,255,.985);
+    box-shadow: 0 -12px 44px rgba(27,39,52,.17);
+  }
+  .redesigned-app.mobile-list-open .sidebar::before {
+    content: ""; position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
+    width: 34px; height: 4px; border-radius: 5px; background: #d9dee4;
+  }
+  .redesigned-app .sidebar-head { margin: 2px 0 9px; }
+  .redesigned-app .sidebar-head h1 { font-size: 16px; }
+  .redesigned-app .mobile-list-close {
+    width: 34px; height: 34px; display: grid; place-items: center;
+    border: 1px solid #e6e9ed; border-radius: 9px;
+    background: #f8f9fa; color: #7d8793;
+  }
+  .redesigned-app .pair-panel { grid-template-columns: minmax(0,1fr) 1px minmax(0,1fr); margin-bottom: 9px; }
+  .redesigned-app .pair-panel:has(.pair-invite-empty) { grid-template-columns: minmax(0,1fr); }
+  .redesigned-app .pair-panel:has(.pair-invite-empty) .pair-panel-divider { display: none; }
+  .redesigned-app .map-filter-row { margin-bottom: 8px; }
+  .redesigned-app .restaurant-list { max-height: none; min-height: 80px; flex: 1; margin: 0 -14px; padding: 0 8px 12px; }
+  .redesigned-app .map-title-card { display: none; }
+  .redesigned-app .map-legend {
+    top: 10px; bottom: auto; left: 10px; gap: 9px;
+    padding: 7px 9px; border-radius: 9px; font-size: 7px;
+    background: rgba(255,255,255,.92);
+  }
+  .redesigned-app .map-brand { display: none; }
+  .redesigned-app .map-floating-actions {
+    right: 12px; bottom: max(15px, env(safe-area-inset-bottom)); z-index: 430;
+  }
+  .redesigned-app .map-floating-actions .button.primary {
+    min-height: 39px; padding: 0 13px; border-radius: 10px;
+    font-size: 9px; box-shadow: 0 5px 16px rgba(184,94,34,.2);
+  }
+  .redesigned-app .mobile-list-toggle {
+    position: absolute; z-index: 435; left: 12px;
+    bottom: max(15px, env(safe-area-inset-bottom));
+    min-height: 39px; display: inline-flex; align-items: center; gap: 7px;
+    padding: 0 13px; border: 1px solid #e0e5ea; border-radius: 10px;
+    background: rgba(255,255,255,.96); color: #4a5663;
+    box-shadow: 0 5px 16px rgba(26,39,52,.12);
+    font-size: 9px; font-weight: 800;
+  }
+  .redesigned-app .mobile-list-toggle span {
+    display: grid; place-items: center; min-width: 19px; height: 19px;
+    padding: 0 4px; border-radius: 6px; background: #f1f3f5; color: #7e8995;
+    font-size: 8px;
+  }
+  .redesigned-app.mobile-list-open .mobile-list-toggle { display: none; }
+  .redesigned-app .detail-overlay {
+    position: absolute; z-index: 700; left: 9px; right: 9px;
+    top: auto; bottom: 61px; width: auto;
+    max-height: min(36dvh, 310px); overflow-y: auto;
+    border-radius: 14px; border: 1px solid #e4e8ec;
+    background: rgba(255,255,255,.985);
+    box-shadow: 0 7px 24px rgba(24,36,49,.16);
+  }
+  .redesigned-app .place-detail { padding: 11px 12px 10px; }
+  .redesigned-app .detail-topline { margin-bottom: 7px; }
+  .redesigned-app .detail-tag { font-size: 7px; }
+  .redesigned-app .place-detail h3 { margin-bottom: 3px; font-size: 13px; }
+  .redesigned-app .detail-address { margin-bottom: 4px; font-size: 8px; line-height: 1.35; }
+  .redesigned-app .detail-yandex { font-size: 8px; }
+  .redesigned-app .detail-divider { margin: 7px 0; }
+  .redesigned-app .detail-section-title { margin-bottom: 6px; font-size: 9px; }
+  .redesigned-app .visit-person-list { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .redesigned-app .visit-person-card { padding: 7px; border-radius: 9px; }
+  .redesigned-app .visit-person-head { gap: 6px; }
+  .redesigned-app .visit-person-head .avatar { width: 24px; height: 24px; font-size: 8px; }
+  .redesigned-app .visit-person-info b { font-size: 8px; }
+  .redesigned-app .visit-person-info small { font-size: 7px; }
+  .redesigned-app .visit-person-info b i { display: none; }
+  .redesigned-app .visit-edit-button { width: 25px; height: 25px; flex-basis: 25px; }
+  .redesigned-app .visit-person-note { margin: 6px 0 0 30px; font-size: 7px; line-height: 1.35; }
+  .redesigned-app .visit-person-card .visit-toggle { min-height: 25px; padding: 0 6px; font-size: 7px; }
+  .redesigned-app .visit-edit-form { margin: 7px 0 0; gap: 6px; }
+  .redesigned-app .visit-edit-form label { font-size: 7px; }
+  .redesigned-app .visit-edit-form input,
+  .redesigned-app .visit-edit-form textarea { min-height: 30px; padding: 6px 7px; font-size: 9px; }
+  .redesigned-app .visit-edit-form textarea { min-height: 54px; }
+  .redesigned-app .visit-edit-actions .button { min-height: 27px; }
+  .redesigned-app .detail-coords { display: none; }
+  .redesigned-app .map-picker-panel {
+    top: 8px; right: 8px; left: 8px; width: auto;
+    max-height: min(43dvh, 360px); padding: 9px; gap: 6px;
+  }
+  .redesigned-app .map-picker-results { min-height: 48px; max-height: 100px; }
+  .redesigned-app .map-picker-heading small { display: none; }
+  .redesigned-app .map-picker-message { font-size: 8px; margin: 2px; }
+  .redesigned-app .map-pick-hint { display: none; }
+  .redesigned-app .pick-cancel { bottom: 10px; right: 10px; left: auto; transform: none; z-index: 800; }
+  .redesigned-app .demo-switcher { display: none; }
+  .redesigned-app .toast { bottom: 66px; max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
+}
+@media (max-width: 390px) {
+  .redesigned-app .collection-pill { max-width: 112px; font-size: 8px; }
+  .redesigned-app .brand-name small { display: none; }
+  .redesigned-app .detail-overlay { max-height: 39dvh; }
+}
