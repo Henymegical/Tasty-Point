@@ -28,14 +28,6 @@ export const supabase = isSupabaseConfigured
     })
   : null;
 
-// A Yandex JavaScript Maps key is used by the browser and should be restricted
-// to this site's HTTP Referer in the Yandex developer console.
-export const YANDEX_API_KEY = (
-  import.meta.env.YANDEX_MAPS_API_KEY ||
-  import.meta.env.VITE_YANDEX_MAPS_API_KEY ||
-  ''
-).trim();
-
 export const DEMO_STORAGE_KEY = 'our-macs-demo-v1';
 
 
