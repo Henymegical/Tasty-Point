@@ -68,7 +68,7 @@ const candidateIcon = L.divIcon({
   iconAnchor: [19, 19]
 });
 
-export default function MapView({ restaurants, visits, members, currentUserId, selectedId, onSelect, pickMode, onPick }) {
+export default function MapView({ restaurants, visibleRestaurants, visits, members, currentUserId, selectedId, onSelect, pickMode, onPick }) {
   const selectedPlace = restaurants.find(item => item.id === selectedId);
   const [bounds, setBounds] = useState(null);
   const [zoom, setZoom] = useState(4);
@@ -208,7 +208,7 @@ export default function MapView({ restaurants, visits, members, currentUserId, s
       <ChangeView place={selectedPlace} />
       <FlyToCenter center={flyCenter} />
 
-      {restaurants.filter(place => place.lat != null && place.lng != null).map(place => {
+      {(visibleRestaurants || restaurants).filter(place => place.lat != null && place.lng != null).map(place => {
         const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
         const mine = placeVisits.some(visit => visit.user_id === currentUserId);
         const friend = placeVisits.some(visit => visit.user_id !== currentUserId);
