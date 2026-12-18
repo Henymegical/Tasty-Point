@@ -489,8 +489,10 @@ function App() {
     const placeRows = (linkRows || []).map(row => row.restaurant_catalog).filter(Boolean);
     const placeIds = placeRows.map(place => place.id);
     let visitRows = [];
-    if (placeIds.length) {
-      const { data, error } = await supabase.from('place_visits').select('*').in('restaurant_id', placeIds);
+    if (placeIds.length && memberRows?.length) {
+      const memberIds = memberRows.map(member => member.user_id);
+      const { data, error } = await supabase.from('place_visits').select('*')
+        .in('restaurant_id', placeIds).in('user_id', memberIds);
       if (error) throw error;
       visitRows = data || [];
     }
@@ -776,7 +778,7 @@ function App() {
     return ids.has(activeUser?.id) && friendMember && ids.has(friendMember.user_id);
   }).map(place => place.id)).size;
 
-  return <div className="app-shell redesigned-app">
+  return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking')}>
     <header className="topbar">
       <div className="brand">
         <div className="brand-mark"><FriesMark small /></div>
