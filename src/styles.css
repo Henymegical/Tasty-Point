@@ -1028,13 +1028,14 @@ button, input, textarea, select { font-family: inherit; }
   .redesigned-app .sidebar-head .eyebrow { font-size: 7px; margin-bottom: 4px; }
   .redesigned-app .sidebar-head h1 { font-size: 16px; }
   .redesigned-app .add-round { width: 34px; height: 34px; border-radius: 10px; }
-  .pair-panel { grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; padding: 4px 7px; }
+  .pair-panel { grid-template-columns: minmax(0,1fr) 1px minmax(0,1fr); gap: 6px; margin-bottom: 8px; padding: 4px 7px; }
   .pair-person, .pair-invite-empty { min-height: 38px; gap: 6px; }
   .pair-person-avatar { width: 25px; height: 25px; flex-basis: 25px; font-size: 8px; }
   .pair-person-copy b { font-size: 9px; }
   .pair-person-copy small { font-size: 7px; }
   .pair-panel-divider { width: 1px; height: 25px; align-self: center; }
-  .pair-panel:has(.pair-invite-empty) { grid-template-columns: 1fr; }
+  .pair-panel:has(.pair-invite-empty) { grid-template-columns: minmax(0,1fr); }
+  .pair-panel:has(.pair-invite-empty) .pair-panel-divider { display: none; }
   .map-filter-row { margin-bottom: 7px; gap: 2px; }
   .map-filter-row button { min-height: 26px; padding: 0 6px; font-size: 8px; }
   .redesigned-app .search-box { min-height: 31px; }
@@ -1169,3 +1170,5 @@ button, input, textarea, select { font-family: inherit; }
   .auth-form-wrap h2 { font-size: 25px; }
   .setup-card { padding: 25px 20px; }
 }
+
+.redesigned-app .legend-dot.empty { background: #aeb6c0; }
