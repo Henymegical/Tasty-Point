@@ -355,48 +355,6 @@ function RestaurantRow({ place, visits, members, currentUserId, active, onClick 
   </button>;
 }
 
-function StatsView({ restaurants, visits, members, currentUser }) {
-  const uniqueVisited = new Set(visits.map(v => v.restaurant_id));
-  const mine = new Set(visits.filter(v => v.user_id === currentUser?.id).map(v => v.restaurant_id));
-  const byPlace = new Map(); visits.forEach(v => byPlace.set(v.restaurant_id, [...(byPlace.get(v.restaurant_id) || []), v.user_id]));
-  const together = [...byPlace.values()].filter(ids => new Set(ids).size > 1).length;
-  const cities = new Set(restaurants.filter(r => uniqueVisited.has(r.id)).map(r => r.city).filter(Boolean));
-  const regions = new Set(restaurants.filter(r => uniqueVisited.has(r.id)).map(r => r.region).filter(Boolean));
-  const progress = restaurants.length ? Math.round(uniqueVisited.size / restaurants.length * 100) : 0;
-  const recent = [...visits].sort((a, b) => (b.visited_on || '').localeCompare(a.visited_on || '')).slice(0, 5);
-  return <div className="stats-page">
-    <div className="section-heading"><div><div className="eyebrow">ВАША ИСТОРИЯ</div><h2>Цифры и маршруты</h2><p>Маленькая статистика ваших больших гастрономических приключений.</p></div><div className="stats-icon"><TrendingUp size={22} /></div></div>
-    <div className="stats-hero">
-      <div><span>ПОСЕЩЁННЫХ ТОЧЕК</span><strong>{uniqueVisited.size.toString().padStart(2, '0')}</strong><small>из {restaurants.length} добавленных</small></div>
-      <div className="hero-progress"><div className="progress-ring" style={{ '--progress': `${progress}%` }}><div><b>{progress}%</b><small>готово</small></div></div></div>
-      <div className="stats-hero-bottom"><span><i className="legend-dot visited" /> Отмечено хотя бы одним</span><span><i className="legend-dot empty" /> Ещё впереди: {Math.max(0, restaurants.length - uniqueVisited.size)}</span></div>
-    </div>
-    <div className="stat-cards">
-      <div className="stat-card"><div className="stat-card-icon orange"><UserRound size={17} /></div><span>МОИ МАКИ</span><b>{mine.size}</b><small>где я уже был</small></div>
-      <div className="stat-card"><div className="stat-card-icon gold"><Heart size={17} /></div><span>ВМЕСТЕ</span><b>{together}</b><small>общие места</small></div>
-      <div className="stat-card"><div className="stat-card-icon green"><Compass size={17} /></div><span>ГОРОДА</span><b>{cities.size}</b><small>с посещениями</small></div>
-      <div className="stat-card"><div className="stat-card-icon blue"><MapPin size={17} /></div><span>РЕГИОНЫ</span><b>{regions.size}</b><small>охвачено</small></div>
-    </div>
-    <div className="stats-lower">
-      <div className="stats-panel"><div className="panel-title"><div><b>Кто сколько собрал</b><small>Отметки участников</small></div><Users size={17} /></div>
-        {members.map((member, index) => {
-          const count = new Set(visits.filter(v => v.user_id === member.user_id).map(v => v.restaurant_id)).size;
-          const max = Math.max(1, ...members.map(m => new Set(visits.filter(v => v.user_id === m.user_id).map(v => v.restaurant_id)).size));
-          return <div className="member-stat" key={member.user_id}><div className={cx('avatar', index === 1 && 'avatar-alt')}>{(member.display_name || '?').slice(0, 1).toUpperCase()}</div><div className="member-stat-main"><div><b>{member.display_name}</b><span>{count}</span></div><div className="mini-progress"><i style={{ width: `${count / max * 100}%` }} /></div></div></div>;
-        })}
-      </div>
-      <div className="stats-panel"><div className="panel-title"><div><b>Последние отметки</b><small>Ваша история посещений</small></div><Activity size={17} /></div>
-        {recent.length ? <div className="recent-list">{recent.map((visit, i) => {
-          const place = restaurants.find(r => r.id === visit.restaurant_id);
-          const member = members.find(m => m.user_id === visit.user_id);
-          return <div className="recent-row" key={visit.id || `${visit.restaurant_id}-${i}`}><div className="recent-icon"><Store size={14} /></div><div><b>{place?.city || place?.name || 'Место'}</b><small>{member?.display_name || 'Участник'} · {formatDate(visit.visited_on)}</small></div><ChevronRight size={15} /></div>;
-        })}</div> : <div className="empty-recent"><CalendarDays size={22} /><span>Тут появятся ваши первые поездки</span></div>}
-      </div>
-    </div>
-    <div className="stats-footnote"><Info size={14} /> Процент считается от мест, которые вы сами добавили в коллекцию, а не от всех ресторанов сети в России.</div>
-  </div>;
-}
-
 function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
   return <Modal title="Ваша группа" subtitle="Пригласи одного человека в вашу общую карту." onClose={onClose}>
     <div className="share-preview"><div className="share-avatars">{members.slice(0, 2).map((m, i) => <span className={cx('avatar', i === 1 && 'avatar-alt')} key={m.user_id}>{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>)}</div><div><b>{collection?.name || 'Наши Маки'}</b><small>{members.length} / 2 участника</small></div><BadgeCheck size={18} /></div>
@@ -427,7 +385,6 @@ function App() {
   const [restaurants, setRestaurants] = useState([]);
   const [visits, setVisits] = useState([]);
   const [needsGroup, setNeedsGroup] = useState(false);
-  const [view, setView] = useState('map');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
@@ -575,7 +532,6 @@ function App() {
     try {
       await loadGroup(currentUser, groupId);
       setSelectedId(null);
-      setView('map');
       setShowGroupManager(false);
     } catch (error) {
       notify(error.message || 'Не удалось переключить группу');
@@ -739,7 +695,6 @@ function App() {
     }).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
   }, [restaurants, visits, search, filter, activeUser?.id]);
   const selectedPlace = restaurants.find(place => place.id === selectedId) || null;
-  const visitedCount = new Set(visits.map(v => v.restaurant_id)).size;
 
   const onMapPick = useCallback(place => {
     setPendingPlace(old => ({
@@ -759,14 +714,11 @@ function App() {
     setPickMode(false); setShowAdd(true);
     notify(place.name ? 'Ресторан выбран — проверь данные и добавь его' : 'Точка выбрана на карте');
   }, [notify]);
-  const startMapPick = useCallback(form => { setPendingPlace(form); setShowAdd(false); setPickMode(true); setView('map'); notify('Нажми на карте в нужном месте'); }, [notify]);
+  const startMapPick = useCallback(form => { setPendingPlace(form); setShowAdd(false); setPickMode(true); notify('Нажми на карте в нужном месте'); }, [notify]);
 
   if (booting) return <div className="loading-screen"><div className="loading-mark"><FriesMark /></div><span>Собираем вашу карту…</span></div>;
   if (isSupabaseConfigured && !session?.user && !isDemo) return <AuthScreen />;
   if (isSupabaseConfigured && session?.user && needsGroup && !isDemo) return <GroupSetup user={session.user} onCreate={createGroup} onJoin={joinGroup} onSignOut={handleSignOut} />;
-
-  const mine = visits.filter(v => v.user_id === activeUser?.id).length;
-  const togetherCount = new Set(restaurants.filter(r => new Set(visits.filter(v => v.restaurant_id === r.id).map(v => v.user_id)).size > 1).map(r => r.id)).size;
 
   const friendMember = members.find(member => member.user_id !== activeUser?.id);
   const mineCount = new Set(visits.filter(visit => visit.user_id === activeUser?.id).map(visit => visit.restaurant_id)).size;
