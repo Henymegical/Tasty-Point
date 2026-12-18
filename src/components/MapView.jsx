@@ -53,7 +53,7 @@ function MapClick({ pickMode, onPick }) {
 }
 
 function displayCandidateName(name) {
-  return !name || /вкусно\\s*(?:[—–-]\\s*)?и\\s*точка/i.test(name) ? 'Мака' : name;
+  return !name || /вкусно\s*(?:[—–-]\s*)?и\s*точка/i.test(name) ? 'Мака' : name;
 }
 
 function markerIcon(status, active) {
