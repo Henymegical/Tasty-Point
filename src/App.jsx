@@ -4,7 +4,7 @@ import {
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink,
   Filter, Flame, Heart, Info, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
   MoreHorizontal, Plus, Search, Settings2, Share2, ShieldCheck, SlidersHorizontal,
-  Sparkles, Store, Trash2, TrendingUp, User, UserRound, Users, X
+  Sparkles, Store, Trash2, TrendingUp, User, UserRound, Users, X, LoaderCircle
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
 import {
