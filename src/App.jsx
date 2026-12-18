@@ -13,7 +13,7 @@ import {
 } from './lib.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
-const EMPTY_PLACE = { name: 'Мака', city: '', region: '', address: '', lat: '', lng: '', visitNow: true, visitedOn: today(), note: '' };
+const EMPTY_PLACE = { name: 'Мак', city: '', region: '', address: '', lat: '', lng: '', visitNow: true, visitedOn: today(), note: '' };
 
 function cx(...values) { return values.filter(Boolean).join(' '); }
 
@@ -310,7 +310,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
   </Modal>;
 }
 
-function PlaceDetails({ place, visits, members, currentUser, onToggleVisit, onClose, onDelete, busy, onEdit }) {
+function PlaceDetails({ place, visits, members, currentUser, onToggleVisit, onClose, onDelete, onRename, busy, onEdit }) {
   const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
   const myVisit = placeVisits.find(visit => visit.user_id === currentUser?.id);
   const friend = members.find(member => member.user_id !== currentUser?.id);
@@ -319,7 +319,20 @@ function PlaceDetails({ place, visits, members, currentUser, onToggleVisit, onCl
   const [editNote, setEditNote] = useState(myVisit?.note || '');
   const [editDate, setEditDate] = useState(myVisit?.visited_on || today());
   const [showOptions, setShowOptions] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState(place.custom_name || 'Мак');
   const osmUrl = getOsmUrl(place);
+
+  useEffect(() => {
+    setNameDraft(place.custom_name || 'Мак');
+    setEditingName(false);
+  }, [place.id, place.custom_name]);
+
+  async function savePlaceName(event) {
+    event.preventDefault();
+    const saved = await onRename(place, nameDraft);
+    if (saved) setEditingName(false);
+  }
 
   useEffect(() => {
     setEditNote(myVisit?.note || '');
@@ -368,7 +381,15 @@ function PlaceDetails({ place, visits, members, currentUser, onToggleVisit, onCl
       <button onClick={() => { setShowOptions(false); onEdit(); }}><SlidersHorizontal size={14}/> Изменить адрес</button>
       <button onClick={() => { setShowOptions(false); onDelete(place); }}><Trash2 size={14}/> Убрать из группы</button>
     </div>}
-    <h3>{brandPlaceName(place.name)}</h3>
+    <div className="detail-title-row">
+      <h3>{place.custom_name || 'Мак'}</h3>
+      {!editingName && <button className="detail-rename-button" type="button" title="Переименовать мак" onClick={() => setEditingName(true)}><Pencil size={14} /></button>}
+    </div>
+    {editingName && <form className="place-name-edit" onSubmit={savePlaceName}>
+      <input autoFocus maxLength={40} value={nameDraft} onChange={event => setNameDraft(event.target.value)} placeholder="Название этого мака" aria-label="Название мака" />
+      <button type="submit" className="button primary compact" disabled={busy || !nameDraft.trim()}>Сохранить</button>
+      <button type="button" className="button ghost compact" onClick={() => { setNameDraft(place.custom_name || 'Мак'); setEditingName(false); }}>Отмена</button>
+    </form>}
     <p className="detail-address">{[place.address, place.city, place.region].filter(Boolean).join(', ') || 'Адрес пока не указан'}</p>
     <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14}/> Открыть карту <ExternalLink size={13}/></a>
     <div className="detail-divider"/>
@@ -390,7 +411,7 @@ function RestaurantRow({ place, visits, members, currentUserId, active, onClick 
   return <button className={cx('restaurant-row', active && 'active')} onClick={onClick}>
     <div className={cx('place-thumb', status)}><Store size={17} /></div>
     <div className="restaurant-main">
-      <b>{brandPlaceName(place.name)}</b>
+      <b>{place.custom_name || 'Мак'}</b>
       <span>{[place.address, place.city].filter(Boolean).join(' · ') || 'Адрес не указан'}</span>
       <div className="restaurant-row-meta"><i className={cx('status-dot-small', status)} />{statusText}</div>
     </div>
@@ -482,17 +503,30 @@ function App() {
       ? preferredCollectionId
       : remembered && groupIds.includes(remembered) ? remembered : groupIds[0];
 
-    const [{ data: group, error: groupError }, { data: memberRows, error: membersError }, { data: linkRows, error: linksError }] = await Promise.all([
+    const [{ data: group, error: groupError }, { data: memberRows, error: membersError }] = await Promise.all([
       supabase.from('collections').select('*').eq('id', collectionId).single(),
-      supabase.from('members').select('*').eq('collection_id', collectionId).order('joined_at'),
-      supabase.from('collection_places').select('restaurant_id, restaurant_catalog(*)')
-        .eq('collection_id', collectionId).order('created_at', { ascending: false })
+      supabase.from('members').select('*').eq('collection_id', collectionId).order('joined_at')
     ]);
     if (groupError) throw groupError;
     if (membersError) throw membersError;
+
+    let { data: linkRows, error: linksError } = await supabase.from('collection_places')
+      .select('restaurant_id, custom_name, restaurant_catalog(*)')
+      .eq('collection_id', collectionId).order('created_at', { ascending: false });
+    // Keep the map readable before the optional v5 naming migration is applied.
+    if (linksError && /custom_name|schema cache/i.test(linksError.message || '')) {
+      const fallback = await supabase.from('collection_places')
+        .select('restaurant_id, restaurant_catalog(*)')
+        .eq('collection_id', collectionId).order('created_at', { ascending: false });
+      linkRows = fallback.data;
+      linksError = fallback.error;
+    }
     if (linksError) throw linksError;
 
-    const placeRows = (linkRows || []).map(row => row.restaurant_catalog).filter(Boolean);
+    const placeRows = (linkRows || []).map(row => ({
+      ...(row.restaurant_catalog || {}),
+      custom_name: row.custom_name || 'Мак'
+    })).filter(place => place.id);
     const placeIds = placeRows.map(place => place.id);
     let visitRows = [];
     if (placeIds.length && memberRows?.length) {
@@ -626,7 +660,7 @@ function App() {
           setSelectedId(editingPlace.id);
         } else {
           const id = crypto.randomUUID();
-          const place = { id, ...payload, created_at: new Date().toISOString() };
+          const place = { id, ...payload, custom_name: 'Мак', created_at: new Date().toISOString() };
           const nextRestaurants = [place, ...restaurants];
           const nextVisits = form.visitNow
             ? [{ id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), note: form.note?.trim() || '', created_at: new Date().toISOString() }, ...visits]
@@ -648,10 +682,16 @@ function App() {
         // A place added by this user appears in every group they belong to.
         const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
         const links = groupIds.map(collectionId => ({
-          collection_id: collectionId, restaurant_id: place.id, added_by: currentUser.id
+          collection_id: collectionId, restaurant_id: place.id, added_by: currentUser.id, custom_name: 'Мак'
         }));
-        const { error: linkError } = await supabase.from('collection_places')
+        let { error: linkError } = await supabase.from('collection_places')
           .upsert(links, { onConflict: 'collection_id,restaurant_id', ignoreDuplicates: true });
+        if (linkError && /custom_name|schema cache/i.test(linkError.message || '')) {
+          const legacyLinks = links.map(({ custom_name, ...link }) => link);
+          const fallback = await supabase.from('collection_places')
+            .upsert(legacyLinks, { onConflict: 'collection_id,restaurant_id', ignoreDuplicates: true });
+          linkError = fallback.error;
+        }
         if (linkError) throw linkError;
 
         if (form.visitNow) {
@@ -707,6 +747,39 @@ function App() {
     finally { setBusy(false); }
   }, [activeUser, isDemo, currentUser, availableGroups, refreshGroup, notify]);
 
+  const renamePlace = useCallback(async (place, nextName) => {
+    const customName = String(nextName || '').trim().slice(0, 40);
+    if (!customName) {
+      notify('Название не может быть пустым');
+      return false;
+    }
+    setBusy(true);
+    try {
+      if (isDemo) {
+        setRestaurants(old => old.map(item => item.id === place.id ? { ...item, custom_name: customName } : item));
+      } else {
+        const { error } = await supabase.from('collection_places')
+          .update({ custom_name: customName })
+          .eq('collection_id', collection.id)
+          .eq('restaurant_id', place.id);
+        if (error) {
+          if (/custom_name|schema cache/i.test(error.message || '')) {
+            throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v5.sql в Supabase SQL Editor.');
+          }
+          throw error;
+        }
+        await refreshGroup();
+      }
+      notify('Название мака обновлено');
+      return true;
+    } catch (error) {
+      notify(error.message || 'Не удалось изменить название');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [isDemo, collection, refreshGroup, notify]);
+
   const deleteRestaurant = useCallback(async () => {
     if (!deletePlace) return;
     setBusy(true);
@@ -739,7 +812,7 @@ function App() {
       if (filter === 'mine' && !mine) return false;
       if (filter === 'friend' && !friend) return false;
       if (filter === 'both' && !(mine && friend)) return false;
-      return !q || [place.name, place.city, place.region, place.address]
+      return !q || [place.custom_name, place.name, place.city, place.region, place.address]
         .some(value => value?.toLocaleLowerCase('ru').includes(q));
     }).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
   }, [restaurants, visits, search, filter, activeUser?.id]);
@@ -869,7 +942,7 @@ function App() {
           {selectedPlace && !pickMode && <div className="detail-overlay">
             <PlaceDetails place={selectedPlace} visits={visits} members={members} currentUser={activeUser}
               onToggleVisit={toggleVisit} onClose={() => setSelectedId(null)} onDelete={setDeletePlace}
-              busy={busy} onEdit={() => {
+              busy={busy} onRename={renamePlace} onEdit={() => {
                 setPendingPlace({ ...EMPTY_PLACE, ...selectedPlace, lat: selectedPlace.lat ?? '', lng: selectedPlace.lng ?? '', visitNow: false });
                 setEditingPlace(selectedPlace); setShowAdd(true);
               }} />

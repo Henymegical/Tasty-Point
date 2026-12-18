@@ -63,7 +63,7 @@ export function getOsmUrl(restaurant) {
     const lon = Number(restaurant.lng);
     return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=18/${lat}/${lon}`;
   }
-  const q = [restaurant.name || 'Вкусно — и точка', restaurant.address, restaurant.city, restaurant.region]
+  const q = [restaurant.custom_name || restaurant.name || 'Мак', restaurant.address, restaurant.city, restaurant.region]
     .filter(Boolean).join(', ');
   return `https://www.openstreetmap.org/search?query=${encodeURIComponent(q)}`;
 }
