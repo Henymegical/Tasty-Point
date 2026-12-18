@@ -1,7 +1,7 @@
 {
-  "name": "Наши Маки — карта посещений",
-  "short_name": "Наши Маки",
-  "description": "Общая карта ваших посещений Вкусно — и точка по России",
+  "name": "Мака за строчество",
+  "short_name": "МЗС",
+  "description": "Мака за строчество — общая карта ваших мест и впечатлений",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -9,7 +9,6 @@
   "background_color": "#111210",
   "theme_color": "#111210",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }
