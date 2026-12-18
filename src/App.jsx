@@ -117,6 +117,57 @@ function GroupSetup({ user, onCreate, onJoin, onSignOut }) {
   </div>;
 }
 
+function GroupManager({ groups, current, displayName, onSwitch, onCreate, onJoin, onClose }) {
+  const [mode, setMode] = useState('groups');
+  const [tab, setTab] = useState('create');
+  const [name, setName] = useState('Новая группа');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit() {
+    setBusy(true); setError('');
+    try {
+      if (tab === 'create') await onCreate(name.trim() || 'Новая группа', displayName || 'Участник');
+      else await onJoin(code.trim().toUpperCase(), displayName || 'Участник');
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Не получилось выполнить действие.');
+    } finally { setBusy(false); }
+  }
+
+  return <Modal title="Твои группы" subtitle="У каждого сообщества своя компания, а твои посещения общие." onClose={onClose} wide>
+    <div className="group-manager">
+      {mode === 'groups' ? <>
+        <div className="group-manager-list">
+          {groups.map(group => <button key={group.id} className={`group-manager-item ${current?.id === group.id ? 'active' : ''}`} onClick={() => onSwitch(group.id)}>
+            <span className="group-manager-icon"><Users size={17} /></span>
+            <span className="group-manager-copy"><b>{group.name}</b><small>{current?.id === group.id ? 'Открыта сейчас' : 'Переключиться на группу'}</small></span>
+            {current?.id === group.id ? <Check size={17} /> : <ChevronRight size={17} />}
+          </button>)}
+        </div>
+        <div className="group-manager-footer">
+          <button className="button secondary" onClick={() => { setMode('form'); setTab('create'); setError(''); }}><Plus size={15} /> Создать группу</button>
+          <button className="button secondary" onClick={() => { setMode('form'); setTab('join'); setError(''); }}><Users size={15} /> Ввести код</button>
+        </div>
+      </> : <>
+        <button className="text-button group-manager-back" onClick={() => { setMode('groups'); setError(''); }}><ArrowLeft size={14} /> Все группы</button>
+        <div className="segmented">
+          <button className={tab === 'create' ? 'active' : ''} onClick={() => { setTab('create'); setError(''); }}>Создать</button>
+          <button className={tab === 'join' ? 'active' : ''} onClick={() => { setTab('join'); setError(''); }}>Вступить по коду</button>
+        </div>
+        {tab === 'create'
+          ? <label>Название группы<input value={name} onChange={event => setName(event.target.value)} maxLength={40} placeholder="Например, Универ" /></label>
+          : <label>Код приглашения<input className="invite-input" value={code} onChange={event => setCode(event.target.value.toUpperCase())} maxLength={10} placeholder="Например, 8F2KQ9" /></label>}
+        {error && <div className="form-error">{error}</div>}
+        <button className="button primary full" onClick={submit} disabled={busy || (tab === 'join' && !code.trim())}>
+          {busy ? 'Подожди…' : tab === 'create' ? 'Создать группу' : 'Вступить в группу'} <ArrowRight size={16} />
+        </button>
+      </>}
+    </div>
+  </Modal>;
+}
+
 function Modal({ title, subtitle, onClose, children, wide = false }) {
   useEffect(() => {
     const onKey = event => { if (event.key === 'Escape') onClose(); };
@@ -251,7 +302,7 @@ function StatsView({ restaurants, visits, members, currentUser }) {
 
 function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
   return <Modal title="Ваша общая коллекция" subtitle="Пригласи друга, чтобы вести карту вместе." onClose={onClose}>
-    <div className="share-preview"><div className="share-avatars">{members.slice(0, 2).map((m, i) => <span className={cx('avatar', i === 1 && 'avatar-alt')} key={m.user_id}>{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>)}</div><div><b>{collection?.name || 'Наши Маки'}</b><small>{members.length} {members.length === 1 ? 'участник' : 'участника'}</small></div><BadgeCheck size={18} /></div>
+    <div className="share-preview"><div className="share-avatars">{members.slice(0, 4).map((m, i) => <span className={cx('avatar', i === 1 && 'avatar-alt')} key={m.user_id}>{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>)}</div><div><b>{collection?.name || 'Наши Маки'}</b><small>{members.length} {members.length === 1 ? 'участник' : 'участника'}</small></div><BadgeCheck size={18} /></div>
     <div className="invite-code-box"><span>КОД ПРИГЛАШЕНИЯ</span><div><strong>{collection?.invite_code || '—'}</strong><button className="button secondary compact" onClick={onCopy}><Copy size={14} /> Копировать</button></div></div>
     {isDemo ? <div className="demo-note"><Info size={15} /> Сейчас открыт локальный предпросмотр. Чтобы код работал у друга на другом устройстве, подключи Supabase и опубликуй сайт.</div> : <div className="demo-note"><ShieldCheck size={15} /> Код даёт доступ к общей коллекции. Передавай его только другу.</div>}
     <div className="modal-actions"><button className="button primary full" onClick={onCopy}><Share2 size={16} /> Скопировать код приглашения</button></div>
@@ -273,6 +324,8 @@ function App() {
   const [demoState, setDemoState] = useState(() => readDemoState());
   const [demoActiveUser, setDemoActiveUser] = useState('demo-me');
   const [collection, setCollection] = useState(null);
+  const [availableGroups, setAvailableGroups] = useState([]);
+  const [showGroupManager, setShowGroupManager] = useState(false);
   const [members, setMembers] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
   const [visits, setVisits] = useState([]);
@@ -306,37 +359,59 @@ function App() {
     setCurrentUser({ id: 'demo-me', email: 'demo@our-macs.local' }); setIsDemo(true); setNeedsGroup(false); setBooting(false);
   }, []);
 
-  const loadGroup = useCallback(async (user) => {
+  const loadGroup = useCallback(async (user, preferredCollectionId = null) => {
     if (!supabase || !user) return;
-    const { data: memberships, error: memberError } = await supabase.from('members').select('collection_id').eq('user_id', user.id);
+    const { data: memberships, error: memberError } = await supabase
+      .from('members').select('collection_id').eq('user_id', user.id);
     if (memberError) throw memberError;
-    if (!memberships?.length) { setNeedsGroup(true); setBooting(false); return; }
+    if (!memberships?.length) {
+      setAvailableGroups([]); setNeedsGroup(true); setBooting(false); return;
+    }
+    const groupIds = [...new Set(memberships.map(item => item.collection_id))];
+    const { data: groupRows, error: groupsError } = await supabase
+      .from('collections').select('*').in('id', groupIds).order('created_at', { ascending: true });
+    if (groupsError) throw groupsError;
+    const groups = groupRows || [];
+    setAvailableGroups(groups);
+
     const remembered = localStorage.getItem('our-macs-current-collection');
-    const collectionId = memberships.some(m => m.collection_id === remembered) ? remembered : memberships[0].collection_id;
-    const [{ data: group, error: groupError }, { data: memberRows, error: membersError }, { data: placeRows, error: placesError }] = await Promise.all([
+    const collectionId = preferredCollectionId && groupIds.includes(preferredCollectionId)
+      ? preferredCollectionId
+      : remembered && groupIds.includes(remembered) ? remembered : groupIds[0];
+
+    const [{ data: group, error: groupError }, { data: memberRows, error: membersError }, { data: linkRows, error: linksError }] = await Promise.all([
       supabase.from('collections').select('*').eq('id', collectionId).single(),
       supabase.from('members').select('*').eq('collection_id', collectionId).order('joined_at'),
-      supabase.from('restaurants').select('*').eq('collection_id', collectionId).order('created_at', { ascending: false })
+      supabase.from('collection_places').select('restaurant_id, restaurant_catalog(*)')
+        .eq('collection_id', collectionId).order('created_at', { ascending: false })
     ]);
     if (groupError) throw groupError;
     if (membersError) throw membersError;
-    if (placesError) throw placesError;
-    const placeIds = (placeRows || []).map(p => p.id);
+    if (linksError) throw linksError;
+
+    const placeRows = (linkRows || []).map(row => row.restaurant_catalog).filter(Boolean);
+    const placeIds = placeRows.map(place => place.id);
     let visitRows = [];
     if (placeIds.length) {
-      const { data, error } = await supabase.from('visits').select('*').in('restaurant_id', placeIds);
+      const { data, error } = await supabase.from('place_visits').select('*').in('restaurant_id', placeIds);
       if (error) throw error;
       visitRows = data || [];
     }
-    setCollection(group); setMembers(memberRows || []); setRestaurants(placeRows || []); setVisits(visitRows);
-    setNeedsGroup(false); setCurrentUser(user); setSession({ user }); setBooting(false);
+    setCollection(group);
+    setMembers(memberRows || []);
+    setRestaurants(placeRows);
+    setVisits(visitRows);
+    setNeedsGroup(false);
+    setCurrentUser(user);
+    setSession(prev => prev?.user?.id === user.id ? prev : { user });
+    setBooting(false);
     localStorage.setItem('our-macs-current-collection', collectionId);
   }, []);
 
   const refreshGroup = useCallback(async () => {
     if (isDemo) return;
-    try { await loadGroup(currentUser); } catch (err) { notify(err.message || 'Ошибка синхронизации'); }
-  }, [isDemo, currentUser, loadGroup, notify]);
+    try { await loadGroup(currentUser, collection?.id); } catch (err) { notify(err.message || 'Ошибка синхронизации'); }
+  }, [isDemo, currentUser, collection?.id, loadGroup, notify]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) { applyDemo(readDemoState()); return; }
@@ -355,7 +430,7 @@ function App() {
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!alive) return;
       setSession(nextSession); setCurrentUser(nextSession?.user || null);
-      if (!nextSession) { setCollection(null); setMembers([]); setRestaurants([]); setVisits([]); setNeedsGroup(false); setBooting(false); }
+      if (!nextSession) { setCollection(null); setAvailableGroups([]); setMembers([]); setRestaurants([]); setVisits([]); setNeedsGroup(false); }
       else setTimeout(() => loadGroup(nextSession.user).catch(err => { notify(err.message); setBooting(false); }), 0);
     });
     return () => { alive = false; authListener.subscription.unsubscribe(); };
@@ -370,8 +445,9 @@ function App() {
   useEffect(() => {
     if (isDemo || !collection?.id || !supabase) return;
     const channel = supabase.channel(`our-macs-${collection.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurants', filter: `collection_id=eq.${collection.id}` }, refreshGroup)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'visits' }, refreshGroup)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'collection_places', filter: `collection_id=eq.${collection.id}` }, refreshGroup)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'place_visits' }, refreshGroup)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurant_catalog' }, refreshGroup)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter: `collection_id=eq.${collection.id}` }, refreshGroup)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -381,16 +457,32 @@ function App() {
     const { data, error } = await supabase.rpc('create_collection', { p_name: name, p_display_name: displayName });
     if (error) throw error;
     const created = Array.isArray(data) ? data[0] : data;
-    await loadGroup(currentUser);
-    if (created?.invite_code) notify(`Коллекция готова. Код: ${created.invite_code}`);
+    await loadGroup(currentUser, created?.collection_id);
+    if (created?.invite_code) notify(`Группа создана. Код приглашения: ${created.invite_code}`);
+    return created?.collection_id;
   }, [currentUser, loadGroup, notify]);
 
   const joinGroup = useCallback(async (code, displayName) => {
     const { data, error } = await supabase.rpc('join_collection', { p_invite_code: code, p_display_name: displayName });
     if (error) throw error;
-    await loadGroup(currentUser);
-    notify('Ты присоединился к коллекции!');
+    await loadGroup(currentUser, data);
+    notify('Ты присоединился к группе!');
+    return data;
   }, [currentUser, loadGroup, notify]);
+
+  const switchGroup = useCallback(async (groupId) => {
+    if (!currentUser || groupId === collection?.id) return;
+    setBooting(true);
+    try {
+      await loadGroup(currentUser, groupId);
+      setSelectedId(null);
+      setView('map');
+      setShowGroupManager(false);
+    } catch (error) {
+      notify(error.message || 'Не удалось переключить группу');
+      setBooting(false);
+    }
+  }, [currentUser, collection?.id, loadGroup, notify]);
 
   const handleSignOut = useCallback(async () => {
     if (isDemo) { notify('Ты в демо-режиме. Данные останутся в этом браузере.'); return; }
@@ -406,36 +498,65 @@ function App() {
     }
     setBusy(true);
     try {
-      const payload = { name: form.name.trim(), city: form.city.trim(), region: form.region.trim(), address: form.address.trim(), lat, lng, note: form.note.trim(), osm_type: form.osm_type || null, osm_id: form.osm_id ? Number(form.osm_id) : null };
-      if (editingPlace) {
-        if (isDemo) setRestaurants(old => old.map(item => item.id === editingPlace.id ? { ...item, ...payload } : item));
-        else {
-          const { error } = await supabase.from('restaurants').update(payload).eq('id', editingPlace.id).eq('collection_id', collection.id);
-          if (error) throw error;
-          await refreshGroup();
+      const source = form.source || (form.osm_id ? 'osm' : 'manual');
+      const sourceId = String(form.source_id || (form.osm_id ? `${form.osm_type || 'node'}:${form.osm_id}` : crypto.randomUUID()));
+      const payload = {
+        name: form.name.trim(), city: form.city.trim(), region: form.region.trim(),
+        address: form.address.trim(), lat, lng, note: form.note.trim(),
+        source, source_id: sourceId, osm_type: form.osm_type || null,
+        osm_id: form.osm_id ? Number(form.osm_id) : null,
+        metadata: form.metadata || {}
+      };
+
+      if (isDemo) {
+        if (editingPlace) {
+          setRestaurants(old => old.map(item => item.id === editingPlace.id ? { ...item, ...payload } : item));
+          setSelectedId(editingPlace.id);
+        } else {
+          const id = crypto.randomUUID();
+          const place = { id, ...payload, created_at: new Date().toISOString() };
+          const nextRestaurants = [place, ...restaurants];
+          const nextVisits = form.visitNow
+            ? [{ id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), note: '', created_at: new Date().toISOString() }, ...visits]
+            : visits;
+          setRestaurants(nextRestaurants); setVisits(nextVisits); setSelectedId(id);
         }
-        setSelectedId(editingPlace.id);
-      } else if (isDemo) {
-        const id = crypto.randomUUID();
-        const place = { id, ...payload, created_at: new Date().toISOString() };
-        const nextRestaurants = [place, ...restaurants];
-        const nextVisits = form.visitNow ? [{ id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), note: '', created_at: new Date().toISOString() }, ...visits] : visits;
-        setRestaurants(nextRestaurants); setVisits(nextVisits); setSelectedId(id);
-      } else {
-        const { data: place, error } = await supabase.from('restaurants').insert({
-          collection_id: collection.id, ...payload, added_by: currentUser.id
-        }).select().single();
+      } else if (editingPlace) {
+        const { error } = await supabase.from('restaurant_catalog').update(payload).eq('id', editingPlace.id);
         if (error) throw error;
+        setSelectedId(editingPlace.id);
+        await refreshGroup();
+      } else {
+        const { data: place, error: placeError } = await supabase
+          .from('restaurant_catalog')
+          .upsert(payload, { onConflict: 'source,source_id' })
+          .select('*').single();
+        if (placeError) throw placeError;
+
+        // A place added by this user appears in every group they belong to.
+        const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
+        const links = groupIds.map(collectionId => ({
+          collection_id: collectionId, restaurant_id: place.id, added_by: currentUser.id
+        }));
+        const { error: linkError } = await supabase.from('collection_places')
+          .upsert(links, { onConflict: 'collection_id,restaurant_id', ignoreDuplicates: true });
+        if (linkError) throw linkError;
+
         if (form.visitNow) {
-          const { error: visitError } = await supabase.from('visits').insert({ restaurant_id: place.id, user_id: currentUser.id, visited_on: form.visitedOn || today() });
+          const { error: visitError } = await supabase.from('place_visits').upsert({
+            restaurant_id: place.id, user_id: currentUser.id,
+            visited_on: form.visitedOn || today(), note: ''
+          }, { onConflict: 'restaurant_id,user_id' });
           if (visitError) throw visitError;
         }
-        await refreshGroup(); setSelectedId(place.id);
+        await refreshGroup();
+        setSelectedId(place.id);
       }
-      setShowAdd(false); setEditingPlace(null); setPendingPlace(EMPTY_PLACE); notify(editingPlace ? 'Изменения сохранены' : 'Место добавлено в вашу карту');
+      setShowAdd(false); setEditingPlace(null); setPendingPlace(EMPTY_PLACE);
+      notify(editingPlace ? 'Изменения сохранены' : 'Место добавлено во все твои группы');
     } catch (err) { notify(err.message || 'Не удалось сохранить место'); }
     finally { setBusy(false); }
-  }, [isDemo, restaurants, visits, activeUser, collection, currentUser, editingPlace, refreshGroup, notify]);
+  }, [isDemo, restaurants, visits, activeUser, collection, currentUser, availableGroups, editingPlace, refreshGroup, notify]);
 
   const toggleVisit = useCallback(async (place, existingVisit, patch = null) => {
     if (!activeUser?.id) return;
@@ -447,13 +568,13 @@ function App() {
         else setVisits(old => [{ id: crypto.randomUUID(), restaurant_id: place.id, user_id: activeUser.id, visited_on: today(), note: '', created_at: new Date().toISOString() }, ...old]);
       } else {
         if (existingVisit && !patch) {
-          const { error } = await supabase.from('visits').delete().eq('id', existingVisit.id).eq('user_id', currentUser.id);
+          const { error } = await supabase.from('place_visits').delete().eq('id', existingVisit.id).eq('user_id', currentUser.id);
           if (error) throw error;
         } else if (existingVisit && patch) {
-          const { error } = await supabase.from('visits').update(patch).eq('id', existingVisit.id).eq('user_id', currentUser.id);
+          const { error } = await supabase.from('place_visits').update(patch).eq('id', existingVisit.id).eq('user_id', currentUser.id);
           if (error) throw error;
         } else {
-          const { error } = await supabase.from('visits').insert({ restaurant_id: place.id, user_id: currentUser.id, visited_on: today() });
+          const { error } = await supabase.from('place_visits').upsert({ restaurant_id: place.id, user_id: currentUser.id, visited_on: today(), note: '' }, { onConflict: 'restaurant_id,user_id' });
           if (error) throw error;
         }
         await refreshGroup();
@@ -472,7 +593,7 @@ function App() {
         setRestaurants(old => old.filter(r => r.id !== deletePlace.id));
         setVisits(old => old.filter(v => v.restaurant_id !== deletePlace.id));
       } else {
-        const { error } = await supabase.from('restaurants').delete().eq('id', deletePlace.id).eq('collection_id', collection.id);
+        const { error } = await supabase.from('collection_places').delete().eq('restaurant_id', deletePlace.id).eq('collection_id', collection.id);
         if (error) throw error;
         await refreshGroup();
       }
@@ -528,7 +649,7 @@ function App() {
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><FriesMark small /></div><div className="brand-name">НАШИ <b>МАКИ</b><small>КАРТА ВАШИХ ПОСЕЩЕНИЙ</small></div></div>
-      <div className="topbar-center"><div className="collection-pill"><span className="collection-live" />{collection?.name || 'Наши Маки'}<ChevronDown size={14} /></div><span className="topbar-separator" /><div className="topbar-members">{members.slice(0, 2).map((m, i) => <span key={m.user_id} className={cx('mini-avatar', i === 1 && 'alt')}>{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>)}<span>{members.length} / 2</span></div></div>
+      <div className="topbar-center"><button className="collection-pill" onClick={() => setShowGroupManager(true)} title="Переключить группу"><span className="collection-live" />{collection?.name || 'Наши Маки'}<ChevronDown size={14} /></button><span className="topbar-separator" /><div className="topbar-members">{members.slice(0, 2).map((m, i) => <span key={m.user_id} className={cx('mini-avatar', i === 1 && 'alt')}>{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>)}<span>{members.length}</span></div></div>
       <div className="topbar-actions">
         {isDemo && <span className="demo-badge"><span /> ДЕМО-РЕЖИМ</span>}
         <button className="button secondary invite-top" onClick={() => setShowShare(true)}><Share2 size={15} /> Пригласить друга</button>
@@ -571,6 +692,7 @@ function App() {
     <footer className="bottom-status"><span><span className="status-dot" /> {isDemo ? 'Локальное сохранение включено' : 'Синхронизация включена'}</span><span>{isDemo ? 'Только этот браузер' : 'Общая облачная коллекция'}</span><button onClick={() => setShowShare(true)}><Users size={13} /> Участники</button></footer>
 
     {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => { setShowAdd(false); setEditingPlace(null); }} onPick={startMapPick} onSave={handleAddPlace} />}
+    {showGroupManager && <GroupManager groups={availableGroups} current={collection} displayName={activeMember?.display_name || currentUser?.email?.split('@')[0] || 'Участник'} onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onClose={() => setShowGroupManager(false)} />}
     {showShare && <ShareModal collection={collection} members={members} isDemo={isDemo} onClose={() => setShowShare(false)} onCopy={handleCopyInvite} />}
     {deletePlace && <ConfirmDelete place={deletePlace} onCancel={() => setDeletePlace(null)} onConfirm={deleteRestaurant} busy={busy} />}
     {isDemo && <div className="demo-switcher"><span>Предпросмотр:</span><button className={demoActiveUser === 'demo-me' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-me')}>Я</button><button className={demoActiveUser === 'demo-friend' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-friend')}>Друг</button></div>}
