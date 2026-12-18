@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
-import { MapPin, MousePointer2, Search, Store, LoaderCircle, MapPinned, ListFilter } from 'lucide-react';
+import { MapPin, MousePointer2, Search, Store, LoaderCircle, MapPinned } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
-
-let catalogCache = null;
-let catalogRequest = null;
 
 function ChangeView({ place }) {
   const map = useMap();
   useEffect(() => {
-    if (place?.lat != null && place?.lng != null) map.flyTo([Number(place.lat), Number(place.lng)], Math.max(map.getZoom(), 12), { duration: 0.65 });
+    if (place?.lat != null && place?.lng != null) {
+      map.flyTo([Number(place.lat), Number(place.lng)], Math.max(map.getZoom(), 12), { duration: 0.65 });
+    }
   }, [place?.id, place?.lat, place?.lng, map]);
   return null;
 }
@@ -56,13 +55,6 @@ function markerIcon(status, active) {
   });
 }
 
-const candidateIcon = L.divIcon({
-  className: 'official-candidate-wrap',
-  html: '<div class="official-candidate-marker">🍟</div>',
-  iconSize: [38, 38],
-  iconAnchor: [19, 19]
-});
-
 const osmCandidateIcon = L.divIcon({
   className: 'osm-candidate-wrap',
   html: '<div class="osm-candidate-marker"><span>🍟</span></div>',
@@ -75,13 +67,8 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
   const selectedPlace = restaurants.find(item => item.id === selectedId);
   const [bounds, setBounds] = useState(null);
   const [zoom, setZoom] = useState(3);
-  const [catalog, setCatalog] = useState(catalogCache?.restaurants || []);
-  const [cities, setCities] = useState(catalogCache?.cities || []);
-  const [catalogLoading, setCatalogLoading] = useState(false);
-  const [catalogError, setCatalogError] = useState('');
   const [searchMessage, setSearchMessage] = useState('');
   const [query, setQuery] = useState('');
-  const [cityId, setCityId] = useState('');
   const [osmCandidates, setOsmCandidates] = useState([]);
   const [osmLoading, setOsmLoading] = useState(false);
   const [flyCenter, setFlyCenter] = useState(null);
@@ -92,70 +79,31 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
   }, []);
 
   useEffect(() => {
-    if (!pickMode) return;
-    let alive = true;
-    if (catalogCache) {
-      setCatalog(catalogCache.restaurants || []);
-      setCities(catalogCache.cities || []);
-      return () => { alive = false; };
+    if (pickMode) {
+      setSearchMessage('Перемести карту к нужному городу, приблизь район и нажми «Найти здесь».');
+    } else {
+      setSearchMessage('');
+      setQuery('');
+      setOsmCandidates([]);
     }
-    if (!catalogRequest) {
-      catalogRequest = fetch('/api/catalog')
-        .then(async response => {
-          const payload = await response.json();
-          if (!response.ok) throw new Error(payload.error || 'Не удалось загрузить каталог сети');
-          catalogCache = payload;
-          return payload;
-        })
-        .finally(() => { catalogRequest = null; });
-    }
-    setCatalogLoading(true);
-    setCatalogError('');
-    catalogRequest.then(payload => {
-      if (!alive) return;
-      setCatalog(payload.restaurants || []);
-      setCities(payload.cities || []);
-    }).catch(error => {
-      if (!alive) return;
-      setCatalogError(error.message || 'Каталог сети сейчас недоступен');
-    }).finally(() => {
-      if (alive) setCatalogLoading(false);
-    });
-    return () => { alive = false; };
   }, [pickMode]);
 
   const existingKeys = useMemo(() => new Set(restaurants.map(place =>
     place.source && place.source_id ? `${place.source}:${place.source_id}` : ''
   )), [restaurants]);
 
-  const filteredCatalog = useMemo(() => {
+  const filteredOsmCandidates = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('ru');
-    return catalog.filter(place => {
-      if (cityId && String(place.city_id || '') !== cityId) return false;
+    return osmCandidates.filter(place => {
       if (!term) return true;
       return [place.name, place.address, place.city, place.region]
         .some(value => String(value || '').toLocaleLowerCase('ru').includes(term));
     });
-  }, [catalog, query, cityId]);
-
-  const selectCatalogPlace = useCallback(place => {
-    if (place.lat == null || place.lng == null) {
-      setSearchMessage('У этой точки в официальном каталоге нет координат. Попробуй найти её в OpenStreetMap.');
-      return;
-    }
-    setFlyCenter([Number(place.lat), Number(place.lng)]);
-    onPick({
-      ...place,
-      source: 'vkusno',
-      source_id: String(place.source_id || place.id),
-      lat: Number(place.lat),
-      lng: Number(place.lng)
-    });
-  }, [onPick]);
+  }, [osmCandidates, query]);
 
   const findOsmRestaurants = useCallback(async () => {
     if (!bounds || zoom < 11) {
-      setSearchMessage('Для резервного поиска OSM приблизь карту до города или района.');
+      setSearchMessage('Приблизь карту до города или района — тогда можно искать рестораны в этой области.');
       return;
     }
     setOsmLoading(true);
@@ -168,12 +116,13 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
       const response = await fetch(`/api/places?${params.toString()}`);
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Не удалось найти рестораны в OpenStreetMap');
-      setOsmCandidates(payload.places || []);
-      setSearchMessage(payload.places?.length
-        ? `В OpenStreetMap найдено: ${payload.places.length}. Выбери точку на карте или в списке.`
-        : 'В этой области OSM не содержит отмеченных ресторанов сети.');
+      const places = Array.isArray(payload.places) ? payload.places : [];
+      setOsmCandidates(places);
+      setSearchMessage(places.length
+        ? `Найдено ${places.length} точек в этой области. Выбери ресторан в списке или нажми на метку карты.`
+        : 'В этой области OpenStreetMap пока не содержит отмеченных ресторанов сети. Можно открыть официальную карту или выбрать точку вручную.');
     } catch (error) {
-      setSearchMessage(error.message || 'Резервный поиск временно недоступен.');
+      setSearchMessage(error.message || 'Поиск OpenStreetMap временно недоступен. Попробуй ещё раз.');
     } finally {
       setOsmLoading(false);
     }
@@ -195,27 +144,14 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      position => setFlyCenter([position.coords.latitude, position.coords.longitude]),
+      position => {
+        setFlyCenter([position.coords.latitude, position.coords.longitude]);
+        setSearchMessage('Карта перемещена к твоему местоположению. Нажми «Найти здесь», чтобы загрузить рестораны рядом.');
+      },
       () => setSearchMessage('Не удалось определить местоположение. Разреши доступ к геолокации в браузере.'),
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
     );
   }, []);
-
-  const selectedCityCenter = useMemo(() => cityId
-    ? filteredCatalog.find(place => place.lat != null && place.lng != null)
-    : null, [cityId, filteredCatalog]);
-
-  useEffect(() => {
-    if (selectedCityCenter) setFlyCenter([Number(selectedCityCenter.lat), Number(selectedCityCenter.lng)]);
-  }, [selectedCityCenter]);
-
-  const mapCandidates = filteredCatalog.filter(place =>
-    bounds && zoom >= 6 &&
-    place.lat != null && place.lng != null &&
-    Number(place.lat) >= bounds.south && Number(place.lat) <= bounds.north &&
-    Number(place.lng) >= bounds.west && Number(place.lng) <= bounds.east &&
-    !existingKeys.has(`vkusno:${place.source_id || place.id}`)
-  ).slice(0, 150);
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'}>
     <MapContainer center={center} zoom={3} minZoom={2} maxZoom={19} scrollWheelZoom preferCanvas>
@@ -237,18 +173,7 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
           eventHandlers={{ click: () => onSelect(place.id) }}
         />;
       })}
-      {pickMode && mapCandidates.map(place =>
-        <Marker
-          key={`vkusno-${place.id}`}
-          position={[Number(place.lat), Number(place.lng)]}
-          icon={candidateIcon}
-          eventHandlers={{ click: event => {
-            L.DomEvent.stopPropagation(event.originalEvent);
-            selectCatalogPlace(place);
-          }}}
-        />
-      )}
-      {pickMode && osmCandidates.filter(place => !existingKeys.has(`osm:${place.osm_type || 'node'}:${place.osm_id}`)).map(place =>
+      {pickMode && filteredOsmCandidates.map(place =>
         <Marker
           key={`osm-${place.osm_type}-${place.osm_id}`}
           position={[Number(place.lat), Number(place.lng)]}
@@ -263,44 +188,42 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
 
     {pickMode && <div className="map-picker-panel">
       <div className="map-picker-heading">
-        <div><b>Найти ресторан</b><small>Официальный каталог «Вкусно — и точка»</small></div>
-        <span className="map-picker-count">{catalogLoading ? '…' : catalog.length ? catalog.length.toLocaleString('ru-RU') : '—'}</span>
+        <div><b>Выбрать ресторан</b><small>OpenStreetMap · точки в видимой области карты</small></div>
+        <span className="map-picker-count">{osmCandidates.length ? osmCandidates.length.toLocaleString('ru-RU') : '—'}</span>
+      </div>
+      <div className="map-picker-message">
+        Открытый каталог сети сейчас не отдаёт данные для сторонних приложений (HTTP 403). Поэтому поиск работает по OpenStreetMap; там могут быть не все рестораны.
       </div>
       <div className="map-city-search">
         <Search size={15} />
-        <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Город, адрес или ресторан…" autoFocus />
+        <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Фильтр найденных ресторанов…" />
         {query && <button type="button" onClick={() => setQuery('')} aria-label="Очистить поиск">×</button>}
       </div>
-      <label className="map-city-filter"><ListFilter size={13} />
-        <select value={cityId} onChange={event => setCityId(event.target.value)}>
-          <option value="">Все города</option>
-          {cities.map(city => <option key={city.id} value={String(city.id)}>{city.name}</option>)}
-        </select>
-      </label>
       <div className="map-picker-results">
-        {catalogLoading && <div className="map-picker-empty"><LoaderCircle className="spin" size={18} /> Загружаем официальный каталог…</div>}
-        {!catalogLoading && catalogError && <div className="map-picker-empty"><b>Каталог сети временно недоступен</b><small>{catalogError}</small></div>}
-        {!catalogLoading && !catalogError && filteredCatalog.length === 0 && <div className="map-picker-empty">В каталоге нет совпадений. Попробуй другое написание.</div>}
-        {!catalogLoading && filteredCatalog.slice(0, 60).map(place => {
-          const alreadyAdded = existingKeys.has(`vkusno:${place.source_id || place.id}`);
-          return <button type="button" key={place.id} className={`map-picker-result ${alreadyAdded ? 'already-added' : ''}`}
-            onClick={() => !alreadyAdded && selectCatalogPlace(place)} disabled={alreadyAdded || place.lat == null || place.lng == null}>
+        {osmLoading && <div className="map-picker-empty"><LoaderCircle className="spin" size={18} /> Ищем рестораны в OpenStreetMap…</div>}
+        {!osmLoading && osmCandidates.length === 0 && <div className="map-picker-empty">Приблизь карту к городу или району и нажми «Найти здесь».</div>}
+        {!osmLoading && osmCandidates.length > 0 && filteredOsmCandidates.length === 0 && <div className="map-picker-empty">По этому фильтру ничего не найдено.</div>}
+        {!osmLoading && filteredOsmCandidates.slice(0, 60).map(place => {
+          const osmId = `${place.osm_type || 'node'}:${place.osm_id}`;
+          const alreadyAdded = existingKeys.has(`osm:${osmId}`);
+          return <button type="button" key={osmId} className={`map-picker-result ${alreadyAdded ? 'already-added' : ''}`}
+            onClick={() => !alreadyAdded && selectOsmPlace(place)} disabled={alreadyAdded}>
             <span className="map-picker-result-icon"><Store size={15} /></span>
-            <span className="map-picker-result-copy"><b>{place.name}</b><small>{[place.city, place.address].filter(Boolean).join(' · ') || 'Адрес не указан'}</small></span>
-            {alreadyAdded ? <span className="map-picker-result-status">В вашей карте</span> : place.lat == null ? <span className="map-picker-result-status">Нет координат</span> : <span className="map-picker-result-add">+</span>}
+            <span className="map-picker-result-copy"><b>{place.name}</b><small>{[place.city, place.address, place.region].filter(Boolean).join(' · ') || 'Адрес не указан'}</small></span>
+            {alreadyAdded ? <span className="map-picker-result-status">В вашей карте</span> : <span className="map-picker-result-add">+</span>}
           </button>;
         })}
-        {!catalogLoading && filteredCatalog.length > 60 && <div className="map-picker-empty">Показаны первые 60 результатов. Уточни поиск, чтобы сузить список.</div>}
+        {!osmLoading && filteredOsmCandidates.length > 60 && <div className="map-picker-empty">Показаны первые 60 результатов. Уточни поиск.</div>}
       </div>
       {searchMessage && <div className="map-picker-message">{searchMessage}</div>}
       <div className="map-picker-bottom">
         <button className="map-picker-secondary" onClick={locateMe} type="button"><MapPinned size={14} /> Рядом со мной</button>
         <button className="map-picker-secondary" onClick={findOsmRestaurants} type="button" disabled={osmLoading || zoom < 11}>
           {osmLoading ? <LoaderCircle size={14} className="spin" /> : <Search size={14} />}
-          Поиск в OSM
+          Найти здесь
         </button>
       </div>
-      <a className="map-picker-official-link" href="https://vkusnoitochka.ru/restaurants" target="_blank" rel="noreferrer">Официальная карта сети ↗</a>
+      <a className="map-picker-official-link" href="https://vkusnoitochka.ru/restaurants" target="_blank" rel="noreferrer">Открыть официальную карту сети ↗</a>
     </div>}
 
     {pickMode && <div className="map-pick-hint"><MousePointer2 size={15} /> Выбери ресторан в списке или нажми на 🍟-метку. Для ручной точки — клик по карте.</div>}
