@@ -3,7 +3,7 @@ import {
   Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, Check,
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink,
   Filter, Flame, Heart, Info, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
-  MoreHorizontal, Plus, Search, Settings2, Share2, ShieldCheck, SlidersHorizontal,
+  MoreHorizontal, Plus, Search, Settings2, Share2, ShieldCheck, SlidersHorizontal, Pencil,
   Sparkles, Store, Trash2, TrendingUp, User, UserRound, Users, X, LoaderCircle
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
@@ -47,7 +47,7 @@ function AuthScreen() {
       <div className="auth-copy">
         <div className="eyebrow"><span className="eyebrow-dot" /> ВАША ОБЩАЯ КАРТА ПРИКЛЮЧЕНИЙ</div>
         <h1>Сколько маков<br /><em>мы уже собрали?</em></h1>
-        <p>Отмечайте места, где вы были, открывайте новые города и собирайте свою карту поездок по России.</p>
+        <p>Одна карта для вас двоих. Сохраняйте любимые места и впечатления о поездках.</p>
       </div>
       <div className="auth-stamp"><span>2 FRIENDS</span><strong>∞</strong><span>MEMORIES</span></div>
       <div className="auth-bottom"><span>Сделано для двоих</span><span>•</span><span>Синхронизация между устройствами</span></div>
@@ -332,7 +332,7 @@ function PlaceDetails({ place, visits, members, currentUser, onToggleVisit, onCl
           <b>{member?.display_name || (isMe ? 'Ты' : 'Друг')}{isMe ? <i>это ты</i> : null}</b>
           <small>{visit ? `Был ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
         </div>
-        {isMe && visit && !editingMyVisit && <button className="visit-edit-button" type="button" title="Изменить мои впечатления" onClick={() => setEditingMyVisit(true)}><SlidersHorizontal size={15}/></button>}
+        {isMe && visit && !editingMyVisit && <button className="visit-edit-button" type="button" title="Изменить мои впечатления" onClick={() => setEditingMyVisit(true)}><Pencil size={15}/></button>}
         {isMe && !visit && <button className="visit-toggle" type="button" disabled={busy} onClick={() => onToggleVisit(place, null)}><Plus size={14}/> Отметить</button>}
       </div>
       {visit && !editingMyVisit && (
@@ -355,12 +355,14 @@ function PlaceDetails({ place, visits, members, currentUser, onToggleVisit, onCl
     <div className="detail-topline">
       <span className="detail-tag"><Store size={13}/> ВКУСНО — И ТОЧКА</span>
       <div className="detail-actions">
-        <button className="icon-button" title="Редактировать адрес" onClick={onEdit}><SlidersHorizontal size={16}/></button>
         <button className="icon-button" title="Дополнительно" onClick={() => setShowOptions(!showOptions)}><MoreHorizontal size={17}/></button>
         <button className="icon-button" title="Закрыть" onClick={onClose}><X size={18}/></button>
       </div>
     </div>
-    {showOptions && <div className="detail-menu"><button onClick={() => { setShowOptions(false); onDelete(place); }}><Trash2 size={14}/> Убрать из группы</button></div>}
+    {showOptions && <div className="detail-menu">
+      <button onClick={() => { setShowOptions(false); onEdit(); }}><SlidersHorizontal size={14}/> Изменить адрес</button>
+      <button onClick={() => { setShowOptions(false); onDelete(place); }}><Trash2 size={14}/> Убрать из группы</button>
+    </div>}
     <h3>{place.name}</h3>
     <p className="detail-address">{[place.address, place.city, place.region].filter(Boolean).join(', ') || 'Адрес пока не указан'}</p>
     <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14}/> Открыть карту <ExternalLink size={13}/></a>
@@ -756,7 +758,7 @@ function App() {
     setPickMode(false); setShowAdd(true);
     notify(place.name ? 'Ресторан выбран — проверь данные и добавь его' : 'Точка выбрана на карте');
   }, [notify]);
-  const startMapPick = useCallback(form => { setPendingPlace(form); setShowAdd(false); setPickMode(true); notify('Нажми на карте в нужном месте'); }, [notify]);
+  const startMapPick = useCallback(form => { setPendingPlace(form); setShowAdd(false); setShowMobilePlaces(false); setPickMode(true); notify('Нажми на карте в нужном месте'); }, [notify]);
 
   if (booting) return <div className="loading-screen"><div className="loading-mark"><FriesMark /></div><span>Собираем вашу карту…</span></div>;
   if (isSupabaseConfigured && !session?.user && !isDemo) return <AuthScreen />;
@@ -835,7 +837,7 @@ function App() {
           {filteredRestaurants.length ? filteredRestaurants.map(place =>
             <RestaurantRow key={place.id} place={place} visits={visits} members={members}
               currentUserId={activeUser?.id} active={place.id === selectedId}
-              onClick={() => setSelectedId(place.id)} />
+              onClick={() => { setSelectedId(place.id); setShowMobilePlaces(false); }} />
           ) : <div className="empty-list">
             <div className="empty-list-icon"><MapPin size={20} /></div>
             <b>{restaurants.length ? 'Ничего не найдено' : 'Здесь пока пусто'}</b>
