@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#f08b36"/><path d="M19 13h7l-3 22h-7zm12 0h7l-3 22h-7zm12 0h7l-3 22h-7zM14 39h36l-4 13H18z" fill="#161714"/><path d="M22 43h20" stroke="#f9e6cf" stroke-width="3" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path d="M19 3h26l16 16v26L45 61H19L3 45V19z" fill="#111217" stroke="#e65d50" stroke-width="2.5"/>
+  <path d="M13 18l6-6M45 52l6-6" fill="none" stroke="#fbf8f2" stroke-opacity=".22" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="32" y="38" text-anchor="middle" fill="#fbf8f2" font-family="Arial,sans-serif" font-size="18" font-weight="800" letter-spacing="-2">МЗС</text>
+  <path d="M23 45h18" stroke="#e65d50" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="49" cy="14" r="2.5" fill="#e65d50"/>
+</svg>
