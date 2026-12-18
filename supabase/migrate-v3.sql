@@ -304,5 +304,7 @@ BEGIN
     EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.place_visits';
   EXCEPTION WHEN duplicate_object OR undefined_object THEN NULL;
   END;
+
+  PERFORM pg_notify('pgrst', 'reload schema');
 END
 $migration$;

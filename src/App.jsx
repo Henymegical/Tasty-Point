@@ -301,7 +301,7 @@ function StatsView({ restaurants, visits, members, currentUser }) {
 }
 
 function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
-  return <Modal title="Ваша общая коллекция" subtitle="Пригласи друга, чтобы вести карту вместе." onClose={onClose}>
+  return <Modal title="Ваша группа" subtitle="Пригласи людей, с которыми хочешь вести общую карту." onClose={onClose}>
     <div className="share-preview"><div className="share-avatars">{members.slice(0, 4).map((m, i) => <span className={cx('avatar', i === 1 && 'avatar-alt')} key={m.user_id}>{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>)}</div><div><b>{collection?.name || 'Наши Маки'}</b><small>{members.length} {members.length === 1 ? 'участник' : 'участника'}</small></div><BadgeCheck size={18} /></div>
     <div className="invite-code-box"><span>КОД ПРИГЛАШЕНИЯ</span><div><strong>{collection?.invite_code || '—'}</strong><button className="button secondary compact" onClick={onCopy}><Copy size={14} /> Копировать</button></div></div>
     {isDemo ? <div className="demo-note"><Info size={15} /> Сейчас открыт локальный предпросмотр. Чтобы код работал у друга на другом устройстве, подключи Supabase и опубликуй сайт.</div> : <div className="demo-note"><ShieldCheck size={15} /> Код даёт доступ к общей коллекции. Передавай его только другу.</div>}

@@ -8,7 +8,7 @@ async function fetchCatalogPart(resource) {
       'Accept': 'application/json',
       'X-Device-ID': randomBytes(8).toString('hex'),
       'X-City-ID': '',
-      'User-Agent': 'VkusnoitochkaApp/1.0'
+      'User-Agent': 'OurMakiMap/1.0'
     },
     signal: AbortSignal.timeout(20000)
   });
@@ -98,7 +98,7 @@ function normalizeRestaurant(item, cityMap) {
     city, city_id: cityId == null ? '' : String(cityId),
     region: textValue(firstValue(item, ['region', 'region_name', 'regionName', 'federal_subject'])),
     address: textValue(firstValue(item, ['address', 'full_address', 'formatted_address', 'location_text'])),
-    lat: point?.lat ?? null, lng: point?.lng ?? null, metadata: item
+    lat: point?.lat ?? null, lng: point?.lng ?? null, metadata: {}
   };
 }
 
