@@ -803,7 +803,7 @@ function App() {
 
       <section className="workspace">
         <div className="map-view">
-          <MapView restaurants={restaurants} visits={visits} members={members}
+          <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} members={members}
             currentUserId={activeUser?.id} selectedId={selectedId} onSelect={setSelectedId}
             pickMode={pickMode} onPick={onMapPick} />
           <div className="map-title-card">
