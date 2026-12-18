@@ -501,3 +501,10 @@ textarea { resize: vertical; }
   .map-picker-actions button { min-height: 36px; }
   .pick-mode .map-pick-hint { bottom: 12px; max-width: calc(100% - 22px); font-size: 8px; white-space: normal; text-align: center; }
 }
+
+.map-city-search { position: relative; }
+.map-city-suggestions { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 8; overflow: hidden; border: 1px solid rgba(255,255,255,.13); border-radius: 9px; background: #22231f; box-shadow: 0 10px 24px rgba(0,0,0,.4); }
+.map-city-suggestions button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 9px 11px; border: 0; border-bottom: 1px solid rgba(255,255,255,.06); background: transparent; color: #eee9df; text-align: left; }
+.map-city-suggestions button:hover { background: rgba(242,139,61,.12); }
+.map-city-suggestions b { font-size: 10px; }
+.map-city-suggestions small { margin-top: 3px; color: #97988e; font-size: 8px; }
