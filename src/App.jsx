@@ -292,7 +292,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
             placeholder="Что запомнилось? Что брали? Как вам это место?" />
         </label>
         <p>Эти данные будут видны тебе и участнику этой группы.</p>
-      </div>
+      </div>}
 
       {formError && <div className="form-error">{formError}</div>}
       <div className="modal-actions">
