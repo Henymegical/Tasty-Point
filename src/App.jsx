@@ -13,9 +13,14 @@ import {
 } from './lib.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
-const EMPTY_PLACE = { name: 'Вкусно — и точка', city: '', region: '', address: '', lat: '', lng: '', visitNow: true, visitedOn: today(), note: '' };
+const EMPTY_PLACE = { name: 'Мака', city: '', region: '', address: '', lat: '', lng: '', visitNow: true, visitedOn: today(), note: '' };
 
 function cx(...values) { return values.filter(Boolean).join(' '); }
+
+function brandPlaceName(name) {
+  if (!name || /вкусно\\s*(?:[—–-]\\s*)?и\\s*точка/i.test(name)) return 'Мака';
+  return name;
+}
 
 function AuthScreen() {
   const [isSignup, setIsSignup] = useState(false);
@@ -43,7 +48,7 @@ function AuthScreen() {
   return <div className="auth-screen">
     <div className="auth-art">
       <div className="auth-glow" />
-      <div className="auth-logo"><FriesMark /><span>НАШИ МАКИ</span></div>
+      <div className="auth-logo"><FriesMark /><span>Мака за строчество</span></div>
       <div className="auth-copy">
         <div className="eyebrow"><span className="eyebrow-dot" /> ВАША ОБЩАЯ КАРТА ПРИКЛЮЧЕНИЙ</div>
         <h1>Сколько маков<br /><em>мы уже собрали?</em></h1>
@@ -54,7 +59,7 @@ function AuthScreen() {
     </div>
     <div className="auth-form-side">
       <div className="auth-form-wrap">
-        <div className="mobile-auth-logo"><FriesMark /><b>НАШИ МАКИ</b></div>
+        <div className="mobile-auth-logo"><FriesMark /><b>Мака за строчество</b></div>
         <div className="form-kicker">ВАШ ЛИЧНЫЙ АРХИВ ПОЕЗДОК</div>
         <h2>{isSignup ? 'Создать аккаунт' : 'С возвращением'}</h2>
         <p className="muted">{isSignup ? 'Создай аккаунт, открой свою первую группу и пригласи одного человека.' : 'Войдите, чтобы продолжить отмечать ваши места.'}</p>
@@ -73,12 +78,12 @@ function AuthScreen() {
 }
 
 function FriesMark({ small = false }) {
-  return <div className={cx('fries-mark', small && 'small')}><span /><span /><span /><i /></div>;
+  return <div className={cx('fries-mark mzs-mark', small && 'small')} aria-label="МЗС"><span className="mzs-letters">МЗС</span><i /></div>;
 }
 
 function GroupSetup({ user, onCreate, onJoin, onSignOut }) {
   const [tab, setTab] = useState('create');
-  const [name, setName] = useState('Наши Маки');
+  const [name, setName] = useState('МЗС');
   const [displayName, setDisplayName] = useState(user?.email?.split('@')[0] || 'Я');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -88,7 +93,7 @@ function GroupSetup({ user, onCreate, onJoin, onSignOut }) {
   async function run() {
     setBusy(true); setError(''); setInfo('');
     try {
-      if (tab === 'create') await onCreate(name.trim() || 'Наши Маки', displayName.trim() || 'Я');
+      if (tab === 'create') await onCreate(name.trim() || 'МЗС', displayName.trim() || 'Я');
       else await onJoin(code.trim().toUpperCase(), displayName.trim() || 'Друг');
     } catch (err) { setError(err.message || 'Не получилось выполнить действие.'); }
     finally { setBusy(false); }
@@ -239,7 +244,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
 
   return <Modal title={initial?.id ? 'Изменить место' : 'Добавить мак'} subtitle="Один адрес — одна точка на вашей общей карте." onClose={onClose}>
     <form className="place-form place-form-simple" onSubmit={submit}>
-      <div className="place-form-brand"><FriesMark small /><div><b>Вкусно — и точка</b><small>Ресторан на карте</small></div></div>
+      <div className="place-form-brand"><FriesMark small /><div><b>Добавляем мак</b><small>Место и впечатления</small></div></div>
 
       <label>Адрес ресторана</label>
       <div className="address-search-row">
@@ -353,7 +358,7 @@ function PlaceDetails({ place, visits, members, currentUser, onToggleVisit, onCl
 
   return <div className="place-detail">
     <div className="detail-topline">
-      <span className="detail-tag"><Store size={13}/> ВКУСНО — И ТОЧКА</span>
+      <span className="detail-tag"><Store size={13}/> МАК НА КАРТЕ</span>
       <div className="detail-actions">
         <button className="icon-button" title="Дополнительно" onClick={() => setShowOptions(!showOptions)}><MoreHorizontal size={17}/></button>
         <button className="icon-button" title="Закрыть" onClick={onClose}><X size={18}/></button>
@@ -363,7 +368,7 @@ function PlaceDetails({ place, visits, members, currentUser, onToggleVisit, onCl
       <button onClick={() => { setShowOptions(false); onEdit(); }}><SlidersHorizontal size={14}/> Изменить адрес</button>
       <button onClick={() => { setShowOptions(false); onDelete(place); }}><Trash2 size={14}/> Убрать из группы</button>
     </div>}
-    <h3>{place.name}</h3>
+    <h3>{brandPlaceName(place.name)}</h3>
     <p className="detail-address">{[place.address, place.city, place.region].filter(Boolean).join(', ') || 'Адрес пока не указан'}</p>
     <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14}/> Открыть карту <ExternalLink size={13}/></a>
     <div className="detail-divider"/>
@@ -385,7 +390,7 @@ function RestaurantRow({ place, visits, members, currentUserId, active, onClick 
   return <button className={cx('restaurant-row', active && 'active')} onClick={onClick}>
     <div className={cx('place-thumb', status)}><Store size={17} /></div>
     <div className="restaurant-main">
-      <b>{place.name || 'Вкусно — и точка'}</b>
+      <b>{brandPlaceName(place.name)}</b>
       <span>{[place.address, place.city].filter(Boolean).join(' · ') || 'Адрес не указан'}</span>
       <div className="restaurant-row-meta"><i className={cx('status-dot-small', status)} />{statusText}</div>
     </div>
@@ -400,7 +405,7 @@ function RestaurantRow({ place, visits, members, currentUserId, active, onClick 
 
 function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
   return <Modal title="Ваша группа" subtitle="Пригласи одного человека в вашу общую карту." onClose={onClose}>
-    <div className="share-preview"><div className="share-avatars">{members.slice(0, 2).map((m, i) => <span className={cx('avatar', i === 1 && 'avatar-alt')} key={m.user_id}>{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>)}</div><div><b>{collection?.name || 'Наши Маки'}</b><small>{members.length} / 2 участника</small></div><BadgeCheck size={18} /></div>
+    <div className="share-preview"><div className="share-avatars">{members.slice(0, 2).map((m, i) => <span className={cx('avatar', i === 1 && 'avatar-alt')} key={m.user_id}>{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>)}</div><div><b>{collection?.name || 'МЗС'}</b><small>{members.length} / 2 участника</small></div><BadgeCheck size={18} /></div>
     <div className="invite-code-box"><span>КОД ПРИГЛАШЕНИЯ</span><div><strong>{collection?.invite_code || '—'}</strong><button className="button secondary compact" onClick={onCopy}><Copy size={14} /> Копировать</button></div></div>
     {isDemo ? <div className="demo-note"><Info size={15} /> Сейчас открыт локальный предпросмотр. Чтобы код работал у друга на другом устройстве, подключи Supabase и опубликуй сайт.</div> : <div className="demo-note"><ShieldCheck size={15} /> Код даёт доступ к общей коллекции. Передавай его только другу.</div>}
     <div className="modal-actions"><button className="button primary full" onClick={onCopy}><Share2 size={16} /> Скопировать код приглашения</button></div>
@@ -778,7 +783,7 @@ function App() {
     <header className="topbar">
       <div className="brand">
         <div className="brand-mark"><FriesMark small /></div>
-        <div className="brand-name">НАШИ <b>МАКИ</b><small>ВАША КАРТА ВМЕСТЕ</small></div>
+        <div className="brand-name"><b>Мака за строчество</b><small>МЗС · КАРТА ВПЕЧАТЛЕНИЙ</small></div>
       </div>
       <div className="topbar-center">
         <button className="collection-pill" onClick={() => isDemo ? notify('Группы доступны после подключения аккаунта') : setShowGroupManager(true)} title="Переключить группу">
@@ -856,7 +861,7 @@ function App() {
             pickMode={pickMode} onPick={onMapPick} />
           <div className="map-title-card">
             <div className="map-title-icon"><MapPin size={17} /></div>
-            <div><b>{collection?.name || 'Наша карта'}</b><span>{restaurants.length ? `${restaurants.length} мест в коллекции` : 'Пока нет добавленных мест'}</span></div>
+            <div><b>{collection?.name || 'МЗС'}</b><span>{restaurants.length ? `${restaurants.length} мест в коллекции` : 'Пока нет добавленных мест'}</span></div>
           </div>
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }}><Plus size={16} /> Добавить мак</button>
