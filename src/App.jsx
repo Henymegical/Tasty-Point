@@ -8,8 +8,8 @@ import {
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
 import {
-  DEMO_STORAGE_KEY, formatDate, getYandexUrl, isSupabaseConfigured, readDemoState,
-  saveDemoState, supabase, yandexMapsSearchUrl
+  DEMO_STORAGE_KEY, formatDate, getOsmUrl, isSupabaseConfigured, readDemoState,
+  saveDemoState, supabase
 } from './lib.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -166,14 +166,14 @@ function PlaceDetails({ place, visits, members, currentUser, onToggleVisit, onCl
   const [note, setNote] = useState(myVisit?.note || '');
   const [date, setDate] = useState(myVisit?.visited_on || today());
   const [showOptions, setShowOptions] = useState(false);
-  const yandexUrl = getYandexUrl(place);
+  const osmUrl = getOsmUrl(place);
 
   return <div className="place-detail">
     <div className="detail-topline"><span className="detail-tag"><Store size={13} /> ВКУСНО — И ТОЧКА</span><div className="detail-actions"><button className="icon-button" title="Редактировать" onClick={onEdit}><SlidersHorizontal size={16} /></button><button className="icon-button" onClick={() => setShowOptions(!showOptions)}><MoreHorizontal size={17} /></button><button className="icon-button" onClick={onClose}><X size={18} /></button></div></div>
     {showOptions && <div className="detail-menu"><button onClick={() => { setShowOptions(false); onDelete(place); }}><Trash2 size={14} /> Удалить место</button></div>}
     <h3>{place.name}</h3>
     <p className="detail-address">{[place.address, place.city, place.region].filter(Boolean).join(', ') || 'Адрес пока не указан'}</p>
-    <a className="detail-yandex" href={yandexUrl} target="_blank" rel="noreferrer"><MapPin size={14} /> Открыть в Яндекс Картах <ExternalLink size={13} /></a>
+    <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14} /> Открыть в OpenStreetMap <ExternalLink size={13} /></a>
     {place.note && <p className="detail-note">“{place.note}”</p>}
     <div className="detail-divider" />
     <div className="detail-section-title"><b>Кто здесь был?</b><span>{whoVisited.size} / {members.length || 2}</span></div>
@@ -501,9 +501,18 @@ function App() {
   const selectedPlace = restaurants.find(place => place.id === selectedId) || null;
   const visitedCount = new Set(visits.map(v => v.restaurant_id)).size;
 
-  const onMapPick = useCallback(coords => {
-    setPendingPlace(old => ({ ...old, lat: String(coords.lat), lng: String(coords.lng) }));
-    setPickMode(false); setShowAdd(true); notify('Координаты выбраны');
+  const onMapPick = useCallback(place => {
+    setPendingPlace(old => ({
+      ...old,
+      name: place.name || old.name,
+      city: place.city || old.city,
+      region: place.region || old.region,
+      address: place.address || old.address,
+      lat: String(place.lat),
+      lng: String(place.lng)
+    }));
+    setPickMode(false); setShowAdd(true);
+    notify(place.name ? 'Ресторан выбран — проверь данные и добавь его' : 'Точка выбрана на карте');
   }, [notify]);
   const startMapPick = useCallback(form => { setPendingPlace(form); setShowAdd(false); setPickMode(true); setView('map'); notify('Нажми на карте в нужном месте'); }, [notify]);
 
@@ -548,7 +557,7 @@ function App() {
         {view === 'map' && <div className="map-view">
           <MapView restaurants={restaurants} visits={visits} members={members} selectedId={selectedId} onSelect={setSelectedId} pickMode={pickMode} onPick={onMapPick} />
           <div className="map-title-card"><div className="map-title-icon"><MapPin size={17} /></div><div><b>Россия — ваша игровая площадка</b><span>{restaurants.length ? `${visitedCount} из ${restaurants.length} добавленных точек уже отмечено` : 'Добавляйте места и собирайте свою карту'}</span></div></div>
-          <div className="map-floating-actions"><button className="button primary" onClick={() => { setPendingPlace(EMPTY_PLACE); setShowAdd(true); }}><Plus size={16} /> Добавить мак</button><a className="button glass" href={yandexMapsSearchUrl('Вкусно — и точка Россия')} target="_blank" rel="noreferrer"><Search size={15} /> Найти в Яндекс Картах <ExternalLink size={13} /></a></div>
+          <div className="map-floating-actions"><button className="button primary" onClick={() => { setPendingPlace(EMPTY_PLACE); setShowAdd(true); }}><Plus size={16} /> Добавить мак</button><a className="button glass" href="https://vkusnoitochka.ru/restaurants" target="_blank" rel="noreferrer"><Store size={15} /> Официальная карта <ExternalLink size={13} /></a></div>
           {selectedPlace && <div className="detail-overlay"><PlaceDetails place={selectedPlace} visits={visits} members={members} currentUser={activeUser} onToggleVisit={toggleVisit} onClose={() => setSelectedId(null)} onDelete={setDeletePlace} busy={busy} onEdit={() => { setPendingPlace({ ...EMPTY_PLACE, ...selectedPlace, lat: selectedPlace.lat ?? '', lng: selectedPlace.lng ?? '', visitNow: false }); setEditingPlace(selectedPlace); setShowAdd(true); }} /></div>}
           {pickMode && <div className="pick-cancel"><span>Режим выбора точки</span><button onClick={() => setPickMode(false)}>Отмена <X size={14} /></button></div>}
         </div>}

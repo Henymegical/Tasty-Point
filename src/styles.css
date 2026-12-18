@@ -474,3 +474,30 @@ textarea { resize: vertical; }
   .list-page-controls { flex-direction: column; align-items: stretch; }
   .list-page-controls select { width: 100%; }
 }
+
+
+/* OpenStreetMap restaurant picker */
+.osm-candidate-wrap { background: transparent; border: 0; }
+.osm-candidate-marker { width: 36px; height: 36px; display: grid; place-items: center; border: 2px solid #fff4e8; border-radius: 50% 50% 50% 8px; transform: rotate(-45deg); background: #f28b3d; box-shadow: 0 3px 14px rgba(0,0,0,.48); }
+.osm-candidate-marker span { transform: rotate(45deg); font-size: 17px; }
+.map-picker-panel { position: absolute; z-index: 410; top: 16px; left: 50%; transform: translateX(-50%); width: min(460px, calc(100% - 32px)); padding: 11px; border: 1px solid rgba(255,255,255,.13); border-radius: 13px; background: rgba(24,25,22,.96); box-shadow: 0 12px 34px rgba(0,0,0,.35); backdrop-filter: blur(16px); color: #eee9df; }
+.map-city-search { height: 38px; display: flex; align-items: center; gap: 8px; padding-left: 10px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: rgba(255,255,255,.04); color: #a8aa9f; }
+.map-city-search input { flex: 1; width: 0; min-width: 0; border: 0; outline: 0; background: transparent; color: #f5f1e9; font: inherit; font-size: 11px; }
+.map-city-search button { height: 30px; margin-right: 4px; padding: 0 12px; border: 0; border-radius: 6px; background: #f28b3d; color: #21170f; font-size: 10px; font-weight: 800; }
+.map-picker-actions { display: flex; gap: 7px; margin-top: 8px; }
+.map-picker-actions button { min-height: 34px; display: flex; align-items: center; justify-content: center; gap: 6px; flex: 1; padding: 0 8px; border-radius: 7px; font-size: 9px; font-weight: 800; }
+.map-picker-primary { border: 0; background: #f28b3d; color: #21170f; }
+.map-picker-secondary { border: 1px solid rgba(255,255,255,.13); background: rgba(255,255,255,.05); color: #dfdbd1; }
+.map-picker-actions button:disabled { opacity: .48; cursor: not-allowed; }
+.map-picker-message { margin: 8px 3px 5px; color: #a9aa9f; font-size: 9px; line-height: 1.4; }
+.map-picker-panel > a { margin-left: 3px; color: #f3a260; font-size: 9px; text-decoration: none; }
+.map-picker-panel > a:hover { text-decoration: underline; }
+.spin { animation: map-spin 1s linear infinite; }
+@keyframes map-spin { to { transform: rotate(360deg); } }
+.pick-mode .map-pick-hint { top: auto; bottom: 16px; }
+@media (max-width: 620px) {
+  .map-picker-panel { top: 10px; width: calc(100% - 20px); padding: 9px; }
+  .map-city-search { height: 36px; }
+  .map-picker-actions button { min-height: 36px; }
+  .pick-mode .map-pick-hint { bottom: 12px; max-width: calc(100% - 22px); font-size: 8px; white-space: normal; text-align: center; }
+}

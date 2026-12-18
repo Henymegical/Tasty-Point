@@ -38,9 +38,6 @@ export const YANDEX_API_KEY = (
 
 export const DEMO_STORAGE_KEY = 'our-macs-demo-v1';
 
-export function yandexMapsSearchUrl(query) {
-  return `https://yandex.ru/maps/?text=${encodeURIComponent(query)}`;
-}
 
 export function formatDate(dateString) {
   if (!dateString) return '—';
@@ -68,8 +65,13 @@ export function readDemoState() {
   };
 }
 
-export function getYandexUrl(restaurant) {
+export function getOsmUrl(restaurant) {
+  if (restaurant.lat != null && restaurant.lng != null) {
+    const lat = Number(restaurant.lat);
+    const lon = Number(restaurant.lng);
+    return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=18/${lat}/${lon}`;
+  }
   const q = [restaurant.name || 'Вкусно — и точка', restaurant.address, restaurant.city, restaurant.region]
     .filter(Boolean).join(', ');
-  return yandexMapsSearchUrl(q);
+  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(q)}`;
 }
