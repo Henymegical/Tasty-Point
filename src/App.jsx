@@ -310,9 +310,9 @@ function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
 }
 
 function ConfirmDelete({ place, onCancel, onConfirm, busy }) {
-  return <Modal title="Удалить это место?" subtitle="Место и связанные с ним отметки посещений будут удалены у всех участников." onClose={onCancel}>
+  return <Modal title="Убрать место из этой группы?" subtitle="В других группах ресторан и личные отметки посещений сохранятся." onClose={onCancel}>
     <div className="delete-summary"><div className="place-thumb not-visited"><Store size={18} /></div><div><b>{place.name}</b><small>{[place.city, place.address].filter(Boolean).join(', ')}</small></div></div>
-    <div className="modal-actions"><button className="button ghost" onClick={onCancel}>Оставить</button><button className="button danger" onClick={onConfirm} disabled={busy}>{busy ? 'Удаляю…' : 'Удалить место'} <Trash2 size={15} /></button></div>
+    <div className="modal-actions"><button className="button ghost" onClick={onCancel}>Оставить</button><button className="button danger" onClick={onConfirm} disabled={busy}>{busy ? 'Убираю…' : 'Убрать из группы'} <Trash2 size={15} /></button></div>
   </Modal>;
 }
 

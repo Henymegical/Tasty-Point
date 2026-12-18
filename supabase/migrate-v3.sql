@@ -180,6 +180,52 @@ BEGIN
   EXECUTE 'GRANT SELECT, INSERT, DELETE ON public.collection_places TO authenticated';
   EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.place_visits TO authenticated';
 
+  -- New groups inherit the current user's shared place set from their other groups.
+  EXECUTE $function$
+    CREATE OR REPLACE FUNCTION public.create_collection(p_name text, p_display_name text)
+    RETURNS TABLE(collection_id uuid, invite_code text)
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = public, extensions
+    AS $body$
+    DECLARE
+      v_collection_id uuid := gen_random_uuid();
+      v_invite_code text;
+      v_name text := coalesce(nullif(trim(p_name), ''), 'Наши Маки');
+      v_display_name text := coalesce(nullif(trim(p_display_name), ''), 'Я');
+    BEGIN
+      IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Нужно войти в аккаунт';
+      END IF;
+      LOOP
+        v_invite_code := upper(substr(encode(gen_random_bytes(6), 'hex'), 1, 8));
+        EXIT WHEN NOT EXISTS (
+          SELECT 1 FROM public.collections c WHERE c.invite_code = v_invite_code
+        );
+      END LOOP;
+
+      INSERT INTO public.collections(id, name, invite_code, created_by)
+      VALUES (v_collection_id, v_name, v_invite_code, auth.uid());
+
+      INSERT INTO public.members(collection_id, user_id, display_name, role)
+      VALUES (v_collection_id, auth.uid(), v_display_name, 'owner');
+
+      INSERT INTO public.collection_places(collection_id, restaurant_id, added_by)
+      SELECT v_collection_id, cp.restaurant_id, auth.uid()
+      FROM public.collection_places cp
+      JOIN public.members m ON m.collection_id = cp.collection_id
+      WHERE m.user_id = auth.uid()
+      GROUP BY cp.restaurant_id
+      ON CONFLICT (collection_id, restaurant_id) DO NOTHING;
+
+      RETURN QUERY SELECT v_collection_id, v_invite_code;
+    END;
+    $body$
+  $function$;
+
+  EXECUTE 'REVOKE ALL ON FUNCTION public.create_collection(text, text) FROM public';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.create_collection(text, text) TO authenticated';
+
   -- Remove the old hard limit of two members. Invitation codes still control joining.
   EXECUTE $function$
     CREATE OR REPLACE FUNCTION public.join_collection(p_invite_code text, p_display_name text)
@@ -209,6 +255,16 @@ BEGIN
       VALUES (v_collection_id, auth.uid(), v_display_name, 'member')
       ON CONFLICT (collection_id, user_id)
       DO UPDATE SET display_name = excluded.display_name;
+
+      -- Bring the user's existing personal map into the group they just joined.
+      INSERT INTO public.collection_places(collection_id, restaurant_id, added_by)
+      SELECT v_collection_id, cp.restaurant_id, auth.uid()
+      FROM public.collection_places cp
+      JOIN public.members m ON m.collection_id = cp.collection_id
+      WHERE m.user_id = auth.uid()
+        AND cp.collection_id <> v_collection_id
+      GROUP BY cp.restaurant_id
+      ON CONFLICT (collection_id, restaurant_id) DO NOTHING;
 
       RETURN v_collection_id;
     END;
