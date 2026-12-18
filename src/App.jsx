@@ -18,7 +18,7 @@ const EMPTY_PLACE = { name: 'Мака', city: '', region: '', address: '', lat: 
 function cx(...values) { return values.filter(Boolean).join(' '); }
 
 function brandPlaceName(name) {
-  if (!name || /вкусно\\s*(?:[—–-]\\s*)?и\\s*точка/i.test(name)) return 'Мака';
+  if (!name || /вкусно\s*(?:[—–-]\s*)?и\s*точка/i.test(name)) return 'Мака';
   return name;
 }
 
@@ -101,7 +101,7 @@ function GroupSetup({ user, onCreate, onJoin, onSignOut }) {
 
   return <div className="setup-screen">
     <div className="setup-card">
-      <div className="setup-brand"><FriesMark /><span>НАШИ МАКИ</span></div>
+      <div className="setup-brand"><FriesMark /><span>Мака за строчество</span></div>
       <div className="setup-icon"><Users size={23} /></div>
       <div className="form-kicker">ПОЧТИ ГОТОВО</div>
       <h1>Соберём вашу<br /><em>общую коллекцию</em></h1>
@@ -787,7 +787,7 @@ function App() {
       </div>
       <div className="topbar-center">
         <button className="collection-pill" onClick={() => isDemo ? notify('Группы доступны после подключения аккаунта') : setShowGroupManager(true)} title="Переключить группу">
-          <span className="collection-live" />{collection?.name || 'Наши Маки'}<ChevronDown size={14} />
+          <span className="collection-live" />{collection?.name || 'МЗС'}<ChevronDown size={14} />
         </button>
         <div className="pair-avatars">
           <span className="pair-avatar mine">{(activeMember?.display_name || 'Я').slice(0, 1).toUpperCase()}</span>
