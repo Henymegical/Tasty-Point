@@ -13,7 +13,7 @@ import {
 } from './lib.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
-const EMPTY_PLACE = { name: 'Мак', city: '', region: '', address: '', lat: '', lng: '', visitNow: true, visitedOn: today(), note: '' };
+const EMPTY_PLACE = { name: 'Мак', customName: 'Мак', city: '', region: '', address: '', lat: '', lng: '', visitNow: true, visitedOn: today(), note: '' };
 
 function cx(...values) { return values.filter(Boolean).join(' '); }
 
@@ -188,7 +188,7 @@ function Modal({ title, subtitle, onClose, children, wide = false }) {
 }
 
 function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy }) {
-  const [form, setForm] = useState(initial || EMPTY_PLACE);
+  const [form, setForm] = useState(initial ? { ...EMPTY_PLACE, ...initial, customName: initial.customName || initial.custom_name || 'Мак' } : EMPTY_PLACE);
   const [addressResults, setAddressResults] = useState([]);
   const [addressBusy, setAddressBusy] = useState(false);
   const [formError, setFormError] = useState('');
@@ -244,7 +244,12 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
 
   return <Modal title={initial?.id ? 'Изменить место' : 'Добавить мак'} subtitle="Один адрес — одна точка на вашей общей карте." onClose={onClose}>
     <form className="place-form place-form-simple" onSubmit={submit}>
-      <div className="place-form-brand"><FriesMark small /><div><b>Добавляем мак</b><small>Место и впечатления</small></div></div>
+      <div className="place-form-brand"><FriesMark small /><div><b>Добавляем мак</b><small>Название и адрес в вашей группе</small></div></div>
+
+      <label className="place-custom-name-field">Название мака в этой группе
+        <input type="text" value={form.customName || 'Мак'} onChange={event => set('customName', event.target.value)} maxLength={40} placeholder="Например, Мак на Невском" />
+        <small>В остальных группах он останется под названием «Мак» — там его можно назвать отдельно.</small>
+      </label>
 
       <label>Адрес ресторана</label>
       <div className="address-search-row">
@@ -656,11 +661,11 @@ function App() {
 
       if (isDemo) {
         if (editingPlace) {
-          setRestaurants(old => old.map(item => item.id === editingPlace.id ? { ...item, ...payload } : item));
+          setRestaurants(old => old.map(item => item.id === editingPlace.id ? { ...item, ...payload, custom_name: form.customName?.trim() || 'Мак' } : item));
           setSelectedId(editingPlace.id);
         } else {
           const id = crypto.randomUUID();
-          const place = { id, ...payload, custom_name: 'Мак', created_at: new Date().toISOString() };
+          const place = { id, ...payload, custom_name: form.customName?.trim() || 'Мак', created_at: new Date().toISOString() };
           const nextRestaurants = [place, ...restaurants];
           const nextVisits = form.visitNow
             ? [{ id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), note: form.note?.trim() || '', created_at: new Date().toISOString() }, ...visits]
@@ -670,6 +675,19 @@ function App() {
       } else if (editingPlace) {
         const { error } = await supabase.from('restaurant_catalog').update(payload).eq('id', editingPlace.id);
         if (error) throw error;
+        const nextCustomName = form.customName?.trim() || 'Мак';
+        if (nextCustomName !== (editingPlace.custom_name || 'Мак')) {
+          const { error: nameError } = await supabase.from('collection_places')
+            .update({ custom_name: nextCustomName })
+            .eq('collection_id', collection.id)
+            .eq('restaurant_id', editingPlace.id);
+          if (nameError) {
+            if (/custom_name|schema cache/i.test(nameError.message || '')) {
+              throw new Error('Для изменения названий выполни supabase/migrate-v5.sql в Supabase SQL Editor.');
+            }
+            throw nameError;
+          }
+        }
         setSelectedId(editingPlace.id);
         await refreshGroup();
       } else {
@@ -682,7 +700,8 @@ function App() {
         // A place added by this user appears in every group they belong to.
         const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
         const links = groupIds.map(collectionId => ({
-          collection_id: collectionId, restaurant_id: place.id, added_by: currentUser.id, custom_name: 'Мак'
+          collection_id: collectionId, restaurant_id: place.id, added_by: currentUser.id,
+          custom_name: collectionId === collection.id ? (form.customName?.trim() || 'Мак') : 'Мак'
         }));
         let { error: linkError } = await supabase.from('collection_places')
           .upsert(links, { onConflict: 'collection_id,restaurant_id', ignoreDuplicates: true });
