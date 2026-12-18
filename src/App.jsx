@@ -652,7 +652,7 @@ function App() {
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><FriesMark small /></div><div className="brand-name">НАШИ <b>МАКИ</b><small>КАРТА ВАШИХ ПОСЕЩЕНИЙ</small></div></div>
-      <div className="topbar-center"><button className="collection-pill" onClick={() => setShowGroupManager(true)} title="Переключить группу"><span className="collection-live" />{collection?.name || 'Наши Маки'}<ChevronDown size={14} /></button><span className="topbar-separator" /><div className="topbar-members">{members.slice(0, 2).map((m, i) => <span key={m.user_id} className={cx('mini-avatar', i === 1 && 'alt')}>{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>)}<span>{members.length}</span></div></div>
+      <div className="topbar-center"><button className="collection-pill" onClick={() => isDemo ? notify('Группы доступны после подключения аккаунта') : setShowGroupManager(true)} title="Переключить группу"><span className="collection-live" />{collection?.name || 'Наши Маки'}<ChevronDown size={14} /></button><span className="topbar-separator" /><div className="topbar-members">{members.slice(0, 2).map((m, i) => <span key={m.user_id} className={cx('mini-avatar', i === 1 && 'alt')}>{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>)}<span>{members.length}</span></div></div>
       <div className="topbar-actions">
         {isDemo && <span className="demo-badge"><span /> ДЕМО-РЕЖИМ</span>}
         <button className="button secondary invite-top" onClick={() => setShowShare(true)}><Share2 size={15} /> Пригласить друга</button>

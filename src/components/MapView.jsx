@@ -201,10 +201,21 @@ export default function MapView({ restaurants, visits, members, selectedId, onSe
     );
   }, []);
 
+  const selectedCityCenter = useMemo(() => cityId
+    ? filteredCatalog.find(place => place.lat != null && place.lng != null)
+    : null, [cityId, filteredCatalog]);
+
+  useEffect(() => {
+    if (selectedCityCenter) setFlyCenter([Number(selectedCityCenter.lat), Number(selectedCityCenter.lng)]);
+  }, [selectedCityCenter]);
+
   const mapCandidates = filteredCatalog.filter(place =>
+    bounds && zoom >= 6 &&
     place.lat != null && place.lng != null &&
+    Number(place.lat) >= bounds.south && Number(place.lat) <= bounds.north &&
+    Number(place.lng) >= bounds.west && Number(place.lng) <= bounds.east &&
     !existingKeys.has(`vkusno:${place.source_id || place.id}`)
-  ).slice(0, 250);
+  ).slice(0, 150);
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'}>
     <MapContainer center={center} zoom={3} minZoom={2} maxZoom={19} scrollWheelZoom preferCanvas>

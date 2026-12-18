@@ -28,25 +28,13 @@ npm run dev
 
 ## Как включить настоящую общую базу
 
-### 1. Создайте проект Supabase
+### 1. Подключите общую базу через Vercel
 
-1. Откройте [supabase.com](https://supabase.com/) и создайте проект.
-2. В Supabase откройте **SQL Editor → New query**.
-3. Для уже созданной базы выполните целиком `supabase/migrate-v3.sql` (одним запросом). Для новой базы сначала выполните `supabase/schema.sql`, затем `supabase/migrate-v3.sql`.
-4. Откройте **Project Settings → API** (или **Connect**) и скопируйте Project URL и publishable/anon key.
-5. В `.env.local` заполните:
-
-```env
-SUPABASE_URL=https://ВАШ-ПРОЕКТ.supabase.co
-SUPABASE_PUBLISHABLE_KEY=ВАШ_PUBLISHABLE_KEY
-```
-
-Для старых локальных конфигураций также поддерживаются `VITE_SUPABASE_URL`,
-`VITE_SUPABASE_PUBLISHABLE_KEY` и `VITE_SUPABASE_ANON_KEY`. В браузер передаётся
-только URL проекта и публичный publishable/anon key. Не используйте
-`SUPABASE_SECRET_KEY`, `service_role` или пароль базы данных в клиентском приложении.
-
-Не вставляйте `service_role` key в браузер и не публикуйте его.
+1. Открой проект на [Vercel](https://vercel.com/dashboard).
+2. В **Storage / Integrations** открой уже созданную интеграцию Supabase. Новую базу создавать не нужно.
+3. Убедись, что Vercel передаёт в приложение публичные переменные `SUPABASE_URL` и `SUPABASE_PUBLISHABLE_KEY`. Не добавляй `SUPABASE_SECRET_KEY`, `service_role` или пароль базы в клиентский код.
+4. Для уже созданной базы открой **Query** в Vercel и выполни целиком `supabase/migrate-v3.sql` одним запросом. Это один SQL `DO`-блок, поэтому он подходит для редактора, который не принимает несколько отдельных SQL-команд за раз.
+5. Если нужна новая пустая база, сначала запусти `supabase/schema.sql`, затем `supabase/migrate-v3.sql`. Для уже работающего проекта достаточно v3-миграции.
 
 ### 2. Создайте аккаунты
 
