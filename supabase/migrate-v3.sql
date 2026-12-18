@@ -99,6 +99,24 @@ BEGIN
     ON CONFLICT (collection_id, restaurant_id) DO NOTHING
   $links$;
 
+  -- For every existing account, carry the union of its group's map places into
+  -- each other group the account already belongs to.
+  EXECUTE $backfill$
+    INSERT INTO public.collection_places (collection_id, restaurant_id, added_by)
+    SELECT
+      target_member.collection_id,
+      source_place.restaurant_id,
+      target_member.user_id
+    FROM public.members target_member
+    JOIN public.members source_member
+      ON source_member.user_id = target_member.user_id
+    JOIN public.collection_places source_place
+      ON source_place.collection_id = source_member.collection_id
+    WHERE source_member.collection_id <> target_member.collection_id
+    GROUP BY target_member.collection_id, source_place.restaurant_id, target_member.user_id
+    ON CONFLICT (collection_id, restaurant_id) DO NOTHING
+  $backfill$;
+
   -- Migrate personal check-ins to canonical place IDs. If duplicate legacy
   -- copies existed in different groups, keep the earliest visit date.
   EXECUTE $visits$

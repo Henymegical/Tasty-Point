@@ -567,6 +567,16 @@ function App() {
         else if (existingVisit && patch) setVisits(old => old.map(v => v.id === existingVisit.id ? { ...v, ...patch } : v));
         else setVisits(old => [{ id: crypto.randomUUID(), restaurant_id: place.id, user_id: activeUser.id, visited_on: today(), note: '', created_at: new Date().toISOString() }, ...old]);
       } else {
+        // A personal check-in should make this canonical restaurant available in
+        // every group the current user belongs to before the shared visit is saved.
+        const personalGroupLinks = availableGroups.map(group => ({
+          collection_id: group.id, restaurant_id: place.id, added_by: currentUser.id
+        }));
+        if (personalGroupLinks.length) {
+          const { error: linkError } = await supabase.from('collection_places')
+            .upsert(personalGroupLinks, { onConflict: 'collection_id,restaurant_id', ignoreDuplicates: true });
+          if (linkError) throw linkError;
+        }
         if (existingVisit && !patch) {
           const { error } = await supabase.from('place_visits').delete().eq('id', existingVisit.id).eq('user_id', currentUser.id);
           if (error) throw error;
@@ -583,7 +593,7 @@ function App() {
       else notify('Изменения сохранены');
     } catch (err) { notify(err.message || 'Не удалось обновить отметку'); }
     finally { setBusy(false); }
-  }, [activeUser, isDemo, currentUser, refreshGroup, notify]);
+  }, [activeUser, isDemo, currentUser, availableGroups, refreshGroup, notify]);
 
   const deleteRestaurant = useCallback(async () => {
     if (!deletePlace) return;
