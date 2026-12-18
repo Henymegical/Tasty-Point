@@ -406,7 +406,7 @@ function App() {
     }
     setBusy(true);
     try {
-      const payload = { name: form.name.trim(), city: form.city.trim(), region: form.region.trim(), address: form.address.trim(), lat, lng, note: form.note.trim() };
+      const payload = { name: form.name.trim(), city: form.city.trim(), region: form.region.trim(), address: form.address.trim(), lat, lng, note: form.note.trim(), osm_type: form.osm_type || null, osm_id: form.osm_id ? Number(form.osm_id) : null };
       if (editingPlace) {
         if (isDemo) setRestaurants(old => old.map(item => item.id === editingPlace.id ? { ...item, ...payload } : item));
         else {
@@ -505,8 +505,10 @@ function App() {
     setPendingPlace(old => ({
       ...old,
       name: place.name || old.name,
-      city: place.city || old.city,
-      region: place.region || old.region,
+      city: place.city || place.cityFallback || old.city,
+      region: place.region || place.regionFallback || old.region,
+      osm_type: place.osm_type || '',
+      osm_id: place.osm_id || '',
       address: place.address || old.address,
       lat: String(place.lat),
       lng: String(place.lng)

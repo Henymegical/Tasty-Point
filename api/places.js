@@ -1,4 +1,4 @@
-const OVERPASS_ENDPOINT = 'https://maps.vk.com/osm/tools/overpass/api/interpreter';
+const OVERPASS_ENDPOINT = 'https://maps.mail.ru/osm/tools/overpass/api/interpreter';
 
 function parseNumber(value) {
   const number = Number(value);

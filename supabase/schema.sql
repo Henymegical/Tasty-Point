@@ -30,6 +30,8 @@ create table if not exists public.restaurants (
   lat double precision,
   lng double precision,
   note text not null default '',
+  osm_type text,
+  osm_id bigint,
   added_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   constraint restaurants_lat_range check (lat is null or lat between -90 and 90),
@@ -47,7 +49,11 @@ create table if not exists public.visits (
   unique (restaurant_id, user_id)
 );
 
+alter table public.restaurants add column if not exists osm_type text;
+alter table public.restaurants add column if not exists osm_id bigint;
+
 create index if not exists restaurants_collection_idx on public.restaurants(collection_id);
+create index if not exists restaurants_osm_idx on public.restaurants(collection_id, osm_type, osm_id);
 create index if not exists visits_restaurant_idx on public.visits(restaurant_id);
 create index if not exists visits_user_idx on public.visits(user_id);
 
