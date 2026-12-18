@@ -630,6 +630,9 @@ function App() {
       region: place.region || place.regionFallback || old.region,
       osm_type: place.osm_type || '',
       osm_id: place.osm_id || '',
+      source: place.source || (place.osm_id ? 'osm' : 'manual'),
+      source_id: place.source_id || (place.osm_id ? `${place.osm_type || 'node'}:${place.osm_id}` : ''),
+      metadata: place.metadata || {},
       address: place.address || old.address,
       lat: String(place.lat),
       lng: String(place.lng)
