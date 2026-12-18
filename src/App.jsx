@@ -280,8 +280,18 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
         <label className="checkbox-label">
           <input type="checkbox" checked={form.visitNow} onChange={event => set('visitNow', event.target.checked)} />
           <span className="fake-check"><Check size={12} /></span>
-          <span><b>Я здесь уже был</b><small>Моя отметка сразу появится на общей карте</small></span>
+          <span><b>Я здесь уже был</b><small>Добавить моё посещение и впечатления</small></span>
         </label>
+      </div>
+      {form.visitNow && <div className="visit-form-fields">
+        <label>Дата посещения
+          <input type="date" value={form.visitedOn || today()} max={today()} onChange={event => set('visitedOn', event.target.value)} />
+        </label>
+        <label>Впечатления
+          <textarea rows="3" value={form.note || ''} onChange={event => set('note', event.target.value)}
+            placeholder="Что запомнилось? Что брали? Как вам это место?" />
+        </label>
+        <p>Эти данные будут видны тебе и участнику этой группы.</p>
       </div>
 
       {formError && <div className="form-error">{formError}</div>}
@@ -296,40 +306,71 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
 }
 
 function PlaceDetails({ place, visits, members, currentUser, onToggleVisit, onClose, onDelete, busy, onEdit }) {
-  const placeVisits = visits.filter(v => v.restaurant_id === place.id);
-  const whoVisited = new Set(placeVisits.map(v => v.user_id));
-  const myVisit = placeVisits.find(v => v.user_id === currentUser?.id);
-  const [note, setNote] = useState(myVisit?.note || '');
-  const [date, setDate] = useState(myVisit?.visited_on || today());
+  const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
+  const myVisit = placeVisits.find(visit => visit.user_id === currentUser?.id);
+  const friend = members.find(member => member.user_id !== currentUser?.id);
+  const friendVisit = friend ? placeVisits.find(visit => visit.user_id === friend.user_id) : null;
+  const [editingMyVisit, setEditingMyVisit] = useState(false);
+  const [editNote, setEditNote] = useState(myVisit?.note || '');
+  const [editDate, setEditDate] = useState(myVisit?.visited_on || today());
   const [showOptions, setShowOptions] = useState(false);
   const osmUrl = getOsmUrl(place);
 
+  useEffect(() => {
+    setEditNote(myVisit?.note || '');
+    setEditDate(myVisit?.visited_on || today());
+    setEditingMyVisit(false);
+  }, [place.id, myVisit?.id, myVisit?.note, myVisit?.visited_on]);
+
+  const personCard = (member, visit, isMe) => (
+    <div className={cx('visit-person-card', isMe ? 'mine' : 'friend')}>
+      <div className="visit-person-head">
+        <div className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')}>
+          {(member?.display_name || (isMe ? 'Я' : 'Друг')).slice(0, 1).toUpperCase()}
+        </div>
+        <div className="visit-person-info">
+          <b>{member?.display_name || (isMe ? 'Ты' : 'Друг')}{isMe ? <i>это ты</i> : null}</b>
+          <small>{visit ? `Был ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
+        </div>
+        {isMe && visit && !editingMyVisit && <button className="visit-edit-button" type="button" title="Изменить мои впечатления" onClick={() => setEditingMyVisit(true)}><SlidersHorizontal size={15}/></button>}
+        {isMe && !visit && <button className="visit-toggle" type="button" disabled={busy} onClick={() => onToggleVisit(place, null)}><Plus size={14}/> Отметить</button>}
+      </div>
+      {visit && !editingMyVisit && (
+        <div className="visit-person-note">{visit.note?.trim() || <span className="visit-no-note">Впечатления пока не добавлены</span>}</div>
+      )}
+      {isMe && visit && editingMyVisit && (
+        <div className="visit-edit-form">
+          <label>Дата посещения<input type="date" max={today()} value={editDate} onChange={event => setEditDate(event.target.value)} /></label>
+          <label>Впечатления<textarea rows="3" value={editNote} onChange={event => setEditNote(event.target.value)} placeholder="Что запомнилось?" /></label>
+          <div className="visit-edit-actions">
+            <button type="button" className="button ghost compact" onClick={() => { setEditingMyVisit(false); setEditNote(myVisit.note || ''); setEditDate(myVisit.visited_on || today()); }}>Отмена</button>
+            <button type="button" className="button primary compact" disabled={busy} onClick={() => onToggleVisit(place, myVisit, { visited_on: editDate, note: editNote })}>Сохранить</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   return <div className="place-detail">
-    <div className="detail-topline"><span className="detail-tag"><Store size={13} /> ВКУСНО — И ТОЧКА</span><div className="detail-actions"><button className="icon-button" title="Редактировать" onClick={onEdit}><SlidersHorizontal size={16} /></button><button className="icon-button" onClick={() => setShowOptions(!showOptions)}><MoreHorizontal size={17} /></button><button className="icon-button" onClick={onClose}><X size={18} /></button></div></div>
-    {showOptions && <div className="detail-menu"><button onClick={() => { setShowOptions(false); onDelete(place); }}><Trash2 size={14} /> Удалить место</button></div>}
+    <div className="detail-topline">
+      <span className="detail-tag"><Store size={13}/> ВКУСНО — И ТОЧКА</span>
+      <div className="detail-actions">
+        <button className="icon-button" title="Редактировать адрес" onClick={onEdit}><SlidersHorizontal size={16}/></button>
+        <button className="icon-button" title="Дополнительно" onClick={() => setShowOptions(!showOptions)}><MoreHorizontal size={17}/></button>
+        <button className="icon-button" title="Закрыть" onClick={onClose}><X size={18}/></button>
+      </div>
+    </div>
+    {showOptions && <div className="detail-menu"><button onClick={() => { setShowOptions(false); onDelete(place); }}><Trash2 size={14}/> Убрать из группы</button></div>}
     <h3>{place.name}</h3>
     <p className="detail-address">{[place.address, place.city, place.region].filter(Boolean).join(', ') || 'Адрес пока не указан'}</p>
-    <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14} /> Открыть в OpenStreetMap <ExternalLink size={13} /></a>
-    {place.note && <p className="detail-note">“{place.note}”</p>}
-    <div className="detail-divider" />
-    <div className="detail-section-title"><b>Кто здесь был?</b><span>{whoVisited.size} / {members.length || 2}</span></div>
-    <div className="visitor-list">
-      {members.map((member, index) => {
-        const visit = placeVisits.find(v => v.user_id === member.user_id);
-        const isMe = member.user_id === currentUser?.id;
-        return <div className="visitor-row" key={member.user_id}>
-          <div className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')}>{(member.display_name || '?').slice(0, 1).toUpperCase()}</div>
-          <div className="visitor-info"><b>{member.display_name || (isMe ? 'Ты' : 'Друг')}{isMe ? <i>это ты</i> : null}</b><small>{visit ? `Был ${formatDate(visit.visited_on)}` : 'Пока не отмечено'}</small></div>
-          {isMe ? <button className={cx('visit-toggle', visit && 'done')} onClick={() => onToggleVisit(place, visit)} disabled={busy}>{visit ? <><Check size={14} /> Был</> : <><Plus size={14} /> Отметить</>}</button> : <span className={cx('visitor-status', visit && 'done')}>{visit ? <Check size={14} /> : '—'}</span>}
-        </div>;
-      })}
+    <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14}/> Открыть карту <ExternalLink size={13}/></a>
+    <div className="detail-divider"/>
+    <div className="detail-section-title"><b>Ваши впечатления</b><span>{placeVisits.length} / {members.length}</span></div>
+    <div className="visit-person-list">
+      {personCard(members.find(member => member.user_id === currentUser?.id), myVisit, true)}
+      {friend && personCard(friend, friendVisit, false)}
     </div>
-    {myVisit && <div className="my-visit-edit">
-      <label>Моя дата посещения<input type="date" max={today()} value={date} onChange={e => setDate(e.target.value)} /></label>
-      <label>Моя заметка<textarea rows="2" value={note} onChange={e => setNote(e.target.value)} placeholder="Что запомнилось?" /></label>
-      <button className="button secondary compact" onClick={() => onToggleVisit(place, myVisit, { visited_on: date, note })}>Сохранить заметку</button>
-    </div>}
-    {place.lat != null && place.lng != null && <div className="detail-coords"><MapPin size={12} /> {Number(place.lat).toFixed(4)}, {Number(place.lng).toFixed(4)}</div>}
+    <div className="detail-coords"><MapPin size={12}/> {Number(place.lat).toFixed(4)}, {Number(place.lng).toFixed(4)}</div>
   </div>;
 }
 
@@ -389,6 +430,7 @@ function App() {
   const [filter, setFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [showMobilePlaces, setShowMobilePlaces] = useState(false);
   const [editingPlace, setEditingPlace] = useState(null);
   const [showShare, setShowShare] = useState(false);
   const [deletePlace, setDeletePlace] = useState(null);
@@ -565,7 +607,7 @@ function App() {
       const sourceId = String(form.source_id || (form.osm_id ? `${form.osm_type || 'node'}:${form.osm_id}` : lat != null && lng != null ? `coord:${lat.toFixed(5)}:${lng.toFixed(5)}` : crypto.randomUUID()));
       const payload = {
         name: form.name.trim(), city: form.city.trim(), region: form.region.trim(),
-        address: form.address.trim(), lat, lng, note: form.note.trim(),
+        address: form.address.trim(), lat, lng, note: editingPlace ? (editingPlace.note || '') : '',
         source, source_id: sourceId, osm_type: form.osm_type || null,
         osm_id: form.osm_id ? Number(form.osm_id) : null,
         metadata: form.metadata || {}
@@ -580,7 +622,7 @@ function App() {
           const place = { id, ...payload, created_at: new Date().toISOString() };
           const nextRestaurants = [place, ...restaurants];
           const nextVisits = form.visitNow
-            ? [{ id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), note: '', created_at: new Date().toISOString() }, ...visits]
+            ? [{ id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), note: form.note?.trim() || '', created_at: new Date().toISOString() }, ...visits]
             : visits;
           setRestaurants(nextRestaurants); setVisits(nextVisits); setSelectedId(id);
         }
@@ -608,7 +650,7 @@ function App() {
         if (form.visitNow) {
           const { error: visitError } = await supabase.from('place_visits').upsert({
             restaurant_id: place.id, user_id: currentUser.id,
-            visited_on: form.visitedOn || today(), note: ''
+            visited_on: form.visitedOn || today(), note: form.note?.trim() || ''
           }, { onConflict: 'restaurant_id,user_id' });
           if (visitError) throw visitError;
         }
@@ -730,7 +772,7 @@ function App() {
     return ids.has(activeUser?.id) && friendMember && ids.has(friendMember.user_id);
   }).map(place => place.id)).size;
 
-  return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking')}>
+  return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open')}>
     <header className="topbar">
       <div className="brand">
         <div className="brand-mark"><FriesMark small /></div>
@@ -757,7 +799,10 @@ function App() {
       <aside className="sidebar">
         <div className="sidebar-head">
           <div><div className="eyebrow">ВАША ПАРА</div><h1>Маки на карте <span>{restaurants.length}</span></h1></div>
-          <button className="add-round" onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }} title="Добавить мак"><Plus size={20} /></button>
+          <div className="sidebar-head-actions">
+            <button className="add-round" onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }} title="Добавить мак"><Plus size={20} /></button>
+            <button className="mobile-list-close" onClick={() => setShowMobilePlaces(false)} title="Закрыть список"><X size={18}/></button>
+          </div>
         </div>
 
         <div className="pair-panel">
@@ -803,12 +848,13 @@ function App() {
 
       <section className="workspace">
         <div className="map-view">
+          {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}
           <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} members={members}
             currentUserId={activeUser?.id} selectedId={selectedId} onSelect={setSelectedId}
             pickMode={pickMode} onPick={onMapPick} />
           <div className="map-title-card">
             <div className="map-title-icon"><MapPin size={17} /></div>
-            <div><b>{collection?.name || 'Наша карта'}</b><span>{bothCount ? `${bothCount} общих мест` : 'Отмечайте места, где вы были'}</span></div>
+            <div><b>{collection?.name || 'Наша карта'}</b><span>{restaurants.length ? `${restaurants.length} мест в коллекции` : 'Пока нет добавленных мест'}</span></div>
           </div>
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }}><Plus size={16} /> Добавить мак</button>
