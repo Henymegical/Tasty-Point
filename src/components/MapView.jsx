@@ -19,13 +19,43 @@ function statusForPlace(place, visits, currentUserId) {
   return mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'empty';
 }
 
-function makePlaceMarker(place, status, active, onSelect) {
+function markerFace(member, role) {
+  const face = document.createElement('span');
+  face.className = 'mzs-marker-face ' + role;
+  if (member?.avatar_url) {
+    const image = document.createElement('img');
+    image.src = member.avatar_url;
+    image.alt = '';
+    image.draggable = false;
+    face.appendChild(image);
+  } else {
+    face.textContent = (member?.display_name || (role === 'mine' ? 'Я' : 'Д')).slice(0, 1).toUpperCase();
+  }
+  return face;
+}
+
+function makePlaceMarker(place, status, active, onSelect, members, visits, currentUserId) {
   const element = document.createElement('button');
   element.type = 'button';
-  element.className = `mzs-map-marker ${status} ${active ? 'active' : ''}`;
+  element.className = 'mzs-map-marker ' + status + (active ? ' active' : '');
   element.setAttribute('aria-label', place.custom_name || 'Мак');
   element.title = place.custom_name || 'Мак';
-  element.textContent = '•';
+
+  if (status === 'mine' || status === 'friend') {
+    const member = status === 'mine'
+      ? members.find(item => item.user_id === currentUserId)
+      : members.find(item => item.user_id !== currentUserId && visits.some(visit => visit.restaurant_id === place.id && visit.user_id === item.user_id));
+    element.appendChild(markerFace(member, status));
+  } else if (status === 'both') {
+    const pair = document.createElement('span');
+    pair.className = 'mzs-marker-pair';
+    pair.appendChild(markerFace(members.find(item => item.user_id === currentUserId), 'mine'));
+    pair.appendChild(markerFace(members.find(item => item.user_id !== currentUserId), 'friend'));
+    element.appendChild(pair);
+  } else {
+    element.textContent = '•';
+  }
+
   element.addEventListener('click', event => {
     event.stopPropagation();
     onSelect(place.id);
@@ -333,12 +363,13 @@ export default function MapView({
     );
     visible.forEach(place => {
       const status = statusForPlace(place, visits, currentUserId);
-      const marker = makePlaceMarker(place, status, selectedId === place.id, id => onSelectRef.current(id));
+      const marker = makePlaceMarker(place, status, selectedId === place.id,
+        id => onSelectRef.current(id), members, visits, currentUserId);
       marker.addTo(map);
       placeMarkersRef.current.push(marker);
     });
     return undefined;
-  }, [mapReady, restaurants, visibleRestaurants, visits, currentUserId, selectedId]);
+  }, [mapReady, restaurants, visibleRestaurants, visits, members, currentUserId, selectedId]);
 
   useEffect(() => {
     const map = mapRef.current;
