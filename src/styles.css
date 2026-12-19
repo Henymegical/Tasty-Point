@@ -2110,54 +2110,36 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .topbar {
   position: relative;
   z-index: 600;
-  height: 74px;
-  min-height: 74px;
-  padding-inline: 28px;
-  background: rgba(14,17,25,.76);
-  border-bottom: 1px solid rgba(255,255,255,.075);
-  box-shadow: 0 8px 28px rgba(0,0,0,.18);
-  backdrop-filter: blur(22px) saturate(1.3);
-  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  height: 66px;
+  min-height: 66px;
+  padding-inline: 25px;
+  isolation: isolate;
+  background:
+    radial-gradient(75% 180% at 17% 0%, rgba(230,93,80,.11), transparent 64%),
+    linear-gradient(112deg, rgba(42,45,57,.76) 0%, rgba(25,28,39,.72) 48%, rgba(14,17,25,.76) 100%);
+  border-bottom: 1px solid rgba(255,255,255,.13);
+  box-shadow: 0 10px 30px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.065);
+  backdrop-filter: blur(26px) saturate(1.45);
+  -webkit-backdrop-filter: blur(26px) saturate(1.45);
   transition: background .28s ease, box-shadow .28s ease, border-color .28s ease;
 }
+.redesigned-app .topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.065), transparent 48%);
+  opacity: .8;
+}
+.redesigned-app .topbar > * {
+  position: relative;
+  z-index: 1;
+}
 .redesigned-app .topbar:hover {
-  background: rgba(14,17,25,.84);
-  border-bottom-color: rgba(255,255,255,.11);
-}
-.redesigned-app .brand { min-width: 250px; gap: 13px; }
-.redesigned-app .brand-mark {
-  display: grid;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  border-radius: 15px;
-  background: rgba(230,93,80,.10);
-  box-shadow: 0 5px 18px rgba(0,0,0,.22), inset 0 0 0 1px rgba(255,255,255,.045);
-}
-.redesigned-app .brand-mark .mzs-mark.small {
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  box-shadow: none;
-}
-.redesigned-app .brand-mark .mzs-mark.small .mzs-letters {
-  position: static;
-  left: auto;
-  width: 100%;
-  font-size: 19px;
-  line-height: 1;
-  letter-spacing: -.09em;
-  text-align: center;
-  transform: none !important;
-}
-.fries-mark.mzs-mark .mzs-letters,
-.fries-mark.mzs-mark.small .mzs-letters {
-  position: static;
-  left: auto;
-  width: 100%;
-  margin: 0;
-  text-align: center;
-  transform: none !important;
+  background:
+    radial-gradient(75% 180% at 17% 0%, rgba(230,93,80,.13), transparent 64%),
+    linear-gradient(112deg, rgba(47,50,62,.80) 0%, rgba(27,30,41,.76) 48%, rgba(16,19,27,.80) 100%);
+  border-bottom-color: rgba(255,255,255,.17);
 }
 .redesigned-app .collection-pill {
   border-color: rgba(255,255,255,.09);
@@ -2291,21 +2273,17 @@ body { color-scheme: dark; background: #0b0d12; }
 
 @media (max-width: 760px) {
   .redesigned-app .topbar {
-    height: 64px;
-    min-height: 64px;
-    padding-inline: 12px;
-    background: rgba(14,17,25,.82);
-    backdrop-filter: blur(20px) saturate(1.25);
-    -webkit-backdrop-filter: blur(20px) saturate(1.25);
+    height: 54px;
+    min-height: 54px;
+    padding: 0 10px;
+    background:
+      radial-gradient(75% 180% at 17% 0%, rgba(230,93,80,.10), transparent 64%),
+      linear-gradient(112deg, rgba(42,45,57,.78) 0%, rgba(25,28,39,.74) 48%, rgba(14,17,25,.79) 100%);
+    backdrop-filter: blur(24px) saturate(1.4);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
   }
-  .redesigned-app .brand { min-width: 0; gap: 8px; }
-  .redesigned-app .brand-mark { width: 39px; height: 39px; border-radius: 12px; }
-  .redesigned-app .brand-mark .mzs-mark.small { width: 36px; height: 36px; border-radius: 10px; }
-  .redesigned-app .brand-mark .mzs-mark.small .mzs-letters { font-size: 16px; }
-  .redesigned-app .brand-name b { font-size: 18px; }
   .redesigned-app .main-grid {
-    height: calc(100vh - 64px);
-    height: calc(100dvh - 64px);
+    height: calc(100dvh - 54px);
   }
   .redesigned-app .sidebar .rating-filter-row { min-height: 36px; margin-bottom: 8px; }
   .redesigned-app .sidebar .rating-filter-row select { height: 34px; font-size: 8px; }
