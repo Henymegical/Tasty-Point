@@ -1082,7 +1082,7 @@ function App() {
         const { error: exclusionError } = await supabase.from('place_exclusions').upsert({
           user_id: currentUser.id,
           restaurant_id: deletePlace.id
-        }, { onConflict: 'user_id,restaurant_id' });
+        }, { onConflict: 'user_id,restaurant_id', ignoreDuplicates: true });
         if (exclusionError) {
           if (/place_exclusions|schema cache|does not exist/i.test(exclusionError.message || '')) {
             throw new Error('Для постоянного удаления маков выполни supabase/migrate-v8.sql в Supabase SQL Editor.');
