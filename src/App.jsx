@@ -17,19 +17,35 @@ const EMPTY_PLACE = { name: 'Мак', customName: 'Мак', city: '', region: ''
 
 function cx(...values) { return values.filter(Boolean).join(' '); }
 
-const GROUP_COLORS = [
-  '#82A5F7', '#55C8A2', '#E5B15E', '#B38BEA',
-  '#E48CAD', '#78C5DC', '#A6C96D', '#D88A72',
-  '#8FA6B8', '#D5A1E8'
+const MEMBER_COLORS = [
+  '#E59A7A', '#73B5A5', '#8EA3E3', '#B48BCB', '#D6AF62', '#69AFC7', '#D786A0', '#9EB96F', '#C18D79', '#8299AA'
 ];
 
-function getGroupColor(id) {
+function getMemberColor(userId) {
   let hash = 2166136261;
-  for (const char of String(id || 'mzs')) {
+  for (const char of String(userId || 'mzs')) {
     hash ^= char.charCodeAt(0);
     hash = Math.imul(hash, 16777619);
   }
-  return GROUP_COLORS[(hash >>> 0) % GROUP_COLORS.length];
+  return MEMBER_COLORS[(hash >>> 0) % MEMBER_COLORS.length];
+}
+
+function averageHexColors(values = []) {
+  const parsed = values.filter(value => /^#[0-9a-f]{6}$/i.test(String(value || '')))
+    .map(value => [1, 3, 5].map(index => parseInt(value.slice(index, index + 2), 16)));
+  if (!parsed.length) return null;
+  const channels = [0, 1, 2].map(channel =>
+    Math.round(parsed.reduce((sum, color) => sum + color[channel], 0) / parsed.length)
+  );
+  return '#' + channels.map(value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function personColor(member) {
+  return member?.color_hex || getMemberColor(member?.user_id);
+}
+
+function getGroupColor(id, memberColors = []) {
+  return averageHexColors(memberColors) || getMemberColor('group:' + String(id || 'mzs'));
 }
 
 const AVATAR_PENDING_KEY = 'mzs-pending-avatar-v1';
@@ -63,22 +79,25 @@ async function persistAvatar(userId, dataUrl, previousPath = null) {
   const blob = await response.blob();
   const contentType = blob.type || 'image/webp';
   const extension = contentType.includes('jpeg') ? 'jpg' : 'webp';
-  const path = userId + '/avatar-' + Date.now() + '.' + extension;
+  // A fixed object path overwrites the previous avatar instead of accumulating versions.
+  const path = userId + '/avatar.' + extension;
   const { error: uploadError } = await supabase.storage.from('avatars').upload(path, blob, {
-    contentType, cacheControl: '3600', upsert: false
+    contentType, cacheControl: '3600', upsert: true
   });
   if (uploadError) throw uploadError;
   const { error: profileError } = await supabase.from('user_profiles').upsert({
     user_id: userId, avatar_path: path, updated_at: new Date().toISOString()
   }, { onConflict: 'user_id' });
   if (profileError) {
-    await supabase.storage.from('avatars').remove([path]).catch(() => {});
+    if (path !== previousPath) await supabase.storage.from('avatars').remove([path]).catch(() => {});
     throw profileError;
   }
+  let cleanupWarning = '';
   if (previousPath && previousPath !== path) {
-    await supabase.storage.from('avatars').remove([previousPath]).catch(() => {});
+    const { error: cleanupError } = await supabase.storage.from('avatars').remove([previousPath]);
+    if (cleanupError) cleanupWarning = cleanupError.message || 'Не удалось удалить прежний файл.';
   }
-  return path;
+  return { path, cleanupWarning };
 }
 
 function isMissingAvatarSchema(error) {
@@ -87,7 +106,10 @@ function isMissingAvatarSchema(error) {
 
 function ProfileAvatar({ member, className = '', role = '', fallback = '' }) {
   const name = member?.display_name || fallback || '?';
-  return <span className={cx('profile-avatar', role, className)} title={member?.display_name || fallback || ''}>
+  const color = personColor(member);
+  return <span className={cx('profile-avatar', role, className)}
+    style={{ borderColor: color, backgroundColor: color + '35' }}
+    title={member?.display_name || fallback || ''}>
     {member?.avatar_url ? <img src={member.avatar_url} alt="" draggable="false" /> : <span>{name.slice(0, 1).toUpperCase()}</span>}
   </span>;
 }
@@ -264,7 +286,7 @@ function GroupSetup({ user, onCreate, onJoin, onSignOut }) {
   </div>;
 }
 
-function GroupManager({ groups, current, displayName, onSwitch, onCreate, onJoin, onLeave, onClose }) {
+function GroupManager({ groups, current, groupColors = {}, displayName, onSwitch, onCreate, onJoin, onLeave, onClose }) {
   const [mode, setMode] = useState('groups');
   const [tab, setTab] = useState('create');
   const [name, setName] = useState('Новая группа');
@@ -315,9 +337,9 @@ function GroupManager({ groups, current, displayName, onSwitch, onCreate, onJoin
       </> : <>
         <div className="group-manager-list">
           {groups.map(group => {
-            const color = getGroupColor(group.id);
+            const color = groupColors[group.id] || getGroupColor(group.id);
             return <div className="group-manager-row" key={group.id}>
-              <button className={'group-manager-item ' + (current?.id === group.id ? 'active' : '')} onClick={() => onSwitch(group.id)}>
+              <button className={'group-manager-item ' + (current?.id === group.id ? 'active' : '')} style={{ '--group-color': color }} onClick={() => onSwitch(group.id)}>
                 <span className="group-manager-icon" style={{ color, backgroundColor: color + '22' }}><Users size={17} /></span>
                 <span className="group-manager-copy"><b>{group.name}</b><small>{current?.id === group.id ? 'Открыта сейчас' : 'Переключиться на группу'}</small></span>
                 {current?.id === group.id ? <Check size={17} /> : <ChevronRight size={17} />}
@@ -723,7 +745,9 @@ function RestaurantRow({
     </div>
     <div className="row-avatars">{members.slice(0, 2).map(member => {
       const visited = placeVisits.some(v => v.user_id === member.user_id);
-      return <span key={member.user_id} className={cx('mini-avatar', member.user_id === currentUserId ? 'mine' : 'friend', visited && 'checked')} title={(member.display_name || 'Участник') + (visited ? ' — был(а)' : ' — ещё не был(а)')}>
+      return <span key={member.user_id} className={cx('mini-avatar', member.user_id === currentUserId ? 'mine' : 'friend', visited && 'checked')}
+        style={{ borderColor: personColor(member), backgroundColor: personColor(member) + '35' }}
+        title={(member.display_name || 'Участник') + (visited ? ' — был(а)' : ' — ещё не был(а)')}>
         {member.avatar_url ? <img src={member.avatar_url} alt="" draggable="false" /> : visited ? <Check size={10} /> : (member.display_name || '?').slice(0, 1).toUpperCase()}
         {visited && member.avatar_url && <i><Check size={8} /></i>}
       </span>;
@@ -813,6 +837,7 @@ function App() {
   const [demoActiveUser, setDemoActiveUser] = useState('demo-me');
   const [collection, setCollection] = useState(null);
   const [availableGroups, setAvailableGroups] = useState([]);
+  const [groupColors, setGroupColors] = useState({});
   const [showGroupManager, setShowGroupManager] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [sidebarHoverOpen, setSidebarHoverOpen] = useState(false);
@@ -852,7 +877,7 @@ function App() {
 
   const applyDemo = useCallback((next) => {
     setDemoState(next); saveDemoState(next);
-    setRestaurants(next.restaurants || []); setVisits(next.visits || []); setRatings(next.ratings || []); setRatingSchemaReady(true); setMembers(next.members || []); setCollection(next.collection || null);
+    setRestaurants(next.restaurants || []); setVisits(next.visits || []); setRatings(next.ratings || []); setRatingSchemaReady(true); setMembers((next.members || []).map(member => ({ ...member, color_hex: member.color_hex || getMemberColor(member.user_id) }))); setCollection(next.collection || null);
     setCurrentUser({ id: 'demo-me', email: 'demo@our-macs.local' }); setIsDemo(true); setNeedsGroup(false); setBooting(false);
   }, []);
 
@@ -874,7 +899,7 @@ function App() {
       .from('members').select('collection_id').eq('user_id', user.id);
     if (memberError) throw memberError;
     if (!memberships?.length) {
-      setAvailableGroups([]);
+      setAvailableGroups([]); setGroupColors({});
       setCollection(null); setMembers([]); setRestaurants([]); setVisits([]); setRatings([]);
       setNeedsGroup(true); setBooting(false);
       localStorage.removeItem('our-macs-current-collection');
@@ -901,20 +926,39 @@ function App() {
 
     const memberRowsSafe = memberRows || [];
     const memberIdsForProfiles = memberRowsSafe.map(member => member.user_id);
+    const { data: allGroupMemberRowsData, error: allGroupMembersError } = await supabase.from('members')
+      .select('collection_id, user_id').in('collection_id', groupIds);
+    if (allGroupMembersError) throw allGroupMembersError;
+    const allGroupMemberRows = allGroupMemberRowsData || [];
+    const profileUserIds = [...new Set(allGroupMemberRows.map(member => member.user_id))];
     let profileRows = [];
-    if (memberIdsForProfiles.length) {
-      const { data: profileData, error: profileError } = await supabase.from('user_profiles')
-        .select('user_id, avatar_path, updated_at').in('user_id', memberIdsForProfiles);
-      if (profileError) {
-        if (isMissingAvatarSchema(profileError)) setAvatarSchemaReady(false);
-        else throw profileError;
+    if (profileUserIds.length) {
+      let profileResult = await supabase.from('user_profiles')
+        .select('user_id, avatar_path, updated_at, color_hex').in('user_id', profileUserIds);
+      // Keep older installs working until the v11 color migration is applied.
+      if (profileResult.error && /color_hex/i.test(profileResult.error.message || '')) {
+        profileResult = await supabase.from('user_profiles')
+          .select('user_id, avatar_path, updated_at').in('user_id', profileUserIds);
+      }
+      if (profileResult.error) {
+        if (isMissingAvatarSchema(profileResult.error)) setAvatarSchemaReady(false);
+        else throw profileResult.error;
       } else {
-        profileRows = profileData || [];
+        profileRows = profileResult.data || [];
         setAvatarSchemaReady(true);
       }
     }
     const profileByUser = new Map(profileRows.map(profile => [profile.user_id, profile]));
-    const signedAvatarEntries = await Promise.all(profileRows.filter(profile => profile.avatar_path).map(async profile => {
+    const nextGroupColors = Object.fromEntries(groups.map(group => [
+      group.id,
+      getGroupColor(group.id, allGroupMemberRows
+        .filter(member => member.collection_id === group.id)
+        .map(member => profileByUser.get(member.user_id)?.color_hex || getMemberColor(member.user_id)))
+    ]));
+    setGroupColors(nextGroupColors);
+    const signedAvatarEntries = await Promise.all(profileRows.filter(profile =>
+      profile.avatar_path && memberIdsForProfiles.includes(profile.user_id)
+    ).map(async profile => {
       try {
         const { data, error } = await supabase.storage.from('avatars').createSignedUrl(profile.avatar_path, 604800);
         return [profile.user_id, error ? null : data?.signedUrl || null];
@@ -927,6 +971,7 @@ function App() {
         ...member,
         avatar_path: profile?.avatar_path || null,
         avatar_updated_at: profile?.updated_at || null,
+        color_hex: profile?.color_hex || getMemberColor(member.user_id),
         avatar_url: signedAvatarByUser.get(member.user_id) || null
       };
     });
@@ -1002,7 +1047,7 @@ function App() {
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!alive) return;
       setSession(nextSession); setCurrentUser(nextSession?.user || null);
-      if (!nextSession) { setCollection(null); setAvailableGroups([]); setMembers([]); setRestaurants([]); setVisits([]); setRatings([]); setNeedsGroup(false); }
+      if (!nextSession) { setCollection(null); setAvailableGroups([]); setGroupColors({}); setMembers([]); setRestaurants([]); setVisits([]); setRatings([]); setNeedsGroup(false); }
       else setTimeout(() => loadGroup(nextSession.user).catch(err => { notify(err.message); setBooting(false); }), 0);
     });
     return () => { alive = false; authListener.subscription.unsubscribe(); };
@@ -1089,23 +1134,24 @@ function App() {
   const saveProfileAvatar = useCallback(async (dataUrl) => {
     if (!currentUser?.id || isDemo) throw new Error('Для сохранения фото нужен аккаунт.');
     if (!avatarSchemaReady) throw new Error('Сначала выполни supabase/migrate-v10.sql в Supabase SQL Editor.');
-    await persistAvatar(currentUser.id, dataUrl, activeMember?.avatar_path || null);
+    const result = await persistAvatar(currentUser.id, dataUrl, activeMember?.avatar_path || null);
     await loadGroup(currentUser, collection?.id);
-    notify('Фото профиля обновлено');
+    notify(result.cleanupWarning ? 'Фото обновлено, но старую копию не удалось удалить' : 'Фото профиля обновлено');
   }, [currentUser, isDemo, avatarSchemaReady, activeMember?.avatar_path, loadGroup, collection?.id, notify]);
 
   const removeProfileAvatar = useCallback(async () => {
     if (!currentUser?.id || isDemo) throw new Error('Для изменения профиля нужен аккаунт.');
     if (!avatarSchemaReady) throw new Error('Сначала выполни supabase/migrate-v10.sql в Supabase SQL Editor.');
-    if (activeMember?.avatar_path) {
-      const { error: storageError } = await supabase.storage.from('avatars').remove([activeMember.avatar_path]);
-      if (storageError) throw storageError;
-    }
+    const previousPath = activeMember?.avatar_path || null;
     const { error } = await supabase.from('user_profiles').upsert({
       user_id: currentUser.id, avatar_path: null, updated_at: new Date().toISOString()
     }, { onConflict: 'user_id' });
     if (error) throw error;
+    const { error: storageError } = previousPath
+      ? await supabase.storage.from('avatars').remove([previousPath])
+      : { error: null };
     await loadGroup(currentUser, collection?.id);
+    if (storageError) throw new Error('Фото убрано из профиля, но старый файл не удалось удалить: ' + storageError.message);
     notify('Фото профиля удалено');
   }, [currentUser, isDemo, avatarSchemaReady, activeMember?.avatar_path, loadGroup, collection?.id, notify]);
 
@@ -1492,8 +1538,13 @@ function App() {
     const ids = new Set(visits.filter(visit => visit.restaurant_id === place.id).map(visit => visit.user_id));
     return ids.has(activeUser?.id) && friendMember && ids.has(friendMember.user_id);
   }).map(place => place.id)).size;
+  const currentUserColor = personColor(activeMember || { user_id: activeUser?.id });
+  const friendUserColor = personColor(friendMember || { user_id: 'friend:' + String(collection?.id || 'mzs') });
+  const collectionColor = groupColors[collection?.id] || getGroupColor(collection?.id,
+    [currentUserColor, ...(friendMember ? [friendUserColor] : [])]);
 
-  return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open')}>
+  return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open')}
+    style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--group-color': collectionColor }}>
     <header className="topbar">
       <div className="brand">
         <div className="brand-mark"><FriesMark small /></div>
@@ -1501,7 +1552,7 @@ function App() {
       </div>
       <div className="topbar-center">
         <button className="collection-pill" onClick={() => isDemo ? notify('Группы доступны после подключения аккаунта') : setShowGroupManager(true)} title="Переключить группу">
-          <span className="collection-live" style={{ backgroundColor: getGroupColor(collection?.id), boxShadow: '0 0 9px ' + getGroupColor(collection?.id) + '80' }} />{collection?.name || 'МЗС'}<ChevronDown size={14} />
+          <span className="collection-live" style={{ backgroundColor: collectionColor, boxShadow: '0 0 9px ' + collectionColor + '80' }} />{collection?.name || 'МЗС'}<ChevronDown size={14} />
         </button>
 
       </div>
@@ -1530,13 +1581,13 @@ function App() {
           <div className="pair-person you">
             <ProfileAvatar member={activeMember} className="pair-person-avatar" role="mine" fallback="Я" />
             <span className="pair-person-copy"><b>{activeMember?.display_name || 'Ты'}</b><small>{mineCount} {mineCount === 1 ? 'мак' : 'маков'}</small></span>
-            <span className="pair-status-dot mine" />
+            <span className="pair-status-dot mine" style={{ backgroundColor: currentUserColor }} />
           </div>
           <div className="pair-panel-divider" />
           {friendMember ? <div className="pair-person">
             <ProfileAvatar member={friendMember} className="pair-person-avatar" role="friend" fallback="Друг" />
             <span className="pair-person-copy"><b>{friendMember.display_name || 'Друг'}</b><small>{friendCount} {friendCount === 1 ? 'мак' : 'маков'}</small></span>
-            <span className="pair-status-dot friend" />
+            <span className="pair-status-dot friend" style={{ backgroundColor: friendUserColor }} />
           </div> : <button className="pair-invite-empty" onClick={() => setShowShare(true)}>
             <span className="pair-person-avatar waiting">+</span><span><b>Пригласить друга</b><small>В группе пока только ты</small></span><ChevronRight size={16} />
           </button>}
@@ -1544,8 +1595,8 @@ function App() {
 
         <div className="map-filter-row">
           <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Все <span>{restaurants.length}</span></button>
-          <button className={filter === 'mine' ? 'active mine-filter' : ''} onClick={() => setFilter(filter === 'mine' ? 'all' : 'mine')}><i className="filter-dot mine" />Мои</button>
-          <button className={filter === 'friend' ? 'active friend-filter' : ''} onClick={() => setFilter(filter === 'friend' ? 'all' : 'friend')}><i className="filter-dot friend" />Друга</button>
+          <button className={filter === 'mine' ? 'active mine-filter' : ''} onClick={() => setFilter(filter === 'mine' ? 'all' : 'mine')}><i className="filter-dot mine" style={{ backgroundColor: currentUserColor }} />Мои</button>
+          <button className={filter === 'friend' ? 'active friend-filter' : ''} onClick={() => setFilter(filter === 'friend' ? 'all' : 'friend')}><i className="filter-dot friend" style={{ backgroundColor: friendUserColor }} />Друга</button>
           <button className={filter === 'both' ? 'active both-filter' : ''} onClick={() => setFilter(filter === 'both' ? 'all' : 'both')}><i className="filter-dot both" />Общие</button>
         </div>
         <label className="rating-filter-row">
@@ -1607,7 +1658,7 @@ function App() {
 
     {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => { setShowAdd(false); setEditingPlace(null); }}
       onPick={startMapPick} onResolveAddress={resolveAddress} onSave={handleAddPlace} />}
-    {showGroupManager && <GroupManager groups={availableGroups} current={collection}
+    {showGroupManager && <GroupManager groups={availableGroups} current={collection} groupColors={groupColors}
       displayName={activeMember?.display_name || currentUser?.email?.split('@')[0] || 'Участник'}
       onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onLeave={leaveGroup} onClose={() => setShowGroupManager(false)} />}
     {showShare && <ShareModal collection={collection} members={members} isDemo={isDemo}

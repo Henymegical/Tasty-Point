@@ -22,6 +22,7 @@ function statusForPlace(place, visits, currentUserId) {
 function markerFace(member, role) {
   const face = document.createElement('span');
   face.className = 'mzs-marker-face ' + role;
+  if (member?.color_hex) face.style.backgroundColor = member.color_hex;
   if (member?.avatar_url) {
     const image = document.createElement('img');
     image.src = member.avatar_url;
@@ -45,6 +46,7 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, curre
     const member = status === 'mine'
       ? members.find(item => item.user_id === currentUserId)
       : members.find(item => item.user_id !== currentUserId && visits.some(visit => visit.restaurant_id === place.id && visit.user_id === item.user_id));
+    if (member?.color_hex) element.style.borderColor = member.color_hex;
     element.appendChild(markerFace(member, status));
   } else if (status === 'both') {
     const pair = document.createElement('span');
