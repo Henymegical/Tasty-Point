@@ -1570,7 +1570,7 @@ function App() {
     <main className={cx('main-grid', !(sidebarPinned || sidebarHoverOpen) && 'sidebar-collapsed')}>
       <aside className="sidebar" onMouseEnter={() => setSidebarHoverOpen(true)} onMouseLeave={() => setSidebarHoverOpen(false)}>
         <div className="sidebar-head">
-          <div><div className="eyebrow">ВАША ПАРА</div><h1>Маки на карте <span>{restaurants.length}</span></h1></div>
+          <div><h1>Маки на карте <span>{restaurants.length}</span></h1></div>
           <div className="sidebar-head-actions">
             <button className="add-round" onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }} title="Добавить мак"><Plus size={20} /></button>
             <button className="mobile-list-close" onClick={() => setShowMobilePlaces(false)} title="Закрыть список"><X size={18}/></button>
