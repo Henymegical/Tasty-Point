@@ -1576,9 +1576,8 @@ function App() {
             {!restaurants.length && <button className="button primary compact" onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }}><Plus size={14} /> Добавить мак</button>}
           </div>}
         </div>
-        <div className="sidebar-footnote"><span className="footnote-icon"><Layers3 size={14} /></span>Твои личные отметки автоматически синхронизируются между всеми твоими группами.</div>
       </aside>
-      {!sidebarPinned && <button className="sidebar-hover-trigger" type="button"
+      {!(sidebarPinned || sidebarHoverOpen) && <button className="sidebar-hover-trigger" type="button"
         title="Показать список ресторанов" aria-label="Показать список ресторанов"
         onMouseEnter={() => setSidebarHoverOpen(true)} onFocus={() => setSidebarHoverOpen(true)}
         onClick={() => setSidebarPinned(true)}><PanelLeftOpen size={13} strokeWidth={2.2} /></button>}

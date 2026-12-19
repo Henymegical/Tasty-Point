@@ -2675,3 +2675,46 @@ body { color-scheme: dark; background: #0b0d12; }
 @media (prefers-reduced-motion: reduce) {
   .redesigned-app .sidebar, .sidebar-hover-trigger { transition-duration: .01ms !important; }
 }
+
+
+/* Typography: one clear interface typeface and readable minimum sizes. */
+.redesigned-app,
+.redesigned-app *:not(h1):not(h2):not(h3):not(h4):not(h5):not(h6):not(svg):not(path) {
+  font-family: 'DM Sans', sans-serif !important;
+}
+.redesigned-app {
+  font-size: 16px;
+}
+.redesigned-app *:not(h1):not(h2):not(h3):not(h4):not(h5):not(h6):not(svg):not(path) {
+  font-size: max(12px, .875em) !important;
+}
+.redesigned-app .brand-name b { font-size: 15px !important; }
+.redesigned-app .brand-name small { font-size: 12px !important; }
+.redesigned-app .sidebar-head h1 span { font-size: 12px !important; }
+.redesigned-app .profile-avatar { font-size: 12px !important; }
+
+/* Shared visits use an actual green accent, not a warm/cool color blend. */
+.redesigned-app .mzs-map-marker.both {
+  background: #70C6A3 !important;
+  border: 0;
+}
+.redesigned-app .mzs-map-marker.both.active {
+  background: #70C6A3 !important;
+  outline-color: #fff;
+}
+.redesigned-app .place-thumb.both {
+  color: #a7ebcd !important;
+  background: rgba(112,198,163,.16) !important;
+  border: 1px solid rgba(112,198,163,.4) !important;
+}
+.redesigned-app .legend-dot.both,
+.redesigned-app .filter-dot.both,
+.redesigned-app .status-dot-small.both {
+  background: #70C6A3 !important;
+  box-shadow: 0 0 8px rgba(112,198,163,.34);
+}
+.redesigned-app .map-filter-row button.active.both-filter {
+  color: #a7ebcd !important;
+  background: rgba(112,198,163,.13) !important;
+  border-color: rgba(112,198,163,.3) !important;
+}
