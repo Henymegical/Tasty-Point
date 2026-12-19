@@ -2298,3 +2298,38 @@ body { color-scheme: dark; background: #0b0d12; }
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Group identity and safe leave flow */
+.group-manager-row { display:flex; align-items:stretch; gap:7px; }
+.group-manager-row .group-manager-item { flex:1; min-width:0; }
+.group-manager-leave {
+  display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; gap:6px;
+  min-width:76px; padding:0 10px; border:1px solid rgba(255,255,255,.09);
+  border-radius:10px; background:rgba(255,255,255,.035); color:#aeb5c0;
+  font:inherit; font-size:10px; font-weight:650; cursor:pointer;
+  transition:color .18s ease, background .18s ease, border-color .18s ease;
+}
+.group-manager-leave:hover { color:#ffaaa0; border-color:rgba(230,93,80,.34); background:rgba(230,93,80,.09); }
+.group-manager-confirm {
+  display:grid; grid-template-columns:38px minmax(0,1fr); align-items:start; gap:12px;
+  padding:15px; border:1px solid rgba(230,93,80,.2); border-radius:13px;
+  background:rgba(230,93,80,.045);
+}
+.group-manager-confirm-mark {
+  width:36px; height:36px; display:grid; place-items:center; border-radius:10px;
+  color:#e98b82; background:rgba(230,93,80,.12);
+}
+.group-manager-confirm > div:nth-child(2) { min-width:0; }
+.group-manager-confirm b { display:block; color:var(--text); font-size:12px; }
+.group-manager-confirm p { margin:7px 0 0; color:var(--muted); font-size:10px; line-height:1.55; }
+.group-manager-confirm .form-error, .group-manager-confirm .modal-actions { grid-column:1/-1; }
+.group-manager-confirm .modal-actions { margin-top:2px; }
+.group-manager-confirm .modal-actions .button { flex:1; justify-content:center; }
+.redesigned-app .group-manager-leave { color:#aeb5c0; border-color:#343c49; background:#1b202a; }
+.redesigned-app .group-manager-leave:hover { color:#ffaaa0; border-color:rgba(230,93,80,.42); background:rgba(230,93,80,.11); }
+.redesigned-app .group-manager-confirm { border-color:rgba(230,93,80,.22); background:rgba(230,93,80,.055); }
+@media (max-width:520px) {
+  .group-manager-leave { min-width:38px; width:38px; padding:0; }
+  .group-manager-leave span { display:none; }
+}

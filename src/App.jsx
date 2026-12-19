@@ -17,6 +17,21 @@ const EMPTY_PLACE = { name: 'Мак', customName: 'Мак', city: '', region: ''
 
 function cx(...values) { return values.filter(Boolean).join(' '); }
 
+const GROUP_COLORS = [
+  '#82A5F7', '#55C8A2', '#E5B15E', '#B38BEA',
+  '#E48CAD', '#78C5DC', '#A6C96D', '#D88A72',
+  '#8FA6B8', '#D5A1E8'
+];
+
+function getGroupColor(id) {
+  let hash = 2166136261;
+  for (const char of String(id || 'mzs')) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return GROUP_COLORS[(hash >>> 0) % GROUP_COLORS.length];
+}
+
 function brandPlaceName(name) {
   if (!name || /вкусно\s*(?:[—–-]\s*)?и\s*точка/i.test(name)) return 'Мака';
   return name;
@@ -158,13 +173,14 @@ function GroupSetup({ user, onCreate, onJoin, onSignOut }) {
   </div>;
 }
 
-function GroupManager({ groups, current, displayName, onSwitch, onCreate, onJoin, onClose }) {
+function GroupManager({ groups, current, displayName, onSwitch, onCreate, onJoin, onLeave, onClose }) {
   const [mode, setMode] = useState('groups');
   const [tab, setTab] = useState('create');
   const [name, setName] = useState('Новая группа');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [leaveTarget, setLeaveTarget] = useState(null);
 
   async function submit() {
     setBusy(true); setError('');
@@ -177,15 +193,49 @@ function GroupManager({ groups, current, displayName, onSwitch, onCreate, onJoin
     } finally { setBusy(false); }
   }
 
+  async function confirmLeave() {
+    if (!leaveTarget) return;
+    setBusy(true); setError('');
+    try {
+      await onLeave(leaveTarget.id);
+      setLeaveTarget(null);
+    } catch (err) {
+      setError(err.message || 'Не получилось выйти из группы.');
+    } finally { setBusy(false); }
+  }
+
   return <Modal title="Твои группы" subtitle="В группе всегда два человека. Твои личные посещения переходят между всеми твоими группами." onClose={onClose} wide>
     <div className="group-manager">
-      {mode === 'groups' ? <>
+      {mode === 'groups' ? leaveTarget ? <>
+        <button className="text-button group-manager-back" onClick={() => { setLeaveTarget(null); setError(''); }}><ArrowLeft size={14} /> Все группы</button>
+        <div className="group-manager-confirm">
+          <div className="group-manager-confirm-mark"><LogOut size={18} /></div>
+          <div>
+            <b>Выйти из группы «{leaveTarget.name}»?</b>
+            <p>Если второй участник останется, он станет владельцем группы. Если ты последний участник, группа будет удалена.</p>
+            <p>Твои личные посещения, заметки и оценки сохранятся. Названия мест, заданные только в этой группе, исчезнут, если группа будет удалена целиком.</p>
+          </div>
+          {error && <div className="form-error">{error}</div>}
+          <div className="modal-actions">
+            <button className="button ghost" onClick={() => { setLeaveTarget(null); setError(''); }} disabled={busy}>Отмена</button>
+            <button className="button danger" onClick={confirmLeave} disabled={busy}>{busy ? 'Выхожу…' : 'Выйти из группы'} <LogOut size={14} /></button>
+          </div>
+        </div>
+      </> : <>
         <div className="group-manager-list">
-          {groups.map(group => <button key={group.id} className={`group-manager-item ${current?.id === group.id ? 'active' : ''}`} onClick={() => onSwitch(group.id)}>
-            <span className="group-manager-icon"><Users size={17} /></span>
-            <span className="group-manager-copy"><b>{group.name}</b><small>{current?.id === group.id ? 'Открыта сейчас' : 'Переключиться на группу'}</small></span>
-            {current?.id === group.id ? <Check size={17} /> : <ChevronRight size={17} />}
-          </button>)}
+          {groups.map(group => {
+            const color = getGroupColor(group.id);
+            return <div className="group-manager-row" key={group.id}>
+              <button className={'group-manager-item ' + (current?.id === group.id ? 'active' : '')} onClick={() => onSwitch(group.id)}>
+                <span className="group-manager-icon" style={{ color, backgroundColor: color + '22' }}><Users size={17} /></span>
+                <span className="group-manager-copy"><b>{group.name}</b><small>{current?.id === group.id ? 'Открыта сейчас' : 'Переключиться на группу'}</small></span>
+                {current?.id === group.id ? <Check size={17} /> : <ChevronRight size={17} />}
+              </button>
+              <button type="button" className="group-manager-leave" onClick={() => { setLeaveTarget(group); setError(''); }} title={'Выйти из группы «' + group.name + '»'}>
+                <LogOut size={14} /><span>Выйти</span>
+              </button>
+            </div>;
+          })}
         </div>
         <div className="group-manager-footer">
           <button className="button secondary" onClick={() => { setMode('form'); setTab('create'); setError(''); }}><Plus size={15} /> Создать группу</button>
@@ -661,7 +711,11 @@ function App() {
       .from('members').select('collection_id').eq('user_id', user.id);
     if (memberError) throw memberError;
     if (!memberships?.length) {
-      setAvailableGroups([]); setNeedsGroup(true); setBooting(false); return;
+      setAvailableGroups([]);
+      setCollection(null); setMembers([]); setRestaurants([]); setVisits([]); setRatings([]);
+      setNeedsGroup(true); setBooting(false);
+      localStorage.removeItem('our-macs-current-collection');
+      return;
     }
     const groupIds = [...new Set(memberships.map(item => item.collection_id))];
     const { data: groupRows, error: groupsError } = await supabase
@@ -809,6 +863,30 @@ function App() {
     } catch (error) {
       notify(error.message || 'Не удалось переключить группу');
       setBooting(false);
+    }
+  }, [currentUser, collection?.id, loadGroup, notify]);
+
+  const leaveGroup = useCallback(async (groupId) => {
+    if (!currentUser?.id) return;
+    const leavingCurrent = collection?.id === groupId;
+    if (leavingCurrent) setBooting(true);
+    try {
+      const { data, error } = await supabase.rpc('leave_collection', { p_collection_id: groupId });
+      if (error) {
+        if (/leave_collection|schema cache|could not find the function/i.test(error.message || '')) {
+          throw new Error('Для выхода из группы выполни supabase/migrate-v9.sql в Supabase SQL Editor.');
+        }
+        throw error;
+      }
+      await loadGroup(currentUser, leavingCurrent ? null : collection?.id);
+      if (leavingCurrent) setSelectedId(null);
+      if (data === 'transferred') notify('Ты вышел из группы. Другой участник стал владельцем.');
+      else if (data === 'deleted') notify('Группа удалена: больше в ней никого не осталось. Личные отметки сохранены.');
+      else notify('Ты вышел из группы.');
+      return data;
+    } catch (error) {
+      if (leavingCurrent) setBooting(false);
+      throw error;
     }
   }, [currentUser, collection?.id, loadGroup, notify]);
 
@@ -1204,7 +1282,7 @@ function App() {
       </div>
       <div className="topbar-center">
         <button className="collection-pill" onClick={() => isDemo ? notify('Группы доступны после подключения аккаунта') : setShowGroupManager(true)} title="Переключить группу">
-          <span className="collection-live" />{collection?.name || 'МЗС'}<ChevronDown size={14} />
+          <span className="collection-live" style={{ backgroundColor: getGroupColor(collection?.id), boxShadow: '0 0 9px ' + getGroupColor(collection?.id) + '80' }} />{collection?.name || 'МЗС'}<ChevronDown size={14} />
         </button>
 
       </div>
@@ -1304,7 +1382,7 @@ function App() {
       onPick={startMapPick} onResolveAddress={resolveAddress} onSave={handleAddPlace} />}
     {showGroupManager && <GroupManager groups={availableGroups} current={collection}
       displayName={activeMember?.display_name || currentUser?.email?.split('@')[0] || 'Участник'}
-      onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onClose={() => setShowGroupManager(false)} />}
+      onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onLeave={leaveGroup} onClose={() => setShowGroupManager(false)} />}
     {showShare && <ShareModal collection={collection} members={members} isDemo={isDemo}
       onClose={() => setShowShare(false)} onCopy={handleCopyInvite} />}
     {deletePlace && <ConfirmDelete place={deletePlace} onCancel={() => setDeletePlace(null)} onConfirm={deleteRestaurant} busy={busy} />}
