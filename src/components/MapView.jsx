@@ -60,6 +60,7 @@ export default function MapView({
   const pickModeRef = useRef(pickMode);
   const onPickRef = useRef(onPick);
   const onSelectRef = useRef(onSelect);
+  const mapReadyRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState('');
   const [bounds, setBounds] = useState(null);
@@ -105,33 +106,59 @@ export default function MapView({
       });
       setZoom(map.getZoom());
     };
-    const onLoad = () => {
+    const markMapReady = () => {
+      mapReadyRef.current = true;
       setMapError('');
       setMapReady(true);
       reportBounds();
+      map.resize();
     };
+    const onLoad = () => markMapReady();
+    const onStyleLoad = () => markMapReady();
     const onError = event => {
-      if (!map.isStyleLoaded() && event?.error) {
-        setMapError('Не удалось загрузить тёмную карту. Проверь подключение к интернету.');
+      // Ignore tile/glyph hiccups once the style is already usable. A successful
+      // style.load/load event always clears a previous recoverable error.
+      if (!mapReadyRef.current && !map.isStyleLoaded() && event?.error) {
+        setMapError('Не удалось загрузить тёмную карту. Проверь интернет и попробуй ещё раз.');
       }
     };
 
     map.on('load', onLoad);
+    map.on('style.load', onStyleLoad);
     map.on('moveend', reportBounds);
     map.on('zoomend', reportBounds);
     map.on('error', onError);
 
+    const resizeMap = () => {
+      window.requestAnimationFrame(() => {
+        if (!mapRef.current) return;
+        map.resize();
+        if (map.isStyleLoaded()) reportBounds();
+      });
+    };
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(resizeMap)
+      : null;
+    if (resizeObserver && containerRef.current) resizeObserver.observe(containerRef.current);
+    window.addEventListener('resize', resizeMap, { passive: true });
+    window.visualViewport?.addEventListener('resize', resizeMap, { passive: true });
+
     return () => {
       map.off('load', onLoad);
+      map.off('style.load', onStyleLoad);
       map.off('moveend', reportBounds);
       map.off('zoomend', reportBounds);
       map.off('error', onError);
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', resizeMap);
+      window.visualViewport?.removeEventListener('resize', resizeMap);
       placeMarkersRef.current.forEach(marker => marker.remove());
       candidateMarkersRef.current.forEach(marker => marker.remove());
       placeMarkersRef.current = [];
       candidateMarkersRef.current = [];
       map.remove();
       mapRef.current = null;
+      mapReadyRef.current = false;
       setMapReady(false);
     };
   }, []);
@@ -151,6 +178,20 @@ export default function MapView({
   }, [mapReady]);
 
   const selectedPlace = restaurants.find(item => item.id === selectedId);
+
+  const retryMap = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    mapReadyRef.current = false;
+    setMapError('');
+    setMapReady(false);
+    try {
+      map.setStyle(DARK_MAP_STYLE, { diff: false });
+    } catch {
+      setMapError('Не удалось перезапустить карту. Обнови страницу и попробуй ещё раз.');
+    }
+  }, []);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || selectedPlace?.lat == null || selectedPlace?.lng == null) return;
@@ -317,7 +358,10 @@ export default function MapView({
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'}>
     <div className="maplibre-host" ref={containerRef} />
     {!mapReady && !mapError && <div className="map-loading"><LoaderCircle className="spin" size={18} /><span>Загружаем тёмную карту…</span></div>}
-    {mapError && <div className="map-load-error"><MapPin size={16} />{mapError}</div>}
+    {mapError && <div className="map-load-error">
+      <MapPin size={16}/><span>{mapError}</span>
+      <button type="button" onClick={retryMap}>Повторить</button>
+    </div>}
 
     {pickMode && <div className="map-picker-panel">
       <div className="map-picker-heading">

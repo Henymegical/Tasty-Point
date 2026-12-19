@@ -1741,3 +1741,154 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .map-picker-panel { background: rgba(20,23,32,.98); border-color: #343b48; }
   .redesigned-app .toast { background: #252b36; color: #f1f0ed; border-color: #3d4655; }
 }
+
+
+/* МЗС polish pass: ratings, responsive map and map recovery. */
+.fries-mark.mzs-mark::after { display: none !important; }
+.redesigned-app .brand-name small { letter-spacing: .12em; }
+
+.rating-filter-row {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 36px; margin: -3px 0 12px; padding: 0 10px;
+  border: 1px solid #303745; border-radius: 9px;
+  background: #1b202b; color: #ff9b90;
+}
+.rating-filter-row > span {
+  color: #aab0bc; font-size: 9px; font-weight: 750; white-space: nowrap;
+}
+.rating-filter-row select {
+  flex: 1; min-width: 0; height: 32px; padding: 0 5px;
+  border: 0; outline: 0; background: transparent; color: #eee;
+  font: inherit; font-size: 9px; text-align: right; cursor: pointer;
+}
+.rating-filter-row select:disabled { opacity: .55; cursor: not-allowed; }
+.rating-filter-row option { background: #171b24; color: #f1f0ed; }
+.restaurant-row-meta { display: flex; align-items: center; gap: 5px; }
+.restaurant-row-rating {
+  display: inline-flex; align-items: center; gap: 3px; margin-left: 6px;
+  color: #f2b66d; font-size: 8px; font-weight: 850;
+}
+.rating-section {
+  display: grid; gap: 8px; margin-top: 10px; padding-top: 9px;
+  border-top: 1px solid #303744;
+}
+.rating-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rating-section-head > div { display: grid; gap: 3px; }
+.rating-section-head > div b { color: #f1f0ed; font-size: 10px; }
+.rating-section-head > div small { color: #9ca4b1; font-size: 8px; }
+.rating-section-head > strong {
+  display: inline-flex; align-items: center; gap: 5px;
+  color: #f3b96e; font-size: 17px; font-variant-numeric: tabular-nums;
+}
+.rating-people-list { display: grid; grid-template-columns: 1fr; gap: 7px; }
+.rating-person-card {
+  min-width: 0; padding: 8px 9px; border: 1px solid #303846;
+  border-left: 3px solid #718dcc; border-radius: 9px; background: #191e28;
+}
+.rating-person-card.mine { border-left-color: #e65d50; }
+.rating-person-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.rating-person-title { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.rating-person-title b { overflow: hidden; color: #e9e9e8; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.rating-person-title b i { margin-left: 5px; color: #8992a0; font-size: 7px; font-style: normal; }
+.rating-person-title small { color: #969eaa; font-size: 7px; }
+.rating-person-average {
+  color: #f2b66d; font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.rating-edit-button {
+  width: 26px; height: 26px; flex: 0 0 26px; display: grid; place-items: center;
+  border: 1px solid #394251; border-radius: 7px; background: #242a35; color: #b9c0ca;
+}
+.rating-edit-button:hover { border-color: #86524e; background: rgba(230,93,80,.13); color: #ff9b90; }
+.rating-criteria-values {
+  display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 5px;
+  margin: 8px 0 0 31px;
+}
+.rating-criteria-values span { display: grid; gap: 2px; min-width: 0; }
+.rating-criteria-values small {
+  overflow: hidden; color: #979fad; font-size: 7px;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.rating-criteria-values b { color: #e6e8ed; font-size: 9px; font-variant-numeric: tabular-nums; }
+.rating-not-set { margin: 6px 0 0 31px; color: #8992a0; font-size: 8px; }
+.rating-migration-hint {
+  margin: 0; padding: 7px 8px; border: 1px solid rgba(230,93,80,.25);
+  border-radius: 7px; background: rgba(230,93,80,.09); color: #ffb0a6;
+  font-size: 8px; line-height: 1.45;
+}
+.rating-editor { display: grid; gap: 7px; margin-top: 8px; }
+.rating-editor-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rating-editor-row > span { color: #bfc5cf; font-size: 8px; font-weight: 750; }
+.rating-score-buttons { display: flex; align-items: center; gap: 2px; }
+.rating-score-buttons button {
+  width: 23px; height: 24px; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: 5px; background: transparent; color: #566171;
+}
+.rating-score-buttons button.selected { color: #f2b66d; }
+.rating-score-buttons button:hover { background: rgba(242,182,109,.12); }
+.rating-editor-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+.rating-editor-actions .button { min-height: 27px; padding: 0 8px; font-size: 8px; }
+.map-load-error {
+  flex-wrap: wrap; justify-content: center; max-width: min(340px,calc(100% - 28px));
+  text-align: center; line-height: 1.5;
+}
+.map-load-error button {
+  min-height: 29px; padding: 0 10px; border: 1px solid #7d514e;
+  border-radius: 7px; background: rgba(230,93,80,.16); color: #ffb2a9;
+  font-size: 9px; font-weight: 800;
+}
+.map-load-error button:hover { background: rgba(230,93,80,.25); }
+
+/* The detail sheet owns the bottom edge on phones; both floating controls sit above it. */
+@media (max-width: 760px) {
+  html, body, #root {
+    width: 100%; height: 100%; min-height: 0; margin: 0;
+    overflow: hidden; overscroll-behavior: none; background: #0b0d12;
+  }
+  .redesigned-app {
+    position: fixed; inset: 0; width: 100vw;
+    height: 100vh; height: 100dvh; min-height: 0;
+    overflow: hidden; background: #0b0d12;
+    padding: 0; box-sizing: border-box;
+  }
+  .redesigned-app .main-grid {
+    width: 100%; height: calc(100vh - 54px); height: calc(100dvh - 54px);
+    min-height: 0; overflow: hidden;
+  }
+  .redesigned-app .workspace,
+  .redesigned-app .map-view,
+  .redesigned-app .map-shell,
+  .redesigned-app .maplibre-host {
+    min-height: 0; height: 100%;
+  }
+  .redesigned-app .workspace { inset: 0; }
+  .redesigned-app .maplibre-host { background: #0b0d12; }
+  .redesigned-app .detail-overlay {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    max-height: min(46dvh, 390px);
+  }
+  .redesigned-app .map-view.has-selected-place .map-floating-actions,
+  .redesigned-app .map-view.has-selected-place .mobile-list-toggle {
+    bottom: calc(var(--detail-ui-height, 0px) + max(22px, env(safe-area-inset-bottom)) + 9px);
+  }
+  .redesigned-app .rating-section { gap: 6px; margin-top: 8px; padding-top: 7px; }
+  .redesigned-app .rating-section-head > div b { font-size: 8px; }
+  .redesigned-app .rating-section-head > div small { font-size: 7px; }
+  .redesigned-app .rating-section-head > strong { font-size: 14px; }
+  .redesigned-app .rating-person-card { padding: 6px 7px; }
+  .redesigned-app .rating-person-title b { font-size: 7px; }
+  .redesigned-app .rating-person-average { font-size: 12px; }
+  .redesigned-app .rating-edit-button { width: 23px; height: 23px; flex-basis: 23px; }
+  .redesigned-app .rating-criteria-values { margin-left: 29px; gap: 3px; }
+  .redesigned-app .rating-criteria-values small { font-size: 6px; }
+  .redesigned-app .rating-criteria-values b { font-size: 8px; }
+  .redesigned-app .rating-score-buttons button { width: 21px; height: 22px; }
+  .redesigned-app .rating-score-buttons button svg { width: 14px; height: 14px; }
+  .redesigned-app .rating-filter-row { min-height: 33px; margin-bottom: 8px; }
+  .redesigned-app .rating-filter-row select { font-size: 8px; }
+}
+@media (max-width: 390px) {
+  .redesigned-app .detail-overlay { max-height: 49dvh; }
+  .redesigned-app .rating-person-card { padding: 5px; }
+  .redesigned-app .rating-score-buttons { gap: 0; }
+  .redesigned-app .rating-score-buttons button { width: 19px; }
+}
