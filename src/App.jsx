@@ -722,36 +722,27 @@ function PlaceDetails({
 
 
 function RestaurantRow({
-  place, visits, ratings, members, currentUserId, friendUserId,
+  place, visits, ratings, currentUserId, friendUserId,
   ratingMode, active, onClick
 }) {
   const placeVisits = visits.filter(v => v.restaurant_id === place.id);
   const mine = placeVisits.some(v => v.user_id === currentUserId);
   const friend = placeVisits.some(v => v.user_id !== currentUserId);
   const status = mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'empty';
-  const statusText = status === 'both' ? 'Были оба' : status === 'mine' ? 'Только ты' : status === 'friend' ? 'Только друг' : 'Ещё не были';
   const placeRatings = ratings.filter(rating => rating.restaurant_id === place.id);
   const ratingAverage = getListRatingAverage(placeRatings, ratingMode, currentUserId, friendUserId);
   const ratingLabel = ratingMode === 'mine' ? 'Твоя оценка' : ratingMode === 'friend' ? 'Оценка друга' : 'Оценка группы';
   return <button className={cx('restaurant-row', active && 'active')} onClick={onClick}>
-    <div className={cx('place-thumb', status)}><Store size={17} /></div>
+    <div className={cx('place-thumb', status)} title={
+      status === 'both' ? 'Были оба' : status === 'mine' ? 'Был(а) ты' : status === 'friend' ? 'Был(а) друг' : 'Ещё не были'
+    }><Store size={17} /></div>
     <div className="restaurant-main">
       <b>{place.custom_name || 'Мак'}</b>
       <span>{[place.address, place.city].filter(Boolean).join(' · ') || 'Адрес не указан'}</span>
-      <div className="restaurant-row-meta">
-        <i className={cx('status-dot-small', status)} />{statusText}
-        {ratingAverage !== null && <span className="restaurant-row-rating" title={ratingLabel}><Star size={11} fill="currentColor"/>{ratingAverage.toFixed(1)}</span>}
-      </div>
+      {ratingAverage !== null && <div className="restaurant-row-meta">
+        <span className="restaurant-row-rating" title={ratingLabel}><Star size={11} fill="currentColor"/>{ratingAverage.toFixed(1)}</span>
+      </div>}
     </div>
-    <div className="row-avatars">{members.slice(0, 2).map(member => {
-      const visited = placeVisits.some(v => v.user_id === member.user_id);
-      return <span key={member.user_id} className={cx('mini-avatar', member.user_id === currentUserId ? 'mine' : 'friend', visited && 'checked')}
-        style={{ borderColor: personColor(member), backgroundColor: personColor(member) + '35' }}
-        title={(member.display_name || 'Участник') + (visited ? ' — был(а)' : ' — ещё не был(а)')}>
-        {member.avatar_url ? <img src={member.avatar_url} alt="" draggable="false" /> : visited ? <Check size={10} /> : (member.display_name || '?').slice(0, 1).toUpperCase()}
-        {visited && member.avatar_url && <i><Check size={8} /></i>}
-      </span>;
-    })}</div>
   </button>;
 }
 
@@ -1544,7 +1535,7 @@ function App() {
     [currentUserColor, ...(friendMember ? [friendUserColor] : [])]);
 
   return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open')}
-    style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--group-color': collectionColor }}>
+    style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar">
       <div className="brand">
         <div className="brand-mark"><FriesMark small /></div>
@@ -1617,7 +1608,7 @@ function App() {
         <div className="list-label"><span>РЕСТОРАНЫ</span><span>{filteredRestaurants.length}</span></div>
         <div className="restaurant-list">
           {filteredRestaurants.length ? filteredRestaurants.map(place =>
-            <RestaurantRow key={place.id} place={place} visits={visits} ratings={ratings} members={members}
+            <RestaurantRow key={place.id} place={place} visits={visits} ratings={ratings}
               currentUserId={activeUser?.id} friendUserId={friendMember?.user_id} ratingMode={filter} active={place.id === selectedId}
               onClick={() => { setSelectedId(place.id); setShowMobilePlaces(false); }} />
           ) : <div className="empty-list">

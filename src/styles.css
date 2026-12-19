@@ -2781,3 +2781,73 @@ body { color-scheme: dark; background: #0b0d12; }
   background: color-mix(in srgb, var(--group-color) 10%, #1a202a);
 }
 .redesigned-app .group-manager-item.active > svg { color: var(--group-color); }
+
+
+/* The shared-visit color is the current group's actual member-color average. */
+.redesigned-app .mzs-map-marker.both,
+.redesigned-app .mzs-map-marker.both.active,
+.redesigned-app .our-marker.both,
+.redesigned-app .ymaps-our-marker.both {
+  background: var(--member-both) !important;
+}
+.redesigned-app .place-thumb.both {
+  color: var(--member-both) !important;
+  background: color-mix(in srgb, var(--member-both) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-both) 38%, transparent) !important;
+}
+.redesigned-app .legend-dot.both,
+.redesigned-app .filter-dot.both,
+.redesigned-app .status-dot-small.both {
+  background: var(--member-both) !important;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--member-both) 32%, transparent);
+}
+.redesigned-app .map-filter-row button.active.both-filter {
+  color: var(--member-both) !important;
+  background: color-mix(in srgb, var(--member-both) 14%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-both) 38%, transparent) !important;
+}
+
+/* The restaurant row uses only its leading tile to communicate visit status.
+   Ratings remain as a single, quiet line; no repeated status label or avatars. */
+.redesigned-app .restaurant-row {
+  gap: 10px;
+}
+.redesigned-app .restaurant-row-meta {
+  display: flex;
+  align-items: center;
+  margin-top: 5px;
+}
+.redesigned-app .restaurant-row-rating {
+  margin-left: 0;
+}
+
+/* A genuinely translucent header. The same surface is used on hover. */
+.redesigned-app .topbar,
+.redesigned-app .topbar:hover {
+  background: linear-gradient(
+    112deg,
+    rgba(35, 40, 52, .58) 0%,
+    rgba(25, 29, 40, .54) 48%,
+    rgba(12, 15, 23, .58) 100%
+  ) !important;
+  border-bottom-color: rgba(255,255,255,.10);
+  box-shadow: 0 8px 26px rgba(0,0,0,.16);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+.redesigned-app .topbar::before {
+  background: none !important;
+}
+@media (max-width: 760px) {
+  .redesigned-app .topbar,
+  .redesigned-app .topbar:hover {
+    background: linear-gradient(
+      112deg,
+      rgba(35, 40, 52, .56) 0%,
+      rgba(25, 29, 40, .51) 48%,
+      rgba(12, 15, 23, .55) 100%
+    ) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(1.15);
+    backdrop-filter: blur(12px) saturate(1.15);
+  }
+}
