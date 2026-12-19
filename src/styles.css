@@ -2686,7 +2686,7 @@ body { color-scheme: dark; background: #0b0d12; }
   font-size: 16px;
 }
 .redesigned-app *:not(h1):not(h2):not(h3):not(h4):not(h5):not(h6):not(svg):not(path) {
-  font-size: max(12px, .875em) !important;
+  font-size: max(13px, .9em) !important;
 }
 .redesigned-app .brand-name b { font-size: 15px !important; }
 .redesigned-app .brand-name small { font-size: 12px !important; }
