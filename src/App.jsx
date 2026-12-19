@@ -359,6 +359,8 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
             </div>
           </div>)}
         </div>
+        {RATING_CATEGORIES.some(category => ratingDraft[category.key] > 0) && <button type="button"
+          className="text-button impression-clear-rating" onClick={() => setRatingDraft(emptyRatingDraft())}>Сбросить оценку</button>}
         <p className="impression-form-note">Добавление мака автоматически отметит посещение и перенесёт его во все твои группы.</p>
       </div>}
 
@@ -777,7 +779,12 @@ function App() {
 
   const createGroup = useCallback(async (name, displayName) => {
     const { data, error } = await supabase.rpc('create_collection', { p_name: name, p_display_name: displayName });
-    if (error) throw error;
+    if (error) {
+      if (/collection_id.*ambiguous|ambiguous.*collection_id/i.test(error.message || '')) {
+        throw new Error('Чтобы исправить создание групп, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
+      }
+      throw error;
+    }
     const created = Array.isArray(data) ? data[0] : data;
     await loadGroup(currentUser, created?.collection_id);
     if (created?.invite_code) notify(`Группа создана. Код приглашения: ${created.invite_code}`);
@@ -922,6 +929,7 @@ function App() {
           }, { onConflict: 'restaurant_id,user_id' });
           if (ratingError) {
             if (/place_ratings|schema cache|does not exist/i.test(ratingError.message || '')) {
+              setRatingSchemaReady(false);
               throw new Error('Для оценок выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
             }
             throw ratingError;
