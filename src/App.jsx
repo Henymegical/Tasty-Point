@@ -13,7 +13,7 @@ import {
 } from './lib.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
-const EMPTY_PLACE = { name: 'Мак', customName: 'Мак', city: '', region: '', address: '', lat: '', lng: '', visitNow: true, visitedOn: today(), note: '' };
+const EMPTY_PLACE = { name: 'Мак', customName: 'Мак', city: '', region: '', address: '', lat: '', lng: '', visitedOn: today(), note: '' };
 
 function cx(...values) { return values.filter(Boolean).join(' '); }
 
@@ -87,7 +87,7 @@ function AuthScreen() {
       <div className="auth-logo"><FriesMark /><span>Мака за строчество</span></div>
       <div className="auth-copy">
         <div className="eyebrow"><span className="eyebrow-dot" /> ВАША ОБЩАЯ КАРТА ПРИКЛЮЧЕНИЙ</div>
-        <h1>Сколько маков<br /><em>мы уже собрали?</em></h1>
+        <h1>Сколько маков<br /><em>вы уже собрали?</em></h1>
         <p>Одна карта для вас двоих. Сохраняйте любимые места и впечатления о поездках.</p>
       </div>
       <div className="auth-stamp"><span>2 FRIENDS</span><strong>∞</strong><span>MEMORIES</span></div>
@@ -228,6 +228,10 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
   const [addressResults, setAddressResults] = useState([]);
   const [addressBusy, setAddressBusy] = useState(false);
   const [formError, setFormError] = useState('');
+  const [ratingDraft, setRatingDraft] = useState(() => ({
+    ...emptyRatingDraft(),
+    ...(initial?.ratingDraft || {})
+  }));
   const set = (key, value) => setForm(old => ({ ...old, [key]: value }));
 
   async function findAddress() {
@@ -275,7 +279,14 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
       setFormError('Сначала найди адрес или поставь точку на карте — тогда мак появится на карте.');
       return;
     }
-    await onSave(form);
+    if (!initial?.id) {
+      const selectedScores = RATING_CATEGORIES.filter(category => Number(ratingDraft[category.key]) > 0).length;
+      if (selectedScores > 0 && selectedScores < RATING_CATEGORIES.length) {
+        setFormError('Для оценки заполни все четыре критерия или оставь их пустыми.');
+        return;
+      }
+    }
+    await onSave({ ...form, ratingDraft });
   }
 
   return <Modal title={initial?.id ? 'Изменить место' : 'Добавить мак'} subtitle="Один адрес — одна точка на вашей общей карте." onClose={onClose}>
@@ -322,14 +333,11 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
         </button>
       </div>
 
-      <div className="form-check-line visit-check-simple">
-        <label className="checkbox-label">
-          <input type="checkbox" checked={form.visitNow} onChange={event => set('visitNow', event.target.checked)} />
-          <span className="fake-check"><Check size={12} /></span>
-          <span><b>Я здесь уже был</b><small>Добавить моё посещение и впечатления</small></span>
-        </label>
-      </div>
-      {form.visitNow && <div className="visit-form-fields">
+      {!initial?.id && <div className="impression-form-section">
+        <div className="impression-form-heading">
+          <div><b>Твои впечатления</b><small>Дата, заметка и оценка в одной записи</small></div>
+          <span className="impression-required"><Check size={12}/> Посещение</span>
+        </div>
         <label>Дата посещения
           <input type="date" value={form.visitedOn || today()} max={today()} onChange={event => set('visitedOn', event.target.value)} />
         </label>
@@ -337,7 +345,21 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
           <textarea rows="3" value={form.note || ''} onChange={event => set('note', event.target.value)}
             placeholder="Что запомнилось? Что брали? Как вам это место?" />
         </label>
-        <p>Эти данные будут видны тебе и участнику этой группы.</p>
+        <div className="impression-rating-heading"><b>Оценка по критериям</b><small>Необязательно, можно заполнить позже</small></div>
+        <div className="rating-editor">
+          {RATING_CATEGORIES.map(category => <div className="rating-editor-row" key={category.key}>
+            <span>{category.label}</span>
+            <div className="rating-score-buttons" role="group" aria-label={category.label}>
+              {[1, 2, 3, 4, 5].map(score => <button key={score} type="button"
+                className={ratingDraft[category.key] >= score ? 'selected' : ''}
+                aria-label={score + ' из 5'} aria-pressed={ratingDraft[category.key] === score}
+                onClick={() => setRatingDraft(old => ({ ...old, [category.key]: score }))}>
+                <Star size={16} fill={ratingDraft[category.key] >= score ? 'currentColor' : 'none'}/>
+              </button>)}
+            </div>
+          </div>)}
+        </div>
+        <p className="impression-form-note">Добавление мака автоматически отметит посещение и перенесёт его во все твои группы.</p>
       </div>}
 
       {formError && <div className="form-error">{formError}</div>}
@@ -353,7 +375,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
 
 function PlaceDetails({
   place, visits, ratings, ratingSchemaReady, members, currentUser,
-  onToggleVisit, onSaveRating, onClose, onDelete, onRename, busy, onEdit
+  onSaveImpression, onClose, onDelete, onRename, busy, onEdit
 }) {
   const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
   const placeRatings = ratings.filter(rating => rating.restaurant_id === place.id);
@@ -363,34 +385,38 @@ function PlaceDetails({
   const myRating = placeRatings.find(rating => rating.user_id === currentUser?.id);
   const friendRating = friend ? placeRatings.find(rating => rating.user_id === friend.user_id) : null;
   const groupRating = getGroupRatingSummary(placeRatings);
-  const [editingMyVisit, setEditingMyVisit] = useState(false);
-  const [editNote, setEditNote] = useState(myVisit?.note || '');
-  const [editDate, setEditDate] = useState(myVisit?.visited_on || today());
+  const [editingMyImpression, setEditingMyImpression] = useState(false);
+  const [impressionError, setImpressionError] = useState('');
+  const [impressionDraft, setImpressionDraft] = useState(() => ({
+    visitedOn: myVisit?.visited_on || today(),
+    note: myVisit?.note || '',
+    ratings: {
+      ...emptyRatingDraft(),
+      ...Object.fromEntries(RATING_CATEGORIES.map(category => [category.key, Number(myRating?.[category.key]) || 0]))
+    },
+    clearRating: false
+  }));
   const [showOptions, setShowOptions] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(place.custom_name || 'Мак');
-  const [editingMyRating, setEditingMyRating] = useState(false);
-  const [ratingDraft, setRatingDraft] = useState(() => ({
-    ...emptyRatingDraft(),
-    ...Object.fromEntries(RATING_CATEGORIES.map(category => [category.key, Number(myRating?.[category.key]) || 0]))
-  }));
   const osmUrl = getOsmUrl(place);
 
   useEffect(() => {
     setNameDraft(place.custom_name || 'Мак');
     setEditingName(false);
-    setEditingMyRating(false);
-    setRatingDraft({
-      ...emptyRatingDraft(),
-      ...Object.fromEntries(RATING_CATEGORIES.map(category => [category.key, Number(myRating?.[category.key]) || 0]))
+    setEditingMyImpression(false);
+    setImpressionError('');
+    setImpressionDraft({
+      visitedOn: myVisit?.visited_on || today(),
+      note: myVisit?.note || '',
+      ratings: {
+        ...emptyRatingDraft(),
+        ...Object.fromEntries(RATING_CATEGORIES.map(category => [category.key, Number(myRating?.[category.key]) || 0]))
+      },
+      clearRating: false
     });
-  }, [place.id, place.custom_name, myRating?.updated_at, myRating?.room, myRating?.location, myRating?.food, myRating?.vibe]);
-
-  useEffect(() => {
-    setEditNote(myVisit?.note || '');
-    setEditDate(myVisit?.visited_on || today());
-    setEditingMyVisit(false);
-  }, [place.id, myVisit?.id, myVisit?.note, myVisit?.visited_on]);
+  }, [place.id, place.custom_name, myVisit?.id, myVisit?.visited_on, myVisit?.note,
+      myRating?.updated_at, myRating?.room, myRating?.location, myRating?.food, myRating?.vibe]);
 
   async function savePlaceName(event) {
     event.preventDefault();
@@ -398,15 +424,35 @@ function PlaceDetails({
     if (saved) setEditingName(false);
   }
 
-  async function saveMyRating(event) {
-    event.preventDefault();
-    const complete = RATING_CATEGORIES.every(category => ratingDraft[category.key] >= 1 && ratingDraft[category.key] <= 5);
-    if (!complete) return;
-    const saved = await onSaveRating(place, ratingDraft);
-    if (saved) setEditingMyRating(false);
+  function beginEditImpression() {
+    setImpressionDraft({
+      visitedOn: myVisit?.visited_on || today(),
+      note: myVisit?.note || '',
+      ratings: {
+        ...emptyRatingDraft(),
+        ...Object.fromEntries(RATING_CATEGORIES.map(category => [category.key, Number(myRating?.[category.key]) || 0]))
+      },
+      clearRating: false
+    });
+    setImpressionError('');
+    setEditingMyImpression(true);
   }
 
-  const ratingPersonCard = (member, rating, isMe) => {
+  async function saveMyImpression(event) {
+    event.preventDefault();
+    const selectedScores = RATING_CATEGORIES.filter(category => Number(impressionDraft.ratings[category.key]) > 0).length;
+    if (selectedScores > 0 && selectedScores < RATING_CATEGORIES.length) {
+      setImpressionError('Заполни все четыре критерия или убери оценку целиком.');
+      return;
+    }
+    const saved = await onSaveImpression(place, impressionDraft);
+    if (saved) {
+      setEditingMyImpression(false);
+      setImpressionError('');
+    }
+  }
+
+  const impressionPersonCard = (member, visit, rating, isMe) => {
     const average = getRatingAverage(rating);
     return (
       <div className={cx('rating-person-card', isMe ? 'mine' : 'friend')}>
@@ -416,92 +462,60 @@ function PlaceDetails({
           </div>
           <div className="rating-person-title">
             <b>{member?.display_name || (isMe ? 'Ты' : 'Друг')}{isMe ? <i>это ты</i> : null}</b>
-            <small>{average !== null ? 'Личная оценка' : 'Ещё не оценивал'}</small>
+            <small>{visit ? `Посещение · ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
           </div>
           <strong className="rating-person-average">{average !== null ? average.toFixed(1) : '—'}</strong>
-          {isMe && !editingMyRating && <button
-            className="rating-edit-button"
-            type="button"
-            title={rating ? 'Изменить мою оценку' : 'Поставить оценку'}
-            onClick={() => {
-              setRatingDraft({
-                ...emptyRatingDraft(),
-                ...Object.fromEntries(RATING_CATEGORIES.map(category => [category.key, Number(myRating?.[category.key]) || 0]))
-              });
-              setEditingMyRating(true);
-            }}
-          ><Pencil size={13}/></button>}
+          {isMe && !editingMyImpression && <button className="rating-edit-button" type="button"
+            title="Изменить мои впечатления" onClick={beginEditImpression}><Pencil size={13}/></button>}
         </div>
 
-        {rating && !editingMyRating && <div className="rating-criteria-values">
+        {visit?.note?.trim()
+          ? <p className="impression-note">{visit.note}</p>
+          : <p className="impression-note muted-impression">{visit ? 'Текст впечатлений пока не добавлен' : 'Личная запись пока не добавлена'}</p>}
+
+        {rating && !editingMyImpression && <div className="rating-criteria-values">
           {RATING_CATEGORIES.map(category => <span key={category.key}>
             <small>{category.label}</small><b>{rating[category.key]}/5</b>
           </span>)}
         </div>}
-        {!rating && !editingMyRating && <p className="rating-not-set">Оценка пока не добавлена</p>}
+        {!rating && !editingMyImpression && <p className="rating-not-set">Оценка пока не добавлена</p>}
 
-        {isMe && editingMyRating && <form className="rating-editor" onSubmit={saveMyRating}>
-          {RATING_CATEGORIES.map(category => (
-            <div className="rating-editor-row" key={category.key}>
-              <span>{category.label}</span>
-              <div className="rating-score-buttons" role="group" aria-label={category.label}>
-                {[1, 2, 3, 4, 5].map(score => (
-                  <button
-                    key={score}
-                    type="button"
-                    className={ratingDraft[category.key] >= score ? 'selected' : ''}
-                    aria-label={score + ' из 5'}
-                    aria-pressed={ratingDraft[category.key] === score}
-                    title={score + ' из 5'}
-                    onClick={() => setRatingDraft(old => ({ ...old, [category.key]: score }))}
-                  ><Star size={16} fill={ratingDraft[category.key] >= score ? 'currentColor' : 'none'}/></button>
-                ))}
-              </div>
-            </div>
-          ))}
-          <div className="rating-editor-actions">
-            <button type="button" className="button ghost compact" onClick={() => {
-              setRatingDraft({
-                ...emptyRatingDraft(),
-                ...Object.fromEntries(RATING_CATEGORIES.map(category => [category.key, Number(myRating?.[category.key]) || 0]))
-              });
-              setEditingMyRating(false);
-            }}>Отмена</button>
-            <button type="submit" className="button primary compact" disabled={busy || !RATING_CATEGORIES.every(category => ratingDraft[category.key] >= 1 && ratingDraft[category.key] <= 5)}>Сохранить оценку</button>
+        {isMe && editingMyImpression && <form className="rating-editor impression-editor" onSubmit={saveMyImpression}>
+          <div className="impression-editor-fields">
+            <label>Дата посещения<input type="date" max={today()} value={impressionDraft.visitedOn}
+              onChange={event => setImpressionDraft(old => ({ ...old, visitedOn: event.target.value }))}/></label>
+            <label>Впечатления<textarea rows="3" value={impressionDraft.note}
+              onChange={event => setImpressionDraft(old => ({ ...old, note: event.target.value }))}
+              placeholder="Что запомнилось? Что брали?"/></label>
           </div>
+          <div className="impression-rating-heading"><b>Оценка по критериям</b><small>Все четыре оценки или ни одной</small></div>
+          {RATING_CATEGORIES.map(category => <div className="rating-editor-row" key={category.key}>
+            <span>{category.label}</span>
+            <div className="rating-score-buttons" role="group" aria-label={category.label}>
+              {[1, 2, 3, 4, 5].map(score => <button key={score} type="button"
+                className={impressionDraft.ratings[category.key] >= score ? 'selected' : ''}
+                aria-label={score + ' из 5'} aria-pressed={impressionDraft.ratings[category.key] === score}
+                onClick={() => setImpressionDraft(old => ({
+                  ...old, clearRating: false,
+                  ratings: { ...old.ratings, [category.key]: score }
+                }))}>
+                <Star size={16} fill={impressionDraft.ratings[category.key] >= score ? 'currentColor' : 'none'}/>
+              </button>)}
+            </div>
+          </div>)}
+          <div className="impression-editor-actions">
+            {myRating && <button type="button" className="text-button impression-clear-rating" onClick={() =>
+              setImpressionDraft(old => ({ ...old, ratings: emptyRatingDraft(), clearRating: true }))
+            }>Убрать оценку</button>}
+            <button type="button" className="button ghost compact" onClick={beginEditImpression}>Отмена</button>
+            <button type="submit" className="button primary compact" disabled={busy || !impressionDraft.visitedOn}>Сохранить</button>
+          </div>
+          {impressionError && <p className="form-error impression-inline-error">{impressionError}</p>}
+          {!ratingSchemaReady && <p className="rating-migration-hint">Для сохранения оценок выполни supabase/migrate-v7.sql.</p>}
         </form>}
       </div>
     );
   };
-
-  const personCard = (member, visit, isMe) => (
-    <div className={cx('visit-person-card', isMe ? 'mine' : 'friend')}>
-      <div className="visit-person-head">
-        <div className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')}>
-          {(member?.display_name || (isMe ? 'Я' : 'Друг')).slice(0, 1).toUpperCase()}
-        </div>
-        <div className="visit-person-info">
-          <b>{member?.display_name || (isMe ? 'Ты' : 'Друг')}{isMe ? <i>это ты</i> : null}</b>
-          <small>{visit ? `Был ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
-        </div>
-        {isMe && visit && !editingMyVisit && <button className="visit-edit-button" type="button" title="Изменить мои впечатления" onClick={() => setEditingMyVisit(true)}><Pencil size={15}/></button>}
-        {isMe && !visit && <button className="visit-toggle" type="button" disabled={busy} onClick={() => onToggleVisit(place, null)}><Plus size={14}/> Отметить</button>}
-      </div>
-      {visit && !editingMyVisit && (
-        <div className="visit-person-note">{visit.note?.trim() || <span className="visit-no-note">Впечатления пока не добавлены</span>}</div>
-      )}
-      {isMe && visit && editingMyVisit && (
-        <div className="visit-edit-form">
-          <label>Дата посещения<input type="date" max={today()} value={editDate} onChange={event => setEditDate(event.target.value)} /></label>
-          <label>Впечатления<textarea rows="3" value={editNote} onChange={event => setEditNote(event.target.value)} placeholder="Что запомнилось?" /></label>
-          <div className="visit-edit-actions">
-            <button type="button" className="button ghost compact" onClick={() => { setEditingMyVisit(false); setEditNote(myVisit.note || ''); setEditDate(myVisit.visited_on || today()); }}>Отмена</button>
-            <button type="button" className="button primary compact" disabled={busy} onClick={() => onToggleVisit(place, myVisit, { visited_on: editDate, note: editNote })}>Сохранить</button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
 
   return <div className="place-detail">
     <div className="detail-topline">
@@ -527,25 +541,19 @@ function PlaceDetails({
     <p className="detail-address">{[place.address, place.city, place.region].filter(Boolean).join(', ') || 'Адрес пока не указан'}</p>
     <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14}/> Открыть карту <ExternalLink size={13}/></a>
     <div className="detail-divider"/>
-    <div className="detail-section-title"><b>Ваши впечатления</b><span>{placeVisits.length} / {members.length}</span></div>
-    <div className="visit-person-list">
-      {personCard(members.find(member => member.user_id === currentUser?.id), myVisit, true)}
-      {friend && personCard(friend, friendVisit, false)}
+    <div className="impression-summary">
+      <div><b>Ваши впечатления</b><small>{placeVisits.length} из {members.length} посетили</small></div>
+      <strong><Star size={15} fill="currentColor"/>{groupRating.average !== null ? groupRating.average.toFixed(1) : '—'}</strong>
     </div>
-    <div className="rating-section">
-      <div className="rating-section-head">
-        <div><b>Оценка группы</b><small>{groupRating.count} из {members.length} оценили</small></div>
-        <strong><Star size={15} fill="currentColor"/>{groupRating.average !== null ? groupRating.average.toFixed(1) : '—'}</strong>
-      </div>
-      {!ratingSchemaReady && <p className="rating-migration-hint">Чтобы сохранять оценки между устройствами, выполни supabase/migrate-v6.sql в Supabase SQL Editor.</p>}
-      <div className="rating-people-list">
-        {ratingPersonCard(members.find(member => member.user_id === currentUser?.id), myRating, true)}
-        {friend && ratingPersonCard(friend, friendRating, false)}
-      </div>
+    {!ratingSchemaReady && <p className="rating-migration-hint">Для оценок и исправления создания групп выполни supabase/migrate-v7.sql в Supabase SQL Editor.</p>}
+    <div className="rating-people-list">
+      {impressionPersonCard(members.find(member => member.user_id === currentUser?.id), myVisit, myRating, true)}
+      {friend && impressionPersonCard(friend, friendVisit, friendRating, false)}
     </div>
     <div className="detail-coords"><MapPin size={12}/> {Number(place.lat).toFixed(4)}, {Number(place.lng).toFixed(4)}</div>
   </div>;
 }
+
 
 function RestaurantRow({
   place, visits, ratings, members, currentUserId, friendUserId,
@@ -825,6 +833,22 @@ function App() {
         osm_id: form.osm_id ? Number(form.osm_id) : null,
         metadata: form.metadata || {}
       };
+      const impressionScores = {
+        room: Number(form.ratingDraft?.room) || 0,
+        location: Number(form.ratingDraft?.location) || 0,
+        food: Number(form.ratingDraft?.food) || 0,
+        vibe: Number(form.ratingDraft?.vibe) || 0
+      };
+      const scoreCount = Object.values(impressionScores).filter(score => score >= 1 && score <= 5).length;
+      const hasCompleteRating = scoreCount === RATING_CATEGORIES.length;
+      if (scoreCount > 0 && !hasCompleteRating) {
+        notify('Для оценки заполни все четыре критерия или оставь их пустыми');
+        return;
+      }
+      if (!isDemo && hasCompleteRating && !ratingSchemaReady) {
+        notify('Сначала выполни supabase/migrate-v7.sql в Supabase SQL Editor');
+        return;
+      }
 
       if (isDemo) {
         if (editingPlace) {
@@ -834,10 +858,13 @@ function App() {
           const id = crypto.randomUUID();
           const place = { id, ...payload, custom_name: form.customName?.trim() || 'Мак', created_at: new Date().toISOString() };
           const nextRestaurants = [place, ...restaurants];
-          const nextVisits = form.visitNow
-            ? [{ id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), note: form.note?.trim() || '', created_at: new Date().toISOString() }, ...visits]
-            : visits;
-          setRestaurants(nextRestaurants); setVisits(nextVisits); setSelectedId(id);
+          const now = new Date().toISOString();
+          const newVisit = { id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), note: form.note?.trim() || '', created_at: now };
+          const nextVisits = [newVisit, ...visits.filter(visit => !(visit.restaurant_id === id && visit.user_id === activeUser.id))];
+          const nextRatings = hasCompleteRating
+            ? [{ id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, ...impressionScores, updated_at: now }, ...ratings.filter(rating => !(rating.restaurant_id === id && rating.user_id === activeUser.id))]
+            : ratings;
+          setRestaurants(nextRestaurants); setVisits(nextVisits); setRatings(nextRatings); setSelectedId(id);
         }
       } else if (editingPlace) {
         const { error } = await supabase.from('restaurant_catalog').update(payload).eq('id', editingPlace.id);
@@ -880,12 +907,22 @@ function App() {
         }
         if (linkError) throw linkError;
 
-        if (form.visitNow) {
-          const { error: visitError } = await supabase.from('place_visits').upsert({
-            restaurant_id: place.id, user_id: currentUser.id,
-            visited_on: form.visitedOn || today(), note: form.note?.trim() || ''
+        const { error: visitError } = await supabase.from('place_visits').upsert({
+          restaurant_id: place.id, user_id: currentUser.id,
+          visited_on: form.visitedOn || today(), note: form.note?.trim() || ''
+        }, { onConflict: 'restaurant_id,user_id' });
+        if (visitError) throw visitError;
+        if (hasCompleteRating) {
+          const { error: ratingError } = await supabase.from('place_ratings').upsert({
+            restaurant_id: place.id, user_id: currentUser.id, ...impressionScores,
+            updated_at: new Date().toISOString()
           }, { onConflict: 'restaurant_id,user_id' });
-          if (visitError) throw visitError;
+          if (ratingError) {
+            if (/place_ratings|schema cache|does not exist/i.test(ratingError.message || '')) {
+              throw new Error('Для оценок выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
+            }
+            throw ratingError;
+          }
         }
         await refreshGroup();
         setSelectedId(place.id);
@@ -894,92 +931,89 @@ function App() {
       notify(editingPlace ? 'Изменения сохранены' : 'Место добавлено во все твои группы');
     } catch (err) { notify(err.message || 'Не удалось сохранить место'); }
     finally { setBusy(false); }
-  }, [isDemo, restaurants, visits, activeUser, collection, currentUser, availableGroups, editingPlace, refreshGroup, notify]);
+  }, [isDemo, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, editingPlace, ratingSchemaReady, refreshGroup, notify]);
 
-  const toggleVisit = useCallback(async (place, existingVisit, patch = null) => {
-    if (!activeUser?.id) return;
-    setBusy(true);
-    try {
-      if (isDemo) {
-        if (existingVisit && !patch) setVisits(old => old.filter(v => v.id !== existingVisit.id));
-        else if (existingVisit && patch) setVisits(old => old.map(v => v.id === existingVisit.id ? { ...v, ...patch } : v));
-        else setVisits(old => [{ id: crypto.randomUUID(), restaurant_id: place.id, user_id: activeUser.id, visited_on: today(), note: '', created_at: new Date().toISOString() }, ...old]);
-      } else {
-        // A personal check-in should make this canonical restaurant available in
-        // every group the current user belongs to before the shared visit is saved.
-        const personalGroupLinks = availableGroups.map(group => ({
-          collection_id: group.id, restaurant_id: place.id, added_by: currentUser.id
-        }));
-        if (personalGroupLinks.length) {
-          const { error: linkError } = await supabase.from('collection_places')
-            .upsert(personalGroupLinks, { onConflict: 'collection_id,restaurant_id', ignoreDuplicates: true });
-          if (linkError) throw linkError;
-        }
-        if (existingVisit && !patch) {
-          const { error } = await supabase.from('place_visits').delete().eq('id', existingVisit.id).eq('user_id', currentUser.id);
-          if (error) throw error;
-        } else if (existingVisit && patch) {
-          const { error } = await supabase.from('place_visits').update(patch).eq('id', existingVisit.id).eq('user_id', currentUser.id);
-          if (error) throw error;
-        } else {
-          const { error } = await supabase.from('place_visits').upsert({ restaurant_id: place.id, user_id: currentUser.id, visited_on: today(), note: '' }, { onConflict: 'restaurant_id,user_id' });
-          if (error) throw error;
-        }
-        await refreshGroup();
-      }
-      if (!patch) notify(existingVisit ? 'Отметка посещения снята' : 'Отлично, ещё один мак в копилке!');
-      else notify('Изменения сохранены');
-    } catch (err) { notify(err.message || 'Не удалось обновить отметку'); }
-    finally { setBusy(false); }
-  }, [activeUser, isDemo, currentUser, availableGroups, refreshGroup, notify]);
-
-  const saveRating = useCallback(async (place, nextRating) => {
-    const complete = RATING_CATEGORIES.every(category => {
-      const score = Number(nextRating?.[category.key]);
-      return Number.isInteger(score) && score >= 1 && score <= 5;
-    });
-    if (!complete) {
-      notify('Поставь оценку по всем четырём критериям');
+  const saveImpression = useCallback(async (place, impression) => {
+    if (!activeUser?.id) return false;
+    const scores = {
+      room: Number(impression?.ratings?.room) || 0,
+      location: Number(impression?.ratings?.location) || 0,
+      food: Number(impression?.ratings?.food) || 0,
+      vibe: Number(impression?.ratings?.vibe) || 0
+    };
+    const scoreCount = Object.values(scores).filter(score => score >= 1 && score <= 5).length;
+    const hasCompleteRating = scoreCount === RATING_CATEGORIES.length;
+    if (scoreCount > 0 && !hasCompleteRating) {
+      notify('Для оценки заполни все четыре критерия или оставь их пустыми');
       return false;
     }
-    if (!isDemo && !ratingSchemaReady) {
-      notify('Сначала выполни supabase/migrate-v6.sql в Supabase SQL Editor');
+    if (!isDemo && (hasCompleteRating || impression?.clearRating) && !ratingSchemaReady) {
+      notify('Для сохранения оценок выполни supabase/migrate-v7.sql в Supabase SQL Editor');
       return false;
     }
+    if (!impression?.visitedOn || impression.visitedOn > today()) {
+      notify('Укажи корректную дату посещения');
+      return false;
+    }
+
     setBusy(true);
     try {
-      const ratingPayload = Object.fromEntries(RATING_CATEGORIES.map(category => [category.key, Number(nextRating[category.key])]));
+      const note = String(impression.note || '').trim();
       if (isDemo) {
-        setRatings(old => {
+        const updatedAt = new Date().toISOString();
+        setVisits(old => {
           const existing = old.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id);
-          if (existing) return old.map(item => item.id === existing.id ? { ...item, ...ratingPayload, updated_at: new Date().toISOString() } : item);
-          return [{ id: crypto.randomUUID(), restaurant_id: place.id, user_id: activeUser.id, ...ratingPayload, updated_at: new Date().toISOString() }, ...old];
+          const next = { id: existing?.id || crypto.randomUUID(), restaurant_id: place.id, user_id: activeUser.id, visited_on: impression.visitedOn, note, created_at: existing?.created_at || updatedAt };
+          return [next, ...old.filter(item => !(item.restaurant_id === place.id && item.user_id === activeUser.id))];
         });
+        if (hasCompleteRating) {
+          setRatings(old => {
+            const existing = old.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id);
+            return [{ id: existing?.id || crypto.randomUUID(), restaurant_id: place.id, user_id: activeUser.id, ...scores, updated_at: updatedAt }, ...old.filter(item => !(item.restaurant_id === place.id && item.user_id === activeUser.id))];
+          });
+        } else if (impression.clearRating) {
+          setRatings(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === activeUser.id)));
+        }
       } else {
-        const { error } = await supabase.from('place_ratings').upsert({
+        const { error: visitError } = await supabase.from('place_visits').upsert({
           restaurant_id: place.id,
           user_id: currentUser.id,
-          ...ratingPayload,
-          updated_at: new Date().toISOString()
+          visited_on: impression.visitedOn,
+          note
         }, { onConflict: 'restaurant_id,user_id' });
-        if (error) {
-          if (error.code === 'PGRST205' || /place_ratings|schema cache|does not exist/i.test(error.message || '')) {
-            setRatingSchemaReady(false);
-            throw new Error('Для сохранения оценок выполни supabase/migrate-v6.sql в Supabase SQL Editor.');
+        if (visitError) throw visitError;
+
+        if (hasCompleteRating) {
+          const { error: ratingError } = await supabase.from('place_ratings').upsert({
+            restaurant_id: place.id,
+            user_id: currentUser.id,
+            ...scores,
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'restaurant_id,user_id' });
+          if (ratingError) {
+            if (/place_ratings|schema cache|does not exist/i.test(ratingError.message || '')) {
+              setRatingSchemaReady(false);
+              throw new Error('Для оценок выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
+            }
+            throw ratingError;
           }
-          throw error;
+        } else if (impression.clearRating) {
+          const { error: ratingError } = await supabase.from('place_ratings').delete()
+            .eq('restaurant_id', place.id).eq('user_id', currentUser.id);
+          if (ratingError) throw ratingError;
         }
         await refreshGroup();
       }
-      notify('Оценка сохранена');
+      notify('Впечатления сохранены');
       return true;
     } catch (error) {
-      notify(error.message || 'Не удалось сохранить оценку');
+      notify(error.message || 'Не удалось сохранить впечатления');
       return false;
     } finally {
       setBusy(false);
     }
-  }, [isDemo, ratingSchemaReady, activeUser, currentUser, refreshGroup, notify]);
+  }, [activeUser, isDemo, currentUser, ratingSchemaReady, refreshGroup, notify]);
+
 
   const renamePlace = useCallback(async (place, nextName) => {
     const customName = String(nextName || '').trim().slice(0, 40);
@@ -1217,10 +1251,10 @@ function App() {
           </div>}
           {selectedPlace && !pickMode && <div className="detail-overlay" ref={detailOverlayRef}>
             <PlaceDetails place={selectedPlace} visits={visits} ratings={ratings} ratingSchemaReady={ratingSchemaReady}
-              members={members} currentUser={activeUser} onToggleVisit={toggleVisit} onSaveRating={saveRating}
+              members={members} currentUser={activeUser} onSaveImpression={saveImpression}
               onClose={() => setSelectedId(null)} onDelete={setDeletePlace}
               busy={busy} onRename={renamePlace} onEdit={() => {
-                setPendingPlace({ ...EMPTY_PLACE, ...selectedPlace, lat: selectedPlace.lat ?? '', lng: selectedPlace.lng ?? '', visitNow: false });
+                setPendingPlace({ ...EMPTY_PLACE, ...selectedPlace, lat: selectedPlace.lat ?? '', lng: selectedPlace.lng ?? '' });
                 setEditingPlace(selectedPlace); setShowAdd(true);
               }} />
           </div>}

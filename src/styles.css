@@ -1960,3 +1960,134 @@ body { color-scheme: dark; background: #0b0d12; }
     right: 7px;
   }
 }
+
+
+/* Unified personal impressions: one card and one edit action for date, note and scores. */
+.fries-mark.mzs-mark .mzs-letters {
+  position: relative;
+  left: -1px;
+  transform: none !important;
+  text-align: center;
+  white-space: nowrap;
+}
+.fries-mark.mzs-mark.small .mzs-letters {
+  left: -1px;
+  transform: none !important;
+}
+.impression-form-section {
+  display: grid;
+  gap: 10px;
+  margin-top: 2px;
+  padding: 12px;
+  border: 1px solid #343d4b;
+  border-radius: 11px;
+  background: #141923;
+}
+.impression-form-heading,
+.impression-rating-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+.impression-form-heading > div,
+.impression-rating-heading {
+  display: grid;
+  gap: 3px;
+}
+.impression-form-heading b,
+.impression-rating-heading b { color: #eceef2; font-size: 10px; }
+.impression-form-heading small,
+.impression-rating-heading small { color: #9aa3b0; font-size: 8px; }
+.impression-required {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #a7dfc2;
+  font-size: 8px;
+  font-weight: 800;
+}
+.impression-form-section label,
+.impression-editor-fields label {
+  display: grid;
+  gap: 5px;
+  color: #c3cad4;
+  font-size: 9px;
+  font-weight: 750;
+}
+.impression-form-section input,
+.impression-editor-fields input,
+.impression-editor-fields textarea {
+  min-height: 34px;
+  padding: 8px 10px;
+  border: 1px solid #343d4b;
+  border-radius: 8px;
+  background: #0f131a;
+  color: #eff0f3;
+  font-size: 10px;
+}
+.impression-form-section textarea,
+.impression-editor-fields textarea {
+  min-height: 74px;
+  resize: vertical;
+}
+.impression-form-note {
+  margin: 0;
+  color: #9ba4b1;
+  font-size: 8px;
+  line-height: 1.5;
+}
+.impression-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+}
+.impression-summary > div { display: grid; gap: 3px; }
+.impression-summary > div b { color: #f0efed; font-size: 10px; }
+.impression-summary > div small { color: #9ca4b1; font-size: 8px; }
+.impression-summary > strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #f3b96e;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.impression-note {
+  margin: 8px 0 0 31px;
+  color: #d3d8e0;
+  font-size: 9px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.impression-note.muted-impression { color: #8992a0; }
+.impression-editor {
+  padding-top: 9px;
+  border-top: 1px solid #303846;
+}
+.impression-editor-fields { display: grid; gap: 8px; }
+.impression-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.impression-clear-rating {
+  margin-right: auto;
+  padding: 0;
+  color: #a1a9b5;
+  font-size: 8px;
+}
+.impression-inline-error { margin: 0; font-size: 8px; }
+@media (max-width: 760px) {
+  .impression-form-section { padding: 9px; gap: 8px; }
+  .impression-summary { margin-bottom: 6px; }
+  .impression-note { margin-left: 29px; font-size: 8px; }
+  .impression-editor-fields { gap: 6px; }
+  .impression-editor-fields textarea { min-height: 56px; }
+}

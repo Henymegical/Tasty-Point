@@ -402,10 +402,5 @@ export default function MapView({
       <a className="map-picker-official-link" href="https://vkusnoitochka.ru/restaurants" target="_blank" rel="noreferrer">Список ресторанов сети ↗</a>
     </div>}
 
-    {!pickMode && <div className="map-legend">
-      <span><i className="legend-dot mine" /> Мои</span>
-      <span><i className="legend-dot friend" /> Друга</span>
-      <span><i className="legend-dot both" /> Общие</span>
-    </div>}
   </div>;
 }
