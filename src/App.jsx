@@ -48,6 +48,16 @@ function getGroupRatingSummary(ratingRows) {
   };
 }
 
+function getListRatingAverage(ratingRows, mode, currentUserId, friendUserId) {
+  if (mode === 'mine') {
+    return getRatingAverage(ratingRows.find(rating => rating.user_id === currentUserId));
+  }
+  if (mode === 'friend') {
+    return getRatingAverage(ratingRows.find(rating => rating.user_id === friendUserId));
+  }
+  return getGroupRatingSummary(ratingRows).average;
+}
+
 function AuthScreen() {
   const [isSignup, setIsSignup] = useState(false);
   const [email, setEmail] = useState('');
@@ -537,13 +547,18 @@ function PlaceDetails({
   </div>;
 }
 
-function RestaurantRow({ place, visits, ratings, members, currentUserId, active, onClick }) {
+function RestaurantRow({
+  place, visits, ratings, members, currentUserId, friendUserId,
+  ratingMode, active, onClick
+}) {
   const placeVisits = visits.filter(v => v.restaurant_id === place.id);
   const mine = placeVisits.some(v => v.user_id === currentUserId);
   const friend = placeVisits.some(v => v.user_id !== currentUserId);
   const status = mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'empty';
   const statusText = status === 'both' ? 'Были оба' : status === 'mine' ? 'Только ты' : status === 'friend' ? 'Только друг' : 'Ещё не были';
-  const groupRating = getGroupRatingSummary(ratings.filter(rating => rating.restaurant_id === place.id));
+  const placeRatings = ratings.filter(rating => rating.restaurant_id === place.id);
+  const ratingAverage = getListRatingAverage(placeRatings, ratingMode, currentUserId, friendUserId);
+  const ratingLabel = ratingMode === 'mine' ? 'Твоя оценка' : ratingMode === 'friend' ? 'Оценка друга' : 'Оценка группы';
   return <button className={cx('restaurant-row', active && 'active')} onClick={onClick}>
     <div className={cx('place-thumb', status)}><Store size={17} /></div>
     <div className="restaurant-main">
@@ -551,7 +566,7 @@ function RestaurantRow({ place, visits, ratings, members, currentUserId, active,
       <span>{[place.address, place.city].filter(Boolean).join(' · ') || 'Адрес не указан'}</span>
       <div className="restaurant-row-meta">
         <i className={cx('status-dot-small', status)} />{statusText}
-        {groupRating.average !== null && <span className="restaurant-row-rating"><Star size={11} fill="currentColor"/>{groupRating.average.toFixed(1)}</span>}
+        {ratingAverage !== null && <span className="restaurant-row-rating" title={ratingLabel}><Star size={11} fill="currentColor"/>{ratingAverage.toFixed(1)}</span>}
       </div>
     </div>
     <div className="row-avatars">{members.slice(0, 2).map(member => {
@@ -1024,6 +1039,14 @@ function App() {
 
   const filteredRestaurants = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('ru');
+    const friendUserId = members.find(member => member.user_id !== activeUser?.id)?.user_id || null;
+    const getScore = place => getListRatingAverage(
+      ratings.filter(rating => rating.restaurant_id === place.id),
+      filter,
+      activeUser?.id,
+      friendUserId
+    );
+
     return restaurants.filter(place => {
       const placeVisits = visits.filter(v => v.restaurant_id === place.id);
       const mine = placeVisits.some(v => v.user_id === activeUser?.id);
@@ -1032,23 +1055,23 @@ function App() {
       if (filter === 'friend' && !friend) return false;
       if (filter === 'both' && !(mine && friend)) return false;
       if (ratingFilter !== 'all') {
-        const summary = getGroupRatingSummary(ratings.filter(rating => rating.restaurant_id === place.id));
-        if (ratingFilter === 'unrated' && summary.average !== null) return false;
-        if (ratingFilter === 'rated' && summary.average === null) return false;
-        if (ratingFilter === '4plus' && (summary.average === null || summary.average < 4)) return false;
-        if (ratingFilter === '3plus' && (summary.average === null || summary.average < 3)) return false;
+        const score = getScore(place);
+        if (ratingFilter === 'unrated' && score !== null) return false;
+        if (ratingFilter === 'rated' && score === null) return false;
+        if (ratingFilter === '4plus' && (score === null || score < 4)) return false;
+        if (ratingFilter === '3plus' && (score === null || score < 3)) return false;
       }
       return !q || [place.custom_name, place.name, place.city, place.region, place.address]
         .some(value => value?.toLocaleLowerCase('ru').includes(q));
     }).sort((a, b) => {
       if (ratingFilter === 'top') {
-        const aRating = getGroupRatingSummary(ratings.filter(rating => rating.restaurant_id === a.id)).average ?? -1;
-        const bRating = getGroupRatingSummary(ratings.filter(rating => rating.restaurant_id === b.id)).average ?? -1;
+        const aRating = getScore(a) ?? -1;
+        const bRating = getScore(b) ?? -1;
         if (aRating !== bRating) return bRating - aRating;
       }
       return (b.created_at || '').localeCompare(a.created_at || '');
     });
-  }, [restaurants, visits, ratings, search, filter, ratingFilter, activeUser?.id]);
+  }, [restaurants, visits, ratings, members, search, filter, ratingFilter, activeUser?.id]);
   const selectedPlace = restaurants.find(place => place.id === selectedId) || null;
 
   useEffect(() => {
@@ -1112,12 +1135,7 @@ function App() {
         <button className="collection-pill" onClick={() => isDemo ? notify('Группы доступны после подключения аккаунта') : setShowGroupManager(true)} title="Переключить группу">
           <span className="collection-live" />{collection?.name || 'МЗС'}<ChevronDown size={14} />
         </button>
-        <div className="pair-avatars">
-          <span className="pair-avatar mine">{(activeMember?.display_name || 'Я').slice(0, 1).toUpperCase()}</span>
-          {friendMember
-            ? <span className="pair-avatar friend">{(friendMember.display_name || 'Д').slice(0, 1).toUpperCase()}</span>
-            : <span className="pair-avatar waiting">+</span>}
-        </div>
+
       </div>
       <div className="topbar-actions">
         <button className="button secondary invite-top" onClick={() => setShowShare(true)}><Share2 size={15} /><span>Пригласить друга</span></button>
@@ -1159,7 +1177,7 @@ function App() {
         </div>
         <label className="rating-filter-row">
           <Star size={14}/>
-          <span>Оценка группы</span>
+          <span>{filter === 'mine' ? 'Моя оценка' : filter === 'friend' ? 'Оценка друга' : 'Оценка группы'}</span>
           <select value={ratingFilter} onChange={event => setRatingFilter(event.target.value)} disabled={!isDemo && !ratingSchemaReady}>
             <option value="all">{!isDemo && !ratingSchemaReady ? 'Сначала включи оценки' : 'Любая оценка'}</option>
             <option value="top">Сначала лучшие</option>
@@ -1176,7 +1194,7 @@ function App() {
         <div className="restaurant-list">
           {filteredRestaurants.length ? filteredRestaurants.map(place =>
             <RestaurantRow key={place.id} place={place} visits={visits} ratings={ratings} members={members}
-              currentUserId={activeUser?.id} active={place.id === selectedId}
+              currentUserId={activeUser?.id} friendUserId={friendMember?.user_id} ratingMode={filter} active={place.id === selectedId}
               onClick={() => { setSelectedId(place.id); setShowMobilePlaces(false); }} />
           ) : <div className="empty-list">
             <div className="empty-list-icon"><MapPin size={20} /></div>
@@ -1195,7 +1213,7 @@ function App() {
             currentUserId={activeUser?.id} selectedId={selectedId} onSelect={setSelectedId}
             pickMode={pickMode} onPick={onMapPick} />
           {!pickMode && <div className="map-floating-actions">
-            <button className="button primary" onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }}><Plus size={16} /> Добавить мак</button>
+            <button className="button primary" onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
           {selectedPlace && !pickMode && <div className="detail-overlay" ref={detailOverlayRef}>
             <PlaceDetails place={selectedPlace} visits={visits} ratings={ratings} ratingSchemaReady={ratingSchemaReady}

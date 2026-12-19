@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Map as MapLibreMap, Marker as MapLibreMarker, setWorkerUrl } from 'maplibre-gl';
+import { AttributionControl, Map as MapLibreMap, Marker as MapLibreMarker, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { MapPin, MousePointer2, Search, Store, LoaderCircle, MapPinned } from 'lucide-react';
+import { MapPin, Search, Store, LoaderCircle, MapPinned } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 setWorkerUrl(workerUrl);
@@ -87,12 +87,13 @@ export default function MapView({
       zoom: 4,
       minZoom: 2,
       maxZoom: 19,
-      attributionControl: true,
+      attributionControl: false,
       renderWorldCopies: false,
       maxPitch: 0,
       pitch: 0
     });
     mapRef.current = map;
+    map.addControl(new AttributionControl({ compact: false }), 'top-right');
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
 
@@ -401,12 +402,10 @@ export default function MapView({
       <a className="map-picker-official-link" href="https://vkusnoitochka.ru/restaurants" target="_blank" rel="noreferrer">Список ресторанов сети ↗</a>
     </div>}
 
-    {pickMode && <div className="map-pick-hint"><MousePointer2 size={15} /> Нажми на карту, чтобы выбрать точку</div>}
     {!pickMode && <div className="map-legend">
       <span><i className="legend-dot mine" /> Мои</span>
       <span><i className="legend-dot friend" /> Друга</span>
       <span><i className="legend-dot both" /> Общие</span>
     </div>}
-    <div className="map-brand">OPENFREEMAP · OSM</div>
   </div>;
 }

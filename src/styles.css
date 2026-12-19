@@ -1892,3 +1892,71 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .rating-score-buttons { gap: 0; }
   .redesigned-app .rating-score-buttons button { width: 19px; }
 }
+
+
+/* Final interface refinements requested after the ratings pass. */
+.redesigned-app .brand-mark .mzs-mark.small .mzs-letters {
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: -.12em;
+  white-space: nowrap;
+  transform: rotate(-5deg) scaleX(.94);
+}
+
+.rating-filter-row {
+  gap: 8px;
+  justify-content: flex-start;
+}
+.rating-filter-row select {
+  text-align: left;
+  text-align-last: left;
+  padding-left: 9px;
+  padding-right: 22px;
+  border: 1px solid #343d4b;
+  border-radius: 7px;
+  background-color: #141923;
+  color: #e7e9ed;
+}
+.rating-filter-row select:focus {
+  border-color: #69758a;
+  box-shadow: 0 0 0 2px rgba(105,117,138,.12);
+}
+.maplibre-host .maplibregl-ctrl-top-right {
+  top: 8px;
+  right: 8px;
+}
+.maplibre-host .maplibregl-ctrl-attrib {
+  max-width: min(310px, calc(100vw - 28px));
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: rgba(12,15,21,.78);
+  color: #aeb6c4;
+  font-size: 7px;
+  line-height: 1.4;
+}
+.maplibre-host .maplibregl-ctrl-attrib a { color: #d3d9e2; }
+
+@media (min-width: 761px) {
+  .redesigned-app .map-floating-actions { display: none !important; }
+}
+@media (max-width: 760px) {
+  .redesigned-app .map-floating-actions {
+    display: flex !important;
+    right: 12px;
+  }
+  .redesigned-app .map-floating-actions .button.primary {
+    width: 41px;
+    min-width: 41px;
+    height: 41px;
+    min-height: 41px;
+    padding: 0;
+    border-radius: 50%;
+    gap: 0;
+  }
+  .redesigned-app .map-floating-actions .button.primary span { display: none; }
+  .redesigned-app .map-floating-actions .button.primary svg { width: 18px; height: 18px; }
+  .redesigned-app .maplibre-host .maplibregl-ctrl-top-right {
+    top: 7px;
+    right: 7px;
+  }
+}
