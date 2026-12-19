@@ -154,7 +154,7 @@ function AuthScreen() {
     event.preventDefault(); setError(''); setMessage(''); setBusy(true);
     try {
       if (isSignup) {
-        if (avatarData) localStorage.setItem(AVATAR_PENDING_KEY, avatarData);
+        if (avatarData) localStorage.setItem(AVATAR_PENDING_KEY, JSON.stringify({ email: email.trim().toLowerCase(), data: avatarData }));
         const { data, error: authError } = await supabase.auth.signUp({ email: email.trim(), password });
         if (authError) throw authError;
         if (data.session && avatarData) {
@@ -858,10 +858,17 @@ function App() {
 
   const loadGroup = useCallback(async (user, preferredCollectionId = null) => {
     if (!supabase || !user) return;
-    const pendingAvatar = localStorage.getItem(AVATAR_PENDING_KEY);
-    if (pendingAvatar) {
-      try { await persistAvatar(user.id, pendingAvatar); localStorage.removeItem(AVATAR_PENDING_KEY); }
-      catch { /* Leave the pending image on this device until the profile migration is installed. */ }
+    const pendingRaw = localStorage.getItem(AVATAR_PENDING_KEY);
+    if (pendingRaw) {
+      try {
+        const pending = JSON.parse(pendingRaw);
+        if (pending?.email === String(user.email || '').toLowerCase() && pending?.data) {
+          await persistAvatar(user.id, pending.data);
+          localStorage.removeItem(AVATAR_PENDING_KEY);
+        }
+      } catch {
+        // Keep the draft locally; it can be uploaded after the profile migration is installed.
+      }
     }
     const { data: memberships, error: memberError } = await supabase
       .from('members').select('collection_id').eq('user_id', user.id);
