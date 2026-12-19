@@ -731,7 +731,11 @@ function RestaurantRow({
   const status = mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'empty';
   const placeRatings = ratings.filter(rating => rating.restaurant_id === place.id);
   const ratingAverage = getListRatingAverage(placeRatings, ratingMode, currentUserId, friendUserId);
-  const ratingLabel = ratingMode === 'mine' ? 'Твоя оценка' : ratingMode === 'friend' ? 'Оценка друга' : 'Оценка группы';
+  const mineRated = placeRatings.some(rating => rating.user_id === currentUserId && getRatingAverage(rating) !== null);
+  const friendRated = placeRatings.some(rating => rating.user_id === friendUserId && getRatingAverage(rating) !== null);
+  const ratingSource = mineRated && friendRated
+    ? 'Оценили оба'
+    : mineRated ? 'Только твоя оценка' : friendRated ? 'Только оценка друга' : '';
   return <button className={cx('restaurant-row', active && 'active')} onClick={onClick}>
     <div className={cx('place-thumb', status)} title={
       status === 'both' ? 'Были оба' : status === 'mine' ? 'Был(а) ты' : status === 'friend' ? 'Был(а) друг' : 'Ещё не были'
@@ -740,7 +744,8 @@ function RestaurantRow({
       <b>{place.custom_name || 'Мак'}</b>
       <span>{[place.address, place.city].filter(Boolean).join(' · ') || 'Адрес не указан'}</span>
       {ratingAverage !== null && <div className="restaurant-row-meta">
-        <span className="restaurant-row-rating" title={ratingLabel}><Star size={11} fill="currentColor"/>{ratingAverage.toFixed(1)}</span>
+        <span className="restaurant-row-rating"><Star size={11} fill="currentColor"/>{ratingAverage.toFixed(1)}</span>
+        <span className="restaurant-row-rating-source">{ratingSource}</span>
       </div>}
     </div>
   </button>;
