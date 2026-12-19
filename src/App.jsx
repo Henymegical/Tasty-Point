@@ -3,7 +3,7 @@ import {
   Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, Check,
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink, Star,
   Filter, Flame, Heart, Info, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
-  MoreHorizontal, Plus, Search, Settings2, Share2, ShieldCheck, SlidersHorizontal, Pencil,
+  MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Search, Settings2, Share2, ShieldCheck, SlidersHorizontal, Pencil,
   Sparkles, Store, Trash2, TrendingUp, User, UserRound, Users, X, LoaderCircle
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
@@ -30,6 +30,66 @@ function getGroupColor(id) {
     hash = Math.imul(hash, 16777619);
   }
   return GROUP_COLORS[(hash >>> 0) % GROUP_COLORS.length];
+}
+
+const AVATAR_PENDING_KEY = 'mzs-pending-avatar-v1';
+
+async function compressAvatar(file) {
+  if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type || '')) {
+    throw new Error('Выбери изображение JPG, PNG или WebP.');
+  }
+  if (file.size > 12 * 1024 * 1024) throw new Error('Исходное фото должно быть меньше 12 МБ.');
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); }
+  catch { throw new Error('Не удалось открыть это изображение.'); }
+  const side = Math.min(bitmap.width, bitmap.height);
+  const sx = Math.round((bitmap.width - side) / 2);
+  const sy = Math.round((bitmap.height - side) / 2);
+  const canvas = document.createElement('canvas');
+  canvas.width = 320; canvas.height = 320;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Браузер не смог обработать изображение.');
+  context.drawImage(bitmap, sx, sy, side, side, 0, 0, 320, 320);
+  bitmap.close?.();
+  let dataUrl = canvas.toDataURL('image/webp', 0.82);
+  if (!dataUrl.startsWith('data:image/webp')) dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+  if (dataUrl.length > 950000) throw new Error('Не получилось сжать фото. Выбери другое изображение.');
+  return dataUrl;
+}
+
+async function persistAvatar(userId, dataUrl, previousPath = null) {
+  if (!supabase || !userId || !dataUrl) throw new Error('Не удалось определить аккаунт.');
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  const contentType = blob.type || 'image/webp';
+  const extension = contentType.includes('jpeg') ? 'jpg' : 'webp';
+  const path = userId + '/avatar-' + Date.now() + '.' + extension;
+  const { error: uploadError } = await supabase.storage.from('avatars').upload(path, blob, {
+    contentType, cacheControl: '3600', upsert: false
+  });
+  if (uploadError) throw uploadError;
+  const { error: profileError } = await supabase.from('user_profiles').upsert({
+    user_id: userId, avatar_path: path, updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id' });
+  if (profileError) {
+    await supabase.storage.from('avatars').remove([path]).catch(() => {});
+    throw profileError;
+  }
+  if (previousPath && previousPath !== path) {
+    await supabase.storage.from('avatars').remove([previousPath]).catch(() => {});
+  }
+  return path;
+}
+
+function isMissingAvatarSchema(error) {
+  return /user_profiles|avatars|schema cache|does not exist|bucket not found/i.test(error?.message || '');
+}
+
+function ProfileAvatar({ member, className = '', role = '', fallback = '' }) {
+  const name = member?.display_name || fallback || '?';
+  return <span className={cx('profile-avatar', role, className)} title={member?.display_name || fallback || ''}>
+    {member?.avatar_url ? <img src={member.avatar_url} alt="" draggable="false" /> : <span>{name.slice(0, 1).toUpperCase()}</span>}
+  </span>;
 }
 
 function brandPlaceName(name) {
@@ -80,14 +140,36 @@ function AuthScreen() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [avatarData, setAvatarData] = useState('');
+
+  async function handleAvatarChange(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try { setAvatarData(await compressAvatar(file)); setError(''); }
+    catch (avatarError) { setError(avatarError.message || 'Не удалось обработать фото.'); }
+    finally { event.target.value = ''; }
+  }
 
   async function submit(event) {
     event.preventDefault(); setError(''); setMessage(''); setBusy(true);
     try {
       if (isSignup) {
+        if (avatarData) localStorage.setItem(AVATAR_PENDING_KEY, avatarData);
         const { data, error: authError } = await supabase.auth.signUp({ email: email.trim(), password });
         if (authError) throw authError;
-        if (!data.session) setMessage('Письмо для подтверждения отправлено. Подтверди почту и вернись сюда.');
+        if (data.session && avatarData) {
+          try {
+            await persistAvatar(data.user.id, avatarData);
+            localStorage.removeItem(AVATAR_PENDING_KEY);
+            setMessage('Аккаунт создан. Фото профиля сохранено.');
+          } catch {
+            setMessage('Аккаунт создан. Фото сохранено в браузере и попробует загрузиться при следующем входе.');
+          }
+        } else if (!data.session) {
+          setMessage(avatarData
+            ? 'Письмо для подтверждения отправлено. Фото загрузится при первом входе с этого браузера.'
+            : 'Письмо для подтверждения отправлено. Подтверди почту и вернись сюда.');
+        }
       } else {
         const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (authError) throw authError;
@@ -117,17 +199,26 @@ function AuthScreen() {
         <form onSubmit={submit} className="auth-fields">
           <label>Электронная почта<input type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} /></label>
           <label>Пароль<input type="password" autoComplete={isSignup ? 'new-password' : 'current-password'} required minLength={6} placeholder="Не менее 6 символов" value={password} onChange={e => setPassword(e.target.value)} /></label>
+          {isSignup && <div className="signup-avatar-field">
+            <div className="signup-avatar-copy"><b>Фото профиля</b><small>Необязательно. Его можно добавить позже в настройках.</small></div>
+            <div className="signup-avatar-controls">
+              <span className="signup-avatar-preview">{avatarData ? <img src={avatarData} alt="Предпросмотр" /> : <UserRound size={20} />}</span>
+              <label className="button secondary compact">{avatarData ? 'Выбрать другое' : 'Добавить фото'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleAvatarChange} />
+              </label>
+              {avatarData && <button type="button" className="text-button" onClick={() => setAvatarData('')}>Убрать</button>}
+            </div>
+          </div>}
           {error && <div className="form-error">{error}</div>}
           {message && <div className="form-success">{message}</div>}
           <button className="button primary full" disabled={busy}>{busy ? 'Подожди…' : isSignup ? 'Создать аккаунт' : 'Войти'} <ArrowRight size={17} /></button>
         </form>
-        <div className="auth-switch">{isSignup ? 'Уже есть аккаунт?' : 'Впервые здесь?'} <button onClick={() => { setIsSignup(!isSignup); setError(''); setMessage(''); }}>{isSignup ? 'Войти' : 'Создать аккаунт'}</button></div>
+        <div className="auth-switch">{isSignup ? 'Уже есть аккаунт?' : 'Впервые здесь?'} <button onClick={() => { setIsSignup(!isSignup); setError(''); setMessage(''); if (isSignup) setAvatarData(''); }}>{isSignup ? 'Войти' : 'Создать аккаунт'}</button></div>
         <div className="auth-security"><ShieldCheck size={15} /> Данные доступны только участникам вашей коллекции</div>
       </div>
     </div>
   </div>;
 }
-
 function FriesMark({ small = false }) {
   return <div className={cx('fries-mark mzs-mark', small && 'small')} aria-label="МЗС"><span className="mzs-letters">МЗС</span><i /></div>;
 }
@@ -509,9 +600,7 @@ function PlaceDetails({
     return (
       <div className={cx('rating-person-card', isMe ? 'mine' : 'friend')}>
         <div className="rating-person-head">
-          <div className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')}>
-            {(member?.display_name || (isMe ? 'Я' : 'Друг')).slice(0, 1).toUpperCase()}
-          </div>
+          <ProfileAvatar member={member} className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')} role={isMe ? 'mine' : 'friend'} fallback={isMe ? 'Я' : 'Друг'} />
           <div className="rating-person-title">
             <b>{member?.display_name || (isMe ? 'Ты' : 'Друг')}{isMe ? <i>это ты</i> : null}</b>
             <small>{visit ? `Посещение · ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
@@ -634,8 +723,9 @@ function RestaurantRow({
     </div>
     <div className="row-avatars">{members.slice(0, 2).map(member => {
       const visited = placeVisits.some(v => v.user_id === member.user_id);
-      return <span key={member.user_id} className={cx('mini-avatar', member.user_id === currentUserId ? 'mine' : 'friend', visited && 'checked')}>
-        {visited ? <Check size={10} /> : (member.display_name || '?').slice(0, 1).toUpperCase()}
+      return <span key={member.user_id} className={cx('mini-avatar', member.user_id === currentUserId ? 'mine' : 'friend', visited && 'checked')} title={(member.display_name || 'Участник') + (visited ? ' — был(а)' : ' — ещё не был(а)')}>
+        {member.avatar_url ? <img src={member.avatar_url} alt="" draggable="false" /> : visited ? <Check size={10} /> : (member.display_name || '?').slice(0, 1).toUpperCase()}
+        {visited && member.avatar_url && <i><Check size={8} /></i>}
       </span>;
     })}</div>
   </button>;
@@ -643,10 +733,67 @@ function RestaurantRow({
 
 function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
   return <Modal title="Ваша группа" subtitle="Пригласи одного человека в вашу общую карту." onClose={onClose}>
-    <div className="share-preview"><div className="share-avatars">{members.slice(0, 2).map((m, i) => <span className={cx('avatar', i === 1 && 'avatar-alt')} key={m.user_id}>{(m.display_name || '?').slice(0, 1).toUpperCase()}</span>)}</div><div><b>{collection?.name || 'МЗС'}</b><small>{members.length} / 2 участника</small></div><BadgeCheck size={18} /></div>
+    <div className="share-preview"><div className="share-avatars">{members.slice(0, 2).map((m, i) => <ProfileAvatar member={m} className="avatar" role={i === 0 ? 'mine' : 'friend'} key={m.user_id} />)}</div><div><b>{collection?.name || 'МЗС'}</b><small>{members.length} / 2 участника</small></div><BadgeCheck size={18} /></div>
     <div className="invite-code-box"><span>КОД ПРИГЛАШЕНИЯ</span><div><strong>{collection?.invite_code || '—'}</strong><button className="button secondary compact" onClick={onCopy}><Copy size={14} /> Копировать</button></div></div>
     {isDemo ? <div className="demo-note"><Info size={15} /> Сейчас открыт локальный предпросмотр. Чтобы код работал у друга на другом устройстве, подключи Supabase и опубликуй сайт.</div> : <div className="demo-note"><ShieldCheck size={15} /> Код даёт доступ к общей коллекции. Передавай его только другу.</div>}
     <div className="modal-actions"><button className="button primary full" onClick={onCopy}><Share2 size={16} /> Скопировать код приглашения</button></div>
+  </Modal>;
+}
+
+
+function SettingsModal({ user, member, avatarSchemaReady, isDemo, onSaveAvatar, onRemoveAvatar, onSignOut, onClose }) {
+  const [avatarDraft, setAvatarDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function chooseAvatar(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try { setAvatarDraft(await compressAvatar(file)); setError(''); }
+    catch (chooseError) { setError(chooseError.message || 'Не удалось обработать фото.'); }
+    finally { event.target.value = ''; }
+  }
+  async function saveAvatar() {
+    if (!avatarDraft) return;
+    setBusy(true); setError('');
+    try { await onSaveAvatar(avatarDraft); setAvatarDraft(''); }
+    catch (saveError) { setError(saveError.message || 'Не удалось сохранить фото.'); }
+    finally { setBusy(false); }
+  }
+  async function removeAvatar() {
+    setBusy(true); setError('');
+    try { await onRemoveAvatar(); setAvatarDraft(''); }
+    catch (removeError) { setError(removeError.message || 'Не удалось удалить фото.'); }
+    finally { setBusy(false); }
+  }
+
+  return <Modal title="Настройки" subtitle="Профиль и отображение в ваших группах." onClose={onClose}>
+    <div className="settings-profile">
+      <span className="settings-avatar-wrap">
+        {avatarDraft ? <span className="profile-avatar settings-avatar"><img src={avatarDraft} alt="Предпросмотр" /></span>
+          : <ProfileAvatar member={member} className="settings-avatar" role="mine" fallback="Я" />}
+      </span>
+      <div className="settings-profile-copy">
+        <b>{member?.display_name || user?.email?.split('@')[0] || 'Мой профиль'}</b>
+        <small>{user?.email || 'Локальный предпросмотр'}</small>
+        <span>Фото будет видно участникам общих групп.</span>
+      </div>
+    </div>
+    {isDemo && <div className="demo-note"><Info size={15} /> В демо-режиме фото профиля не синхронизируется. Войди через аккаунт Supabase.</div>}
+    {!isDemo && !avatarSchemaReady && <div className="form-error">Для аватаров сначала выполни supabase/migrate-v10.sql в Supabase SQL Editor.</div>}
+    <div className="settings-avatar-actions">
+      <label className="button secondary"><UserRound size={15} /> {member?.avatar_path || avatarDraft ? 'Изменить фото' : 'Добавить фото'}
+        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} disabled={isDemo || !avatarSchemaReady || busy} />
+      </label>
+      {member?.avatar_path && <button type="button" className="button ghost compact" onClick={removeAvatar} disabled={busy || isDemo || !avatarSchemaReady}>Убрать фото</button>}
+      {avatarDraft && <button type="button" className="button primary compact" onClick={saveAvatar} disabled={busy}>{busy ? 'Сохраняю…' : 'Сохранить фото'}</button>}
+    </div>
+    <p className="settings-avatar-hint">Изображение автоматически обрезается по центру и уменьшается до 320 × 320 пикселей.</p>
+    {error && <div className="form-error">{error}</div>}
+    <div className="settings-bottom">
+      <button type="button" className="button ghost" onClick={onClose}>Закрыть</button>
+      <button type="button" className="button danger" onClick={onSignOut}><LogOut size={14} /> Выйти из аккаунта</button>
+    </div>
   </Modal>;
 }
 
@@ -667,6 +814,10 @@ function App() {
   const [collection, setCollection] = useState(null);
   const [availableGroups, setAvailableGroups] = useState([]);
   const [showGroupManager, setShowGroupManager] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [sidebarHoverOpen, setSidebarHoverOpen] = useState(false);
+  const [sidebarPinned, setSidebarPinned] = useState(false);
+  const [avatarSchemaReady, setAvatarSchemaReady] = useState(true);
   const [members, setMembers] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
   const [visits, setVisits] = useState([]);
@@ -707,6 +858,11 @@ function App() {
 
   const loadGroup = useCallback(async (user, preferredCollectionId = null) => {
     if (!supabase || !user) return;
+    const pendingAvatar = localStorage.getItem(AVATAR_PENDING_KEY);
+    if (pendingAvatar) {
+      try { await persistAvatar(user.id, pendingAvatar); localStorage.removeItem(AVATAR_PENDING_KEY); }
+      catch { /* Leave the pending image on this device until the profile migration is installed. */ }
+    }
     const { data: memberships, error: memberError } = await supabase
       .from('members').select('collection_id').eq('user_id', user.id);
     if (memberError) throw memberError;
@@ -735,6 +891,38 @@ function App() {
     ]);
     if (groupError) throw groupError;
     if (membersError) throw membersError;
+
+    const memberRowsSafe = memberRows || [];
+    const memberIdsForProfiles = memberRowsSafe.map(member => member.user_id);
+    let profileRows = [];
+    if (memberIdsForProfiles.length) {
+      const { data: profileData, error: profileError } = await supabase.from('user_profiles')
+        .select('user_id, avatar_path, updated_at').in('user_id', memberIdsForProfiles);
+      if (profileError) {
+        if (isMissingAvatarSchema(profileError)) setAvatarSchemaReady(false);
+        else throw profileError;
+      } else {
+        profileRows = profileData || [];
+        setAvatarSchemaReady(true);
+      }
+    }
+    const profileByUser = new Map(profileRows.map(profile => [profile.user_id, profile]));
+    const signedAvatarEntries = await Promise.all(profileRows.filter(profile => profile.avatar_path).map(async profile => {
+      try {
+        const { data, error } = await supabase.storage.from('avatars').createSignedUrl(profile.avatar_path, 604800);
+        return [profile.user_id, error ? null : data?.signedUrl || null];
+      } catch { return [profile.user_id, null]; }
+    }));
+    const signedAvatarByUser = new Map(signedAvatarEntries);
+    const enrichedMembers = memberRowsSafe.map(member => {
+      const profile = profileByUser.get(member.user_id);
+      return {
+        ...member,
+        avatar_path: profile?.avatar_path || null,
+        avatar_updated_at: profile?.updated_at || null,
+        avatar_url: signedAvatarByUser.get(member.user_id) || null
+      };
+    });
 
     let { data: linkRows, error: linksError } = await supabase.from('collection_places')
       .select('restaurant_id, custom_name, restaurant_catalog(*)')
@@ -773,7 +961,7 @@ function App() {
       } else ratingRows = ratingData || [];
     }
     setCollection(group);
-    setMembers(memberRows || []);
+    setMembers(enrichedMembers);
     setRestaurants(placeRows);
     setVisits(visitRows);
     setRatings(ratingRows);
@@ -827,6 +1015,7 @@ function App() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'place_ratings' }, refreshGroup)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurant_catalog' }, refreshGroup)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter: `collection_id=eq.${collection.id}` }, refreshGroup)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_profiles' }, refreshGroup)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [isDemo, collection?.id, refreshGroup]);
@@ -889,6 +1078,29 @@ function App() {
       throw error;
     }
   }, [currentUser, collection?.id, loadGroup, notify]);
+
+  const saveProfileAvatar = useCallback(async (dataUrl) => {
+    if (!currentUser?.id || isDemo) throw new Error('Для сохранения фото нужен аккаунт.');
+    if (!avatarSchemaReady) throw new Error('Сначала выполни supabase/migrate-v10.sql в Supabase SQL Editor.');
+    await persistAvatar(currentUser.id, dataUrl, activeMember?.avatar_path || null);
+    await loadGroup(currentUser, collection?.id);
+    notify('Фото профиля обновлено');
+  }, [currentUser, isDemo, avatarSchemaReady, activeMember?.avatar_path, loadGroup, collection?.id, notify]);
+
+  const removeProfileAvatar = useCallback(async () => {
+    if (!currentUser?.id || isDemo) throw new Error('Для изменения профиля нужен аккаунт.');
+    if (!avatarSchemaReady) throw new Error('Сначала выполни supabase/migrate-v10.sql в Supabase SQL Editor.');
+    if (activeMember?.avatar_path) {
+      const { error: storageError } = await supabase.storage.from('avatars').remove([activeMember.avatar_path]);
+      if (storageError) throw storageError;
+    }
+    const { error } = await supabase.from('user_profiles').upsert({
+      user_id: currentUser.id, avatar_path: null, updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+    if (error) throw error;
+    await loadGroup(currentUser, collection?.id);
+    notify('Фото профиля удалено');
+  }, [currentUser, isDemo, avatarSchemaReady, activeMember?.avatar_path, loadGroup, collection?.id, notify]);
 
   const handleSignOut = useCallback(async () => {
     if (isDemo) { notify('Ты в демо-режиме. Данные останутся в этом браузере.'); return; }
@@ -1287,13 +1499,18 @@ function App() {
 
       </div>
       <div className="topbar-actions">
+        <button className="sidebar-toggle" type="button" title={sidebarPinned ? 'Скрыть список' : 'Закрепить список'}
+          aria-label={sidebarPinned ? 'Скрыть список ресторанов' : 'Закрепить список ресторанов'}
+          onClick={() => { setSidebarHoverOpen(false); setSidebarPinned(value => !value); }}><PanelLeft size={16} /></button>
         <button className="button secondary invite-top" onClick={() => setShowShare(true)}><Share2 size={15} /><span>Пригласить друга</span></button>
-        <button className="avatar account-avatar" title="Выйти из аккаунта" onClick={handleSignOut}><LogOut size={15} /></button>
+        <button className="avatar account-avatar" title="Настройки профиля" aria-label="Настройки профиля" onClick={() => setShowSettings(true)}>
+          {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false" /> : <Settings2 size={16} />}
+        </button>
       </div>
     </header>
 
-    <main className="main-grid">
-      <aside className="sidebar">
+    <main className={cx('main-grid', !(sidebarPinned || sidebarHoverOpen) && 'sidebar-collapsed')}>
+      <aside className="sidebar" onMouseEnter={() => setSidebarHoverOpen(true)} onMouseLeave={() => setSidebarHoverOpen(false)}>
         <div className="sidebar-head">
           <div><div className="eyebrow">ВАША ПАРА</div><h1>Маки на карте <span>{restaurants.length}</span></h1></div>
           <div className="sidebar-head-actions">
@@ -1304,13 +1521,13 @@ function App() {
 
         <div className="pair-panel">
           <div className="pair-person you">
-            <span className="pair-person-avatar">{(activeMember?.display_name || 'Я').slice(0, 1).toUpperCase()}</span>
+            <ProfileAvatar member={activeMember} className="pair-person-avatar" role="mine" fallback="Я" />
             <span className="pair-person-copy"><b>{activeMember?.display_name || 'Ты'}</b><small>{mineCount} {mineCount === 1 ? 'мак' : 'маков'}</small></span>
             <span className="pair-status-dot mine" />
           </div>
           <div className="pair-panel-divider" />
           {friendMember ? <div className="pair-person">
-            <span className="pair-person-avatar friend">{(friendMember.display_name || 'Друг').slice(0, 1).toUpperCase()}</span>
+            <ProfileAvatar member={friendMember} className="pair-person-avatar" role="friend" fallback="Друг" />
             <span className="pair-person-copy"><b>{friendMember.display_name || 'Друг'}</b><small>{friendCount} {friendCount === 1 ? 'мак' : 'маков'}</small></span>
             <span className="pair-status-dot friend" />
           </div> : <button className="pair-invite-empty" onClick={() => setShowShare(true)}>
@@ -1354,6 +1571,10 @@ function App() {
         </div>
         <div className="sidebar-footnote"><span className="footnote-icon"><Layers3 size={14} /></span>Твои личные отметки автоматически синхронизируются между всеми твоими группами.</div>
       </aside>
+      {!(sidebarPinned || sidebarHoverOpen) && <button className="sidebar-hover-trigger" type="button"
+        title="Показать список ресторанов" aria-label="Показать список ресторанов"
+        onMouseEnter={() => setSidebarHoverOpen(true)} onFocus={() => setSidebarHoverOpen(true)}
+        onClick={() => setSidebarPinned(true)}><PanelLeftOpen size={17} /></button>}
 
       <section className="workspace">
         <div className={cx('map-view', selectedPlace && !pickMode && 'has-selected-place')} style={{ '--detail-ui-height': `${detailPanelHeight}px` }}>
@@ -1385,6 +1606,9 @@ function App() {
       onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onLeave={leaveGroup} onClose={() => setShowGroupManager(false)} />}
     {showShare && <ShareModal collection={collection} members={members} isDemo={isDemo}
       onClose={() => setShowShare(false)} onCopy={handleCopyInvite} />}
+    {showSettings && <SettingsModal user={currentUser} member={activeMember} avatarSchemaReady={avatarSchemaReady} isDemo={isDemo}
+      onSaveAvatar={saveProfileAvatar} onRemoveAvatar={removeProfileAvatar}
+      onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)} />}
     {deletePlace && <ConfirmDelete place={deletePlace} onCancel={() => setDeletePlace(null)} onConfirm={deleteRestaurant} busy={busy} />}
     {isDemo && <div className="demo-switcher"><span>Предпросмотр:</span><button className={demoActiveUser === 'demo-me' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-me')}>Я</button><button className={demoActiveUser === 'demo-friend' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-friend')}>Друг</button></div>}
     {notice && <div className="toast"><CheckCheck size={16} /> {notice}</div>}
