@@ -733,9 +733,13 @@ function RestaurantRow({
   const ratingAverage = getListRatingAverage(placeRatings, ratingMode, currentUserId, friendUserId);
   const mineRated = placeRatings.some(rating => rating.user_id === currentUserId && getRatingAverage(rating) !== null);
   const friendRated = placeRatings.some(rating => rating.user_id === friendUserId && getRatingAverage(rating) !== null);
-  const ratingSource = mineRated && friendRated
-    ? 'Оценили оба'
-    : mineRated ? 'Только твоя оценка' : friendRated ? 'Только оценка друга' : '';
+  const ratingSource = ratingMode === 'mine'
+    ? (mineRated ? 'Ты оценил' : '')
+    : ratingMode === 'friend'
+      ? (friendRated ? 'Друг оценил' : '')
+      : mineRated && friendRated
+        ? 'Оба оценили'
+        : mineRated ? 'Ты оценил' : friendRated ? 'Друг оценил' : '';
   return <button className={cx('restaurant-row', active && 'active')} onClick={onClick}>
     <div className={cx('place-thumb', status)} title={
       status === 'both' ? 'Были оба' : status === 'mine' ? 'Был(а) ты' : status === 'friend' ? 'Был(а) друг' : 'Ещё не были'
