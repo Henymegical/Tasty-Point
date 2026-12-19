@@ -1516,7 +1516,7 @@ function App() {
   }, [notify]);
   const startMapPick = useCallback(form => { setPendingPlace(form); setShowAdd(false); setShowMobilePlaces(false); setPickMode(true); notify('Нажми на карте в нужном месте'); }, [notify]);
 
-  if (booting) return <div className="loading-screen"><div className="loading-mark"><FriesMark /></div><span>Собираем вашу карту…</span></div>;
+  if (booting) return <div className="loading-screen redesigned-app"><div className="loading-mark brand-mark"><FriesMark small /></div><span>Собираем вашу карту…</span></div>;
   if (isSupabaseConfigured && !session?.user && !isDemo) return <AuthScreen />;
   if (isSupabaseConfigured && session?.user && needsGroup && !isDemo) return <GroupSetup user={session.user} onCreate={createGroup} onJoin={joinGroup} onSignOut={handleSignOut} />;
 

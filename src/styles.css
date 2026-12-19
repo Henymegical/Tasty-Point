@@ -2873,3 +2873,28 @@ body { color-scheme: dark; background: #0b0d12; }
     flex: none;
   }
 }
+
+
+/* Reuse the exact header brand tile on the loading screen. */
+.redesigned-app.loading-screen {
+  display: flex;
+  min-height: 100vh;
+  height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  background: #0b0d12;
+  color: #a0a6b0;
+  font-size: 10px;
+  letter-spacing: .04em;
+}
+.redesigned-app .loading-mark.brand-mark {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  animation: none;
+}
