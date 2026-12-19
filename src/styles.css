@@ -2851,3 +2851,25 @@ body { color-scheme: dark; background: #0b0d12; }
     backdrop-filter: blur(12px) saturate(1.15);
   }
 }
+
+
+/* Extend the map beneath the header so the glass transparency has real content behind it. */
+@media (min-width: 761px) {
+  .redesigned-app .main-grid {
+    margin-top: -66px;
+    padding-top: 66px;
+    box-sizing: border-box;
+  }
+  .redesigned-app .sidebar {
+    top: 66px;
+  }
+}
+@media (max-width: 760px) {
+  .redesigned-app .main-grid {
+    height: 100dvh !important;
+    margin-top: -54px;
+    padding-top: 54px;
+    box-sizing: border-box;
+    flex: none;
+  }
+}
