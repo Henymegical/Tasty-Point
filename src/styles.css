@@ -2579,34 +2579,79 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 .mzs-map-marker.both.active { border: 0; padding: 3px; outline: 3px solid #fff; outline-offset: 1px; }
 
-/* Desktop: map-first layout with a slim reveal handle; mobile sheet remains unchanged. */
+/* Desktop: the restaurant list is an overlay; the map keeps its full width. */
 @media (min-width: 761px) {
   .redesigned-app .main-grid {
     position: relative;
-    grid-template-columns: 340px minmax(0,1fr);
-    transition: grid-template-columns .26s cubic-bezier(.2,.8,.2,1);
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .redesigned-app .workspace {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
   }
   .redesigned-app .sidebar {
-    width: 340px; min-width: 0; box-sizing: border-box;
+    position: absolute;
+    z-index: 540;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 340px;
+    height: auto;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    box-shadow: 14px 0 34px rgba(0,0,0,.28);
+    transform: translateX(0);
+    opacity: 1;
     transition: transform .26s cubic-bezier(.2,.8,.2,1), opacity .18s ease;
+    will-change: transform;
   }
-  .redesigned-app .main-grid.sidebar-collapsed { grid-template-columns: 0 minmax(0,1fr); }
   .redesigned-app .main-grid.sidebar-collapsed .sidebar {
-    transform: translateX(-100%); opacity: 0; pointer-events: none; border-right-color: transparent;
+    transform: translateX(-101%);
+    opacity: 0;
+    pointer-events: none;
   }
   .sidebar-hover-trigger {
-    position: absolute; left: 0; top: 50%; z-index: 560;
-    width: 20px; height: 72px; display: grid; place-items: center;
+    position: absolute;
+    left: 0;
+    top: 50%;
+    z-index: 560;
+    box-sizing: border-box;
+    width: 24px;
+    height: 68px;
+    padding: 0;
+    display: grid;
+    place-items: center;
     transform: translateY(-50%);
-    border: 1px solid rgba(255,255,255,.17); border-left: 0;
-    border-radius: 0 11px 11px 0;
-    background: rgba(25,30,41,.82); color: #c6ccd6;
+    border: 1px solid rgba(255,255,255,.17);
+    border-left: 0;
+    border-radius: 0 10px 10px 0;
+    background: rgba(25,30,41,.88);
+    color: #c6ccd6;
     box-shadow: 0 5px 18px rgba(0,0,0,.32);
     cursor: pointer;
-    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-    transition: width .18s ease,background .18s ease;
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    transition: background .18s ease, color .18s ease;
   }
-  .sidebar-hover-trigger:hover { width: 25px; background: rgba(47,54,69,.96); color: #fff; }
+  .sidebar-hover-trigger svg {
+    display: block;
+    width: 13px;
+    height: 13px;
+    flex: 0 0 13px;
+    transform: translateX(-1px);
+  }
+  .sidebar-hover-trigger:hover {
+    background: rgba(47,54,69,.96);
+    color: #fff;
+  }
   .redesigned-app.is-picking .sidebar-hover-trigger { display: none; }
 }
 .sidebar-toggle {
@@ -2628,5 +2673,5 @@ body { color-scheme: dark; background: #0b0d12; }
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .redesigned-app .main-grid, .redesigned-app .sidebar, .sidebar-hover-trigger { transition-duration: .01ms !important; }
+  .redesigned-app .sidebar, .sidebar-hover-trigger { transition-duration: .01ms !important; }
 }
