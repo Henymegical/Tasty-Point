@@ -161,7 +161,7 @@ textarea { resize: vertical; }
 .place-thumb { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 10px; flex: 0 0 auto; }
 .place-thumb.not-visited { background: #292a25; color: #aaa99c; }
 .place-thumb.visited { background: rgba(242,139,61,.13); color: var(--orange-2); }
-.place-thumb.both { background: rgba(237,195,110,.13); color: var(--gold); }
+.place-thumb.both { background: rgba(184,160,159,.15); color: #B8A09F; }
 .restaurant-main { min-width: 0; display: flex; flex-direction: column; flex: 1; gap: 3px; }
 .restaurant-main b { font-size: 10px; color: #e5e2d9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .restaurant-main > span { color: #85877d; font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -190,7 +190,7 @@ textarea { resize: vertical; }
 .map-legend span { display: flex; align-items: center; gap: 6px; }
 .legend-dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: #777a70; }
 .legend-dot.visited { background: var(--orange); box-shadow: 0 0 8px rgba(242,139,61,.45); }
-.legend-dot.both { background: var(--gold); }
+.legend-dot.both { background: #B8A09F; }
 .legend-dot.empty { background: #8b8e84; }
 .map-brand { position: absolute; right: 18px; bottom: 17px; z-index: 400; display: flex; gap: 5px; align-items: center; color: rgba(245,242,231,.58); font-size: 8px; font-weight: 800; letter-spacing: .14em; text-shadow: 0 1px 4px #000; }
 .map-title-card { position: absolute; left: 20px; top: 18px; z-index: 300; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 11px; background: rgba(25,26,23,.89); border: 1px solid rgba(255,255,255,.09); backdrop-filter: blur(13px); box-shadow: 0 7px 27px rgba(0,0,0,.14); }
@@ -241,7 +241,7 @@ textarea { resize: vertical; }
 .ymaps-our-marker { transform: rotate(-45deg); padding: 0; }
 .ymaps-our-marker::first-letter, .our-marker span { transform: rotate(45deg); }
 .ymaps-our-marker.visited, .our-marker.visited { background: var(--orange); }
-.ymaps-our-marker.both, .our-marker.both { background: var(--gold); }
+.ymaps-our-marker.both, .our-marker.both { background: #B8A09F; }
 .ymaps-our-marker.empty, .our-marker.empty { background: #9b9d91; }
 .ymaps-our-marker.active, .our-marker.active { width: 33px; height: 33px; border: 3px solid #fff1df; }
 .leaflet-our-marker-wrap { background: transparent !important; border: 0 !important; }
@@ -704,11 +704,11 @@ button, input, textarea, select { font-family: inherit; }
 .map-filter-row button.active { background: #f0f2f5; border-color: #e7e9ed; color: #353d47; }
 .map-filter-row button.active.mine-filter { background: #fff2e8; border-color: #f8dfca; color: #c86b25; }
 .map-filter-row button.active.friend-filter { background: #eef2fb; border-color: #dfe6f6; color: #536fae; }
-.map-filter-row button.active.both-filter { background: #eaf6f1; border-color: #d6eee4; color: #2e8e6d; }
+.map-filter-row button.active.both-filter { background: rgba(184,160,159,.14); border-color: rgba(184,160,159,.34); color: #B8A09F; }
 .filter-dot, .status-dot-small { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
 .filter-dot.mine, .status-dot-small.mine { background: #e98a3d; }
 .filter-dot.friend, .status-dot-small.friend { background: #718dcc; }
-.filter-dot.both, .status-dot-small.both { background: #3caa82; }
+.filter-dot.both, .status-dot-small.both { background: #B8A09F; }
 .status-dot-small.empty { background: #b8bec6; }
 .redesigned-app .search-box {
   min-height: 38px; padding: 0 10px; gap: 8px;
@@ -745,7 +745,7 @@ button, input, textarea, select { font-family: inherit; }
 }
 .redesigned-app .place-thumb.mine { background: #fff1e6; color: #d87932; }
 .redesigned-app .place-thumb.friend { background: #eef2fb; color: #6681bd; }
-.redesigned-app .place-thumb.both { background: #e9f6f0; color: #329875; }
+.redesigned-app .place-thumb.both { background: rgba(184,160,159,.15); color: #B8A09F; }
 .redesigned-app .restaurant-main { flex: 1; min-width: 0; }
 .redesigned-app .restaurant-main b { display: block; font-size: 10px; color: #2d3540; font-weight: 750; }
 .redesigned-app .restaurant-main > span {
@@ -808,7 +808,7 @@ button, input, textarea, select { font-family: inherit; }
 .redesigned-app .legend-dot { width: 8px; height: 8px; }
 .redesigned-app .legend-dot.mine { background: #e98a3d; }
 .redesigned-app .legend-dot.friend { background: #718dcc; }
-.redesigned-app .legend-dot.both { background: #3caa82; }
+.redesigned-app .legend-dot.both { background: #B8A09F; }
 .redesigned-app .map-brand { bottom: 18px; right: 18px; color: rgba(70,82,94,.68); text-shadow: 0 1px 2px rgba(255,255,255,.8); }
 .redesigned-app .our-marker {
   width: 25px; height: 25px; border: 2px solid #fff; border-radius: 50%;
@@ -818,7 +818,7 @@ button, input, textarea, select { font-family: inherit; }
 .redesigned-app .our-marker span { transform: none; line-height: 1; }
 .redesigned-app .our-marker.mine { background: #e98a3d; }
 .redesigned-app .our-marker.friend { background: #718dcc; }
-.redesigned-app .our-marker.both { background: #3caa82; }
+.redesigned-app .our-marker.both { background: #B8A09F; }
 .redesigned-app .our-marker.empty { background: #aeb6c0; }
 .redesigned-app .our-marker.active { width: 32px; height: 32px; border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(48,63,82,.16), 0 4px 12px rgba(26,37,48,.28); }
 .redesigned-app .osm-candidate-marker {
@@ -1546,7 +1546,7 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .map-filter-row button.active { color: #f3f1ee; background: #272d39; border-color: #39414f; }
 .redesigned-app .map-filter-row button.active.mine-filter { color: #ffaaa0; background: rgba(230,93,80,.13); border-color: rgba(230,93,80,.26); }
 .redesigned-app .map-filter-row button.active.friend-filter { color: #a9bdf3; background: rgba(113,141,204,.14); border-color: rgba(113,141,204,.25); }
-.redesigned-app .map-filter-row button.active.both-filter { color: #8ddbb9; background: rgba(60,170,130,.13); border-color: rgba(60,170,130,.25); }
+.redesigned-app .map-filter-row button.active.both-filter { color: #B8A09F; background: rgba(184,160,159,.14); border-color: rgba(184,160,159,.34); }
 .redesigned-app .search-box { background: #1b202b; border-color: #303745; color: #9ca3af; }
 .redesigned-app .search-box:focus-within { background: #202633; border-color: #69758a; }
 .redesigned-app .search-box input { color: #f0efed; }
@@ -1561,7 +1561,7 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .place-thumb { background: #252b36; color: #9ea6b5; }
 .redesigned-app .place-thumb.mine { background: rgba(230,93,80,.14); color: #ff9b90; }
 .redesigned-app .place-thumb.friend { background: rgba(113,141,204,.16); color: #a8bdf3; }
-.redesigned-app .place-thumb.both { background: rgba(60,170,130,.14); color: #82d5b2; }
+.redesigned-app .place-thumb.both { background: rgba(184,160,159,.15); color: #B8A09F; }
 .redesigned-app .mini-avatar { border-color: #141720; }
 .redesigned-app .empty-list { color: #9ca3af; }
 .redesigned-app .empty-list-icon { background: #232936; color: #a5adba; }
@@ -1717,7 +1717,7 @@ body { color-scheme: dark; background: #0b0d12; }
 .mzs-map-marker { width: 27px; height: 27px; padding: 0; display: grid; place-items: center; border: 2px solid #f6f4ef; border-radius: 50%; color: #fff; font: 900 14px/1 'Manrope', sans-serif; box-shadow: 0 3px 12px rgba(0,0,0,.5); cursor: pointer; transition: width .15s, height .15s, box-shadow .15s, border-color .15s; }
 .mzs-map-marker.mine { background: #e65d50; }
 .mzs-map-marker.friend { background: #718dcc; }
-.mzs-map-marker.both { background: #3caf88; }
+.mzs-map-marker.both { background: #B8A09F; }
 .mzs-map-marker.empty { background: #747d8d; }
 .mzs-map-marker.active { width: 35px; height: 35px; border-width: 3px; border-color: #fff; box-shadow: 0 0 0 5px rgba(230,93,80,.24), 0 4px 16px rgba(0,0,0,.6); font-size: 17px; }
 .mzs-candidate-marker { width: 37px; height: 37px; padding: 0; display: grid; place-items: center; border: 2px solid #f7f4ed; border-radius: 50%; background: #df8c4c; box-shadow: 0 4px 15px rgba(0,0,0,.5); font-size: 17px; cursor: pointer; }
@@ -2339,7 +2339,7 @@ body { color-scheme: dark; background: #0b0d12; }
 :root {
   --member-mine: #E99A55;
   --member-friend: #87A5E8;
-  --member-both: #70C6A3;
+  --member-both: #B8A09F;
   --member-empty: #788493;
 }
 
@@ -2511,7 +2511,7 @@ body { color-scheme: dark; background: #0b0d12; }
   color: #b6c8f5; background: rgba(135,165,232,.13); border-color: rgba(135,165,232,.25);
 }
 .redesigned-app .map-filter-row button.active.both-filter {
-  color: #a0e2c2; background: rgba(112,198,163,.12); border-color: rgba(112,198,163,.24);
+  color: #B8A09F; background: rgba(184,160,159,.14); border-color: rgba(184,160,159,.34);
 }
 .redesigned-app .filter-dot.mine, .redesigned-app .status-dot-small.mine { background: var(--member-mine); }
 .redesigned-app .filter-dot.friend, .redesigned-app .status-dot-small.friend { background: var(--member-friend); }
@@ -2523,9 +2523,9 @@ body { color-scheme: dark; background: #0b0d12; }
   color: #b6c8f5; background: rgba(135,165,232,.13); border: 1px solid rgba(135,165,232,.25);
 }
 .redesigned-app .place-thumb.both {
-  color: #a0e2c2;
-  background: linear-gradient(120deg,rgba(233,154,85,.12) 0 50%,rgba(135,165,232,.12) 50%);
-  border: 1px solid rgba(112,198,163,.36);
+  color: #B8A09F;
+  background: rgba(184,160,159,.15);
+  border: 1px solid rgba(184,160,159,.38);
 }
 .redesigned-app .rating-person-card.mine { border-color: rgba(233,154,85,.35); }
 .redesigned-app .rating-person-card.friend { border-color: rgba(135,165,232,.35); }
@@ -2561,7 +2561,7 @@ body { color-scheme: dark; background: #0b0d12; }
 .mzs-map-marker.friend { border-color: var(--member-friend); }
 .mzs-map-marker.both {
   padding: 2px; border: 0;
-  background: linear-gradient(90deg,var(--member-mine) 0 50%,var(--member-friend) 50% 100%);
+  background: #B8A09F;
 }
 .mzs-marker-face {
   display: grid; place-items: center; width: 100%; height: 100%;
@@ -2677,44 +2677,27 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 
 
-/* Typography: one clear interface typeface and readable minimum sizes. */
-.redesigned-app,
-.redesigned-app *:not(h1):not(h2):not(h3):not(h4):not(h5):not(h6):not(svg):not(path) {
-  font-family: 'DM Sans', sans-serif !important;
+/* Shared visits use the requested muted rose-grey accent throughout. */
+:root { --member-both: #B8A09F; }
+.redesigned-app .mzs-map-marker.both,
+.redesigned-app .our-marker.both,
+.redesigned-app .ymaps-our-marker.both {
+  background: #B8A09F !important;
 }
-.redesigned-app {
-  font-size: 16px;
-}
-.redesigned-app *:not(h1):not(h2):not(h3):not(h4):not(h5):not(h6):not(svg):not(path) {
-  font-size: max(13px, .9em) !important;
-}
-.redesigned-app .brand-name b { font-size: 15px !important; }
-.redesigned-app .brand-name small { font-size: 12px !important; }
-.redesigned-app .sidebar-head h1 span { font-size: 12px !important; }
-.redesigned-app .profile-avatar { font-size: 12px !important; }
-
-/* Shared visits use an actual green accent, not a warm/cool color blend. */
-.redesigned-app .mzs-map-marker.both {
-  background: #70C6A3 !important;
-  border: 0;
-}
-.redesigned-app .mzs-map-marker.both.active {
-  background: #70C6A3 !important;
-  outline-color: #fff;
-}
+.redesigned-app .mzs-map-marker.both.active { background: #B8A09F !important; }
 .redesigned-app .place-thumb.both {
-  color: #a7ebcd !important;
-  background: rgba(112,198,163,.16) !important;
-  border: 1px solid rgba(112,198,163,.4) !important;
+  color: #B8A09F !important;
+  background: rgba(184,160,159,.15) !important;
+  border-color: rgba(184,160,159,.38) !important;
 }
 .redesigned-app .legend-dot.both,
 .redesigned-app .filter-dot.both,
 .redesigned-app .status-dot-small.both {
-  background: #70C6A3 !important;
-  box-shadow: 0 0 8px rgba(112,198,163,.34);
+  background: #B8A09F !important;
+  box-shadow: 0 0 8px rgba(184,160,159,.30);
 }
 .redesigned-app .map-filter-row button.active.both-filter {
-  color: #a7ebcd !important;
-  background: rgba(112,198,163,.13) !important;
-  border-color: rgba(112,198,163,.3) !important;
+  color: #B8A09F !important;
+  background: rgba(184,160,159,.14) !important;
+  border-color: rgba(184,160,159,.34) !important;
 }
