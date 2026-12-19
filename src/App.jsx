@@ -902,6 +902,15 @@ function App() {
         if (placeError) throw placeError;
 
         // A place added by this user appears in every group they belong to.
+        const { error: unhideError } = await supabase.from('place_exclusions').delete()
+          .eq('user_id', currentUser.id)
+          .eq('restaurant_id', place.id);
+        if (unhideError) {
+          if (/place_exclusions|schema cache|does not exist/i.test(unhideError.message || '')) {
+            throw new Error('Для управления удалёнными маками выполни supabase/migrate-v8.sql в Supabase SQL Editor.');
+          }
+          throw unhideError;
+        }
         const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
         const links = groupIds.map(collectionId => ({
           collection_id: collectionId, restaurant_id: place.id, added_by: currentUser.id,
@@ -1066,16 +1075,33 @@ function App() {
       if (isDemo) {
         setRestaurants(old => old.filter(r => r.id !== deletePlace.id));
         setVisits(old => old.filter(v => v.restaurant_id !== deletePlace.id));
+        setRatings(old => old.filter(rating => rating.restaurant_id !== deletePlace.id));
       } else {
-        const { error } = await supabase.from('collection_places').delete().eq('restaurant_id', deletePlace.id).eq('collection_id', collection.id);
-        if (error) throw error;
+        // Removing a Mac is a persistent opt-out from the user's cross-group map.
+        // Keep personal visits/ratings intact so the Mac can be re-added later.
+        const { error: exclusionError } = await supabase.from('place_exclusions').upsert({
+          user_id: currentUser.id,
+          restaurant_id: deletePlace.id
+        }, { onConflict: 'user_id,restaurant_id' });
+        if (exclusionError) {
+          if (/place_exclusions|schema cache|does not exist/i.test(exclusionError.message || '')) {
+            throw new Error('Для постоянного удаления маков выполни supabase/migrate-v8.sql в Supabase SQL Editor.');
+          }
+          throw exclusionError;
+        }
+
+        const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
+        const { error: linkError } = await supabase.from('collection_places').delete()
+          .eq('restaurant_id', deletePlace.id)
+          .in('collection_id', groupIds);
+        if (linkError) throw linkError;
         await refreshGroup();
       }
       if (selectedId === deletePlace.id) setSelectedId(null);
-      setDeletePlace(null); notify('Место удалено');
+      setDeletePlace(null); notify('Мак удалён из твоих групп');
     } catch (err) { notify(err.message || 'Не удалось удалить место'); }
     finally { setBusy(false); }
-  }, [deletePlace, isDemo, collection, refreshGroup, selectedId, notify]);
+  }, [deletePlace, isDemo, collection, currentUser, availableGroups, refreshGroup, selectedId, notify]);
 
   const handleCopyInvite = useCallback(async () => {
     try { await navigator.clipboard.writeText(collection?.invite_code || ''); notify('Код приглашения скопирован'); }
