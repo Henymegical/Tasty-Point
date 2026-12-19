@@ -504,10 +504,13 @@ function PlaceDetails({
             </div>
           </div>)}
           <div className="impression-editor-actions">
-            {myRating && <button type="button" className="text-button impression-clear-rating" onClick={() =>
-              setImpressionDraft(old => ({ ...old, ratings: emptyRatingDraft(), clearRating: true }))
+            {(myRating || RATING_CATEGORIES.some(category => impressionDraft.ratings[category.key] > 0)) && <button type="button" className="text-button impression-clear-rating" onClick={() =>
+              setImpressionDraft(old => ({ ...old, ratings: emptyRatingDraft(), clearRating: Boolean(myRating) }))
             }>Убрать оценку</button>}
-            <button type="button" className="button ghost compact" onClick={beginEditImpression}>Отмена</button>
+            <button type="button" className="button ghost compact" onClick={() => {
+              setEditingMyImpression(false);
+              setImpressionError('');
+            }}>Отмена</button>
             <button type="submit" className="button primary compact" disabled={busy || !impressionDraft.visitedOn}>Сохранить</button>
           </div>
           {impressionError && <p className="form-error impression-inline-error">{impressionError}</p>}
@@ -877,7 +880,7 @@ function App() {
             .eq('restaurant_id', editingPlace.id);
           if (nameError) {
             if (/custom_name|schema cache/i.test(nameError.message || '')) {
-              throw new Error('Для изменения названий выполни supabase/migrate-v5.sql в Supabase SQL Editor.');
+              throw new Error('Для изменения названий выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
             }
             throw nameError;
           }
@@ -1032,7 +1035,7 @@ function App() {
           .eq('restaurant_id', place.id);
         if (error) {
           if (/custom_name|schema cache/i.test(error.message || '')) {
-            throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v5.sql в Supabase SQL Editor.');
+            throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
           }
           throw error;
         }
