@@ -10,6 +10,7 @@ ALTER TABLE public.user_profiles
 UPDATE public.user_profiles AS profile
 SET display_name = COALESCE(
   NULLIF(BTRIM(profile.display_name), ''),
+  NULLIF(BTRIM(auth_user.raw_user_meta_data->>'display_name'), ''),
   NULLIF((
     SELECT member.display_name
     FROM public.members AS member
