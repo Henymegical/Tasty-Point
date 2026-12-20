@@ -1326,6 +1326,17 @@ CREATE POLICY "users can delete own profile avatar"
     AND (storage.foldername(name))[1] = auth.uid()::text
   );
 
+
+DROP POLICY IF EXISTS "users can read own profile avatar objects" ON storage.objects;
+CREATE POLICY "users can read own profile avatar objects"
+  ON storage.objects
+  FOR SELECT
+  TO authenticated
+  USING (
+    bucket_id = 'avatars'
+    AND (storage.foldername(name))[1] = auth.uid()::text
+  );
+
 -- This function returns no personal data. A daily Vercel schedule uses it
 -- to make a small, real database request and reduce the risk of Free auto-pause.
 CREATE OR REPLACE FUNCTION public.mzs_keepalive()
@@ -1787,6 +1798,40 @@ BEGIN
   END;
 END;
 $publication$;
+
+
+-- Change the authenticated user's display name in every group they belong to.
+CREATE OR REPLACE FUNCTION public.update_my_display_name(p_display_name text)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_name text := btrim(regexp_replace(coalesce(p_display_name, ''), '\s+', ' ', 'g'));
+  v_updated integer;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+  IF v_name = '' THEN
+    RAISE EXCEPTION 'Display name cannot be empty';
+  END IF;
+  IF char_length(v_name) > 24 THEN
+    RAISE EXCEPTION 'Display name must be 24 characters or fewer';
+  END IF;
+
+  UPDATE public.members
+  SET display_name = v_name
+  WHERE user_id = auth.uid();
+
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  RETURN v_updated;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.update_my_display_name(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.update_my_display_name(text) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

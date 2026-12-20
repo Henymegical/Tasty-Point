@@ -135,12 +135,19 @@ async function persistAvatar(userId, dataUrl, previousPath = null) {
     contentType, cacheControl: '3600', upsert: true
   });
   if (uploadError) throw uploadError;
-  const { error: profileError } = await supabase.from('user_profiles').upsert({
-    user_id: userId, avatar_path: path, updated_at: new Date().toISOString()
-  }, { onConflict: 'user_id' });
-  if (profileError) {
+  const profilePayload = { avatar_path: path, updated_at: new Date().toISOString() };
+  const { data: existingProfile, error: lookupError } = await supabase.from('user_profiles')
+    .select('user_id').eq('user_id', userId).maybeSingle();
+  if (lookupError) {
     if (path !== previousPath) await supabase.storage.from('avatars').remove([path]).catch(() => {});
-    throw profileError;
+    throw new Error('Не удалось проверить профиль перед сохранением фото: ' + lookupError.message);
+  }
+  const profileWrite = existingProfile
+    ? await supabase.from('user_profiles').update(profilePayload).eq('user_id', userId)
+    : await supabase.from('user_profiles').insert({ user_id: userId, ...profilePayload });
+  if (profileWrite.error) {
+    if (path !== previousPath) await supabase.storage.from('avatars').remove([path]).catch(() => {});
+    throw new Error('Фото загружено, но профиль не разрешил сохранить ссылку на него: ' + profileWrite.error.message);
   }
   let cleanupWarning = '';
   if (previousPath && previousPath !== path) {
@@ -774,14 +781,17 @@ function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
 function SettingsModal({
   user, member, avatarSchemaReady, colorSchemaReady, isDemo,
   notificationPermission, onEnableNotifications,
-  onSaveAvatar, onRemoveAvatar, onSaveColor, onSignOut, onClose
+  onSaveName, onSaveAvatar, onRemoveAvatar, onSaveColor, onSignOut, onClose
 }) {
   const [avatarDraft, setAvatarDraft] = useState('');
+  const [nameDraft, setNameDraft] = useState(member?.display_name || user?.email?.split('@')[0] || '');
   const [colorDraft, setColorDraft] = useState(member?.color_hex || getMemberColor(member?.user_id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  const currentName = member?.display_name || user?.email?.split('@')[0] || '';
   const currentColor = member?.color_hex || getMemberColor(member?.user_id);
+  useEffect(() => setNameDraft(currentName), [currentName]);
   useEffect(() => setColorDraft(currentColor), [currentColor]);
 
   async function chooseAvatar(event) {
@@ -802,6 +812,14 @@ function SettingsModal({
     setBusy(true); setError('');
     try { await onRemoveAvatar(); setAvatarDraft(''); }
     catch (removeError) { setError(removeError.message || 'Не удалось удалить фото.'); }
+    finally { setBusy(false); }
+  }
+  async function saveName() {
+    const nextName = nameDraft.trim().replace(/\s+/g, ' ').slice(0, 24);
+    if (!nextName || nextName === currentName) return;
+    setBusy(true); setError('');
+    try { await onSaveName(nextName); }
+    catch (saveError) { setError(saveError.message || 'Не удалось изменить имя.'); }
     finally { setBusy(false); }
   }
   async function saveColor() {
@@ -832,6 +850,20 @@ function SettingsModal({
         <span>Фото и цвет видны участникам твоих групп.</span>
       </div>
     </div>
+
+    <section className="settings-name-section">
+      <label>Имя в группах
+        <input type="text" maxLength={24} value={nameDraft}
+          onChange={event => setNameDraft(event.target.value)} placeholder="Как тебя называть" />
+      </label>
+      <div className="settings-name-actions">
+        <small>Изменится во всех твоих группах.</small>
+        <button type="button" className="button primary compact" onClick={saveName}
+          disabled={busy || !nameDraft.trim() || nameDraft.trim().replace(/\s+/g, ' ').slice(0, 24) === currentName}>
+          {busy ? 'Сохраняю…' : 'Сохранить имя'}
+        </button>
+      </div>
+    </section>
 
     <section className="settings-color-section">
       <div className="settings-section-heading">
@@ -1724,6 +1756,32 @@ function App() {
     notify('Цвет профиля обновлён во всех группах');
   }, [activeUser?.id, isDemo, colorSchemaReady, currentUser, collection?.id, loadGroup, notify]);
 
+  const saveProfileName = useCallback(async value => {
+    const displayName = String(value || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+    if (!displayName) throw new Error('Имя не может быть пустым.');
+    if (!activeUser?.id) throw new Error('Не удалось определить аккаунт.');
+    if (isDemo) {
+      const nextMembers = (members || []).map(member => member.user_id === activeUser.id
+        ? { ...member, display_name: displayName }
+        : member);
+      const nextState = { ...demoState, members: nextMembers };
+      setDemoState(nextState);
+      saveDemoState(nextState);
+      setMembers(nextMembers);
+      notify('Имя обновлено в демо-режиме');
+      return;
+    }
+    const { error } = await supabase.rpc('update_my_display_name', { p_display_name: displayName });
+    if (error) {
+      if (/update_my_display_name|schema cache|could not find the function/i.test(error.message || '')) {
+        throw new Error('Для изменения имени выполни supabase/migrate-v16.sql в Supabase SQL Editor.');
+      }
+      throw error;
+    }
+    await loadGroup(currentUser, collection?.id);
+    notify('Имя обновлено во всех группах');
+  }, [activeUser?.id, isDemo, members, demoState, currentUser, loadGroup, collection?.id, notify]);
+
   const saveProfileAvatar = useCallback(async (dataUrl) => {
     if (!currentUser?.id || isDemo) throw new Error('Для сохранения фото нужен аккаунт.');
     if (!avatarSchemaReady) throw new Error('Сначала выполни supabase/migrate-v10.sql в Supabase SQL Editor.');
@@ -2136,7 +2194,6 @@ function App() {
   const startMapPick = useCallback((form = EMPTY_PLACE, returnToForm = true) => {
     setPendingPlace(form || EMPTY_PLACE);
     setPickReturnToForm(returnToForm);
-    if (!returnToForm) setEditingPlace(null);
     setShowAdd(false);
     setShowMobilePlaces(false);
     setPickMode(true);
@@ -2202,8 +2259,8 @@ function App() {
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
       <div className="brand-wordmark"><b>Мака за строчество</b></div>
-      <button className="avatar account-avatar topbar-account" type="button" title="Аккаунт" aria-label="Аккаунт"
-        onClick={() => setShowSettings(true)}>
+      <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
+        type="button" title="Аккаунт" aria-label="Аккаунт" onClick={() => setShowSettings(true)}>
         {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
         <span className="account-label">Аккаунт</span>
       </button>
@@ -2225,8 +2282,8 @@ function App() {
         <Layers3 size={19}/>
         <span className="nav-rail-group-dot" style={{ backgroundColor: collectionColor }}/>
       </button>
-      <button className="nav-rail-action nav-rail-invite" type="button" title="Пригласить друга" aria-label="Пригласить друга"
-        onClick={() => setShowShare(true)}><Share2 size={18}/></button>
+      {members.length < 2 && <button className="nav-rail-action nav-rail-invite" type="button" title="Пригласить друга" aria-label="Пригласить друга"
+        onClick={() => setShowShare(true)}><Share2 size={18}/></button>}
       <div className="nav-rail-section-divider"/>
       <button className="nav-rail-action" type="button" title="Сообщения" aria-label="Сообщения"
         onClick={() => { setChatMode('group'); setChatTargetUserId(null); setShowChat(true); setChatUnreadCount(0); }}>
@@ -2268,10 +2325,6 @@ function App() {
             <span className="pair-person-avatar waiting">+</span><span><b>Пригласить друга</b><small>В группе пока только ты</small></span><ChevronRight size={16} />
           </button>}
         </div>
-        {friendMember && <button type="button" className="pair-share-action" onClick={() => setShowShare(true)}>
-          <Share2 size={13}/> Поделиться группой
-        </button>}
-
         <div className="map-filter-row">
           <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Все <span>{restaurants.length}</span></button>
           <button className={filter === 'mine' ? 'active mine-filter' : ''} onClick={() => setFilter(filter === 'mine' ? 'all' : 'mine')}><i className="filter-dot mine" style={{ backgroundColor: currentUserColor }} />Мои</button>
@@ -2354,7 +2407,8 @@ function App() {
     {showSettings && <SettingsModal user={currentUser} member={activeMember}
       avatarSchemaReady={avatarSchemaReady} colorSchemaReady={colorSchemaReady} isDemo={isDemo}
       notificationPermission={notificationPermission} onEnableNotifications={enableBrowserNotifications}
-      onSaveColor={saveProfileColor} onSaveAvatar={saveProfileAvatar} onRemoveAvatar={removeProfileAvatar}
+      onSaveName={saveProfileName} onSaveColor={saveProfileColor}
+      onSaveAvatar={saveProfileAvatar} onRemoveAvatar={removeProfileAvatar}
       onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)} />}
     {deletePlace && <ConfirmDelete place={deletePlace} onCancel={() => setDeletePlace(null)} onConfirm={deleteRestaurant} busy={busy} />}
     {isDemo && <div className="demo-switcher"><span>Предпросмотр:</span><button className={demoActiveUser === 'demo-me' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-me')}>Я</button><button className={demoActiveUser === 'demo-friend' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-friend')}>Друг</button></div>}

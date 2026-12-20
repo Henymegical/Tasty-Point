@@ -4345,7 +4345,7 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 
 /* Mobile sign-in title uses the warm brand accent. */
-.mobile-auth-logo > b { color: #d87836 !important; }
+.mobile-auth-logo > b { color: #fff !important; }
 
 /* Full groups keep a direct share action below both participant cards. */
 .redesigned-app .pair-share-action {
@@ -4490,4 +4490,110 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .topbar .topbar-account { padding: 0 8px; gap: 5px; }
   .redesigned-app .topbar .topbar-account .account-label { font-size: 9px; }
   .settings-color-palette { grid-template-columns: repeat(5,minmax(0,1fr)); }
+}
+
+
+/* Account name editor. */
+.redesigned-app .settings-name-section {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #343c49;
+  border-radius: 11px;
+  background: rgba(255,255,255,.02);
+}
+.redesigned-app .settings-name-section label {
+  display: grid;
+  gap: 6px;
+  color: #e3e6eb;
+  font-size: 10px;
+  font-weight: 700;
+}
+.redesigned-app .settings-name-section input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #384252;
+  border-radius: 8px;
+  background: #171d28;
+  color: #f3f4f6;
+  font: inherit;
+  font-weight: 500;
+  outline: none;
+}
+.redesigned-app .settings-name-section input:focus {
+  border-color: rgba(230,105,91,.62);
+  box-shadow: 0 0 0 2px rgba(230,105,91,.12);
+}
+.redesigned-app .settings-name-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.redesigned-app .settings-name-actions small {
+  color: #929baa;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+/* Account control: a true circular avatar, or a compact no-avatar pill. */
+.redesigned-app .topbar-account.has-avatar {
+  display: grid;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50% !important;
+  overflow: hidden;
+}
+.redesigned-app .topbar-account.has-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.redesigned-app .topbar-account.has-avatar .account-label { display: none; }
+.redesigned-app .topbar-account.no-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  min-width: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.redesigned-app .topbar-account.no-avatar .account-label { white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .mobile-auth-logo > b { color: #fff !important; }
+  .redesigned-app .topbar-account.no-avatar {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .redesigned-app .topbar-account.no-avatar .account-label { display: none !important; }
+  .redesigned-app .topbar-account.has-avatar,
+  .redesigned-app .topbar-account.has-avatar img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50% !important;
+  }
+}
+
+/* MapLibre owns the marker transform; keep every pin root absolutely positioned. */
+.maplibregl-marker.mzs-map-marker {
+  position: absolute !important;
+  display: grid !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  z-index: 5;
 }

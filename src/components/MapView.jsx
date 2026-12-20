@@ -586,14 +586,23 @@ export default function MapView({
     placeMarkersRef.current = [];
 
     // The map is the archive view: sidebar/search/rating filters must not hide saved points.
-    const located = (restaurants || []).filter(place =>
-      Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng))
-    );
+    const located = (restaurants || []).filter(place => {
+      if (place.lat == null || place.lng == null || place.lat === '' || place.lng === '') return false;
+      const lat = Number(place.lat);
+      const lng = Number(place.lng);
+      return Number.isFinite(lat) && Math.abs(lat) <= 90 &&
+        Number.isFinite(lng) && Math.abs(lng) <= 180;
+    });
     located.forEach(place => {
       const status = statusForPlace(place, visits, currentUserId);
       const marker = makePlaceMarker(place, status, selectedId === place.id,
         id => onSelectRef.current(id), members, visits, ratings || [], currentUserId, map);
       const element = marker.getElement();
+      // MapLibre positions the marker root with translate() and requires an absolute root.
+      // Keep this inline so later theme rules cannot switch it to relative positioning.
+      element.style.position = 'absolute';
+      element.style.top = '0px';
+      element.style.left = '0px';
       element.style.display = 'grid';
       element.style.visibility = 'visible';
       element.style.opacity = '1';
