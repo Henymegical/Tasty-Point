@@ -3106,3 +3106,48 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .detail-rename-button svg { width: 14px; height: 14px; }
   .redesigned-app .place-details-edit input { min-height: 32px; height: 32px; font-size: 9px; }
 }
+
+
+/* OSM candidates: one focused row exposes one add control. */
+.map-picker-result-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  border-bottom: 1px solid rgba(255,255,255,.055);
+}
+.map-picker-result-row.selected {
+  background: rgba(255,89,100,.10);
+  box-shadow: inset 2px 0 #ff5964;
+}
+.map-picker-result-row .map-picker-result {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+.map-picker-result-row.already-added .map-picker-result {
+  opacity: .48;
+}
+.map-picker-result-row .map-picker-result-add {
+  box-sizing: border-box;
+  width: 29px;
+  height: 29px;
+  min-width: 29px;
+  min-height: 29px;
+  flex: 0 0 29px;
+  display: grid;
+  place-items: center;
+  margin: 0 8px 0 0;
+  padding: 0;
+  border: 1px solid rgba(255,89,100,.55);
+  border-radius: 50%;
+  background: rgba(255,89,100,.14);
+  color: #ff8c93;
+  cursor: pointer;
+}
+.map-picker-result-row .map-picker-result-add:hover {
+  background: rgba(255,89,100,.24);
+}
+.redesigned-app .map-picker-result-row.selected {
+  background: rgba(230,93,80,.12);
+}
