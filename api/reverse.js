@@ -51,15 +51,19 @@ export default async function handler(req, res) {
     lang: 'ru',
     radius: '1',
     limit: '5',
-    distance_sort: 'true'
   });
 
   try {
     const response = await fetch(`${PHOTON_ENDPOINT}?${params.toString()}`, {
-      headers: { Accept: 'application/geo+json, application/json' },
+      headers: {
+        Accept: 'application/geo+json, application/json',
+        'User-Agent': 'MZS-MakaMap/1.0 (+https://tasty-point-stroch-corp.vercel.app)'
+      },
       signal: AbortSignal.timeout(10000)
     });
     if (!response.ok) {
+      const details = (await response.text().catch(() => '')).slice(0, 400);
+      console.error('[reverse] Photon HTTP error:', response.status, details);
       return res.status(502).json({ error: 'Не удалось определить адрес по карте.' });
     }
 
@@ -93,7 +97,8 @@ export default async function handler(req, res) {
       osm_type: normalizeOsmType(addressProperties.osm_type),
       osm_id: addressProperties.osm_id ? Number(addressProperties.osm_id) : null
     });
-  } catch {
+  } catch (error) {
+    console.error('[reverse] Photon request failed:', error?.message || error);
     return res.status(502).json({ error: 'Не удалось определить адрес по карте.' });
   }
 }
