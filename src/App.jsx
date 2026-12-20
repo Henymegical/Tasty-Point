@@ -1501,20 +1501,15 @@ function App() {
     syncActivity();
     const interval = window.setInterval(syncActivity, 20000);
     const onFocusChange = () => syncActivity();
-    const onStorage = event => {
-      if (event.key === storageKey) syncActivity();
-    };
     document.addEventListener('visibilitychange', onFocusChange);
     window.addEventListener('focus', onFocusChange);
     window.addEventListener('blur', onFocusChange);
-    window.addEventListener('storage', onStorage);
     return () => {
       alive = false;
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onFocusChange);
       window.removeEventListener('focus', onFocusChange);
       window.removeEventListener('blur', onFocusChange);
-      window.removeEventListener('storage', onStorage);
       const registry = readRegistry();
       delete registry[tabId];
       try { localStorage.setItem(storageKey, JSON.stringify(registry)); } catch {}
