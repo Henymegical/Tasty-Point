@@ -11,6 +11,10 @@ const OSM_CANDIDATE_SOURCE = 'mzs-osm-candidates';
 const OSM_CANDIDATE_GLOW_LAYER = 'mzs-osm-candidate-glow';
 const OSM_CANDIDATE_CORE_LAYER = 'mzs-osm-candidate-core';
 
+function candidateKeyFor(place) {
+  return `${place.osm_type || 'node'}:${place.osm_id ?? `${place.lat},${place.lng}`}`;
+}
+
 function displayCandidateName(name) {
   return !name || /вкусно\s*(?:[—–-]\s*)?и\s*точка/i.test(name) ? 'Мака' : name;
 }
@@ -104,8 +108,8 @@ export default function MapView({
   const [mapError, setMapError] = useState('');
   const [bounds, setBounds] = useState(null);
   const [zoom, setZoom] = useState(4);
-  const [query, setQuery] = useState('');
   const [osmCandidates, setOsmCandidates] = useState([]);
+  const [selectedCandidateKey, setSelectedCandidateKey] = useState(null);
   const [osmLoading, setOsmLoading] = useState(false);
   const [reverseLoading, setReverseLoading] = useState(false);
   const [locatingMe, setLocatingMe] = useState(false);
@@ -282,10 +286,11 @@ export default function MapView({
 
   useEffect(() => {
     if (pickMode) {
+      setSelectedCandidateKey(null);
       setSearchMessage('Приблизь карту к району и нажми «Найти маки здесь» или выбери точку вручную.');
     } else {
-      setQuery('');
       setOsmCandidates([]);
+      setSelectedCandidateKey(null);
       setSearchMessage('');
     }
   }, [pickMode]);
@@ -293,15 +298,6 @@ export default function MapView({
   const existingKeys = useMemo(() => new Set(restaurants.map(place =>
     place.source && place.source_id ? `${place.source}:${place.source_id}` : ''
   )), [restaurants]);
-
-  const filteredCandidates = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase('ru');
-    if (!term) return osmCandidates;
-    return osmCandidates.filter(place =>
-      [place.name, place.address, place.city, place.region]
-        .some(value => String(value || '').toLocaleLowerCase('ru').includes(term))
-    );
-  }, [osmCandidates, query]);
 
   const completePick = useCallback(async place => {
     const selected = { ...place };
@@ -359,8 +355,9 @@ export default function MapView({
       if (!response.ok) throw new Error(payload.error || 'Поиск временно недоступен');
       const places = Array.isArray(payload.places) ? payload.places : [];
       setOsmCandidates(places);
+      setSelectedCandidateKey(null);
       setSearchMessage(places.length
-        ? `Найдено точек: ${places.length}. Нажми на ресторан в списке или на метку.`
+        ? `Найдено точек: ${places.length}. Нажми на строку, чтобы посмотреть точку; повторное нажатие или плюс добавит её.`
         : 'В этой области OSM пока не содержит отмеченных ресторанов сети. Можно поставить точку вручную.');
     } catch (error) {
       setSearchMessage(error.message || 'Не удалось связаться с OpenStreetMap.');
@@ -369,14 +366,32 @@ export default function MapView({
     }
   }, [bounds, zoom]);
 
-  const selectOsmPlace = useCallback(place => {
-    setFlyCenter([Number(place.lat), Number(place.lng)]);
+  const addOsmPlace = useCallback(place => {
+    setSelectedCandidateKey(candidateKeyFor(place));
     completePick({
       ...place,
       source: 'osm',
       source_id: `${place.osm_type || 'node'}:${place.osm_id}`
     });
   }, [completePick]);
+
+  const focusOsmPlace = useCallback(place => {
+    const key = candidateKeyFor(place);
+    if (selectedCandidateKey === key) {
+      addOsmPlace(place);
+      return;
+    }
+    setSelectedCandidateKey(key);
+    const map = mapRef.current;
+    if (map) {
+      map.flyTo({
+        center: [Number(place.lng), Number(place.lat)],
+        zoom: Math.max(map.getZoom(), 16),
+        duration: 650
+      });
+    }
+    setSearchMessage(`${displayCandidateName(place.name)} выбрана. Нажми на строку ещё раз или на плюс, чтобы добавить.`);
+  }, [selectedCandidateKey, addOsmPlace]);
 
   const locateMe = useCallback(() => {
     if (!navigator.geolocation) {
@@ -418,8 +433,8 @@ export default function MapView({
       };
 
       setOsmLoading(true);
-      setQuery('');
       setOsmCandidates([]);
+      setSelectedCandidateKey(null);
       setSearchMessage('Нашёл твоё местоположение. Ищем маки рядом…');
 
       try {
@@ -435,6 +450,7 @@ export default function MapView({
 
         const places = Array.isArray(payload.places) ? payload.places : [];
         setOsmCandidates(places);
+        setSelectedCandidateKey(null);
         const accuracyHint = accuracy > 1200
           ? ` Координаты приблизительные (погрешность около ${accuracy.toLocaleString('ru-RU')} м).`
           : '';
@@ -502,71 +518,18 @@ export default function MapView({
   }, [mapReady, restaurants, visibleRestaurants, visits, members, currentUserId, selectedId]);
 
   useEffect(() => {
-    onCandidateSelectRef.current = selectOsmPlace;
-  }, [selectOsmPlace]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapReady || !map.isStyleLoaded()) return undefined;
-
-    if (!map.getSource(OSM_CANDIDATE_SOURCE)) {
-      map.addSource(OSM_CANDIDATE_SOURCE, {
-        type: 'geojson',
-        data: { type: 'FeatureCollection', features: [] }
-      });
-    }
-    if (!map.getLayer(OSM_CANDIDATE_GLOW_LAYER)) {
-      map.addLayer({
-        id: OSM_CANDIDATE_GLOW_LAYER,
-        type: 'circle',
-        source: OSM_CANDIDATE_SOURCE,
-        paint: {
-          'circle-color': '#ff5964',
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 8, 17, 13, 20, 16],
-          'circle-blur': 0.85,
-          'circle-opacity': 0.55
-        }
-      });
-    }
-    if (!map.getLayer(OSM_CANDIDATE_CORE_LAYER)) {
-      map.addLayer({
-        id: OSM_CANDIDATE_CORE_LAYER,
-        type: 'circle',
-        source: OSM_CANDIDATE_SOURCE,
-        paint: {
-          'circle-color': '#ff5964',
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 17, 5.5, 20, 7],
-          'circle-stroke-color': '#fff4f2',
-          'circle-stroke-width': 1.5,
-          'circle-opacity': 1
-        }
-      });
-    }
-
-    const onEnter = () => { map.getCanvas().style.cursor = 'pointer'; };
-    const onLeave = () => { map.getCanvas().style.cursor = pickModeRef.current ? 'crosshair' : ''; };
-    map.on('mouseenter', OSM_CANDIDATE_CORE_LAYER, onEnter);
-    map.on('mouseleave', OSM_CANDIDATE_CORE_LAYER, onLeave);
-
-    return () => {
-      map.off('mouseenter', OSM_CANDIDATE_CORE_LAYER, onEnter);
-      map.off('mouseleave', OSM_CANDIDATE_CORE_LAYER, onLeave);
-      if (map.getLayer(OSM_CANDIDATE_CORE_LAYER)) map.removeLayer(OSM_CANDIDATE_CORE_LAYER);
-      if (map.getLayer(OSM_CANDIDATE_GLOW_LAYER)) map.removeLayer(OSM_CANDIDATE_GLOW_LAYER);
-      if (map.getSource(OSM_CANDIDATE_SOURCE)) map.removeSource(OSM_CANDIDATE_SOURCE);
-      candidateByKeyRef.current = new Map();
-    };
-  }, [mapReady]);
+    onCandidateSelectRef.current = focusOsmPlace;
+  }, [focusOsmPlace]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
 
     const byKey = new Map();
-    const features = pickMode ? filteredCandidates
+    const features = pickMode ? osmCandidates
       .filter(place => Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng)))
       .map(place => {
-        const key = `${place.osm_type || 'node'}:${place.osm_id ?? `${place.lat},${place.lng}`}`;
+        const key = candidateKeyFor(place);
         byKey.set(key, place);
         return {
           type: 'Feature',
@@ -574,12 +537,71 @@ export default function MapView({
           geometry: { type: 'Point', coordinates: [Number(place.lng), Number(place.lat)] }
         };
       }) : [];
-
     candidateByKeyRef.current = byKey;
-    const source = map.getSource(OSM_CANDIDATE_SOURCE);
-    if (source) source.setData({ type: 'FeatureCollection', features });
-    return undefined;
-  }, [mapReady, pickMode, filteredCandidates]);
+    const featureCollection = { type: 'FeatureCollection', features };
+
+    let disposed = false;
+    const onEnter = () => { map.getCanvas().style.cursor = 'pointer'; };
+    const onLeave = () => { map.getCanvas().style.cursor = pickModeRef.current ? 'crosshair' : ''; };
+    const syncCandidateLayer = () => {
+      if (disposed || !map.isStyleLoaded()) return;
+      try {
+        if (!map.getSource(OSM_CANDIDATE_SOURCE)) {
+          map.addSource(OSM_CANDIDATE_SOURCE, {
+            type: 'geojson',
+            data: featureCollection
+          });
+        }
+        if (!map.getLayer(OSM_CANDIDATE_GLOW_LAYER)) {
+          map.addLayer({
+            id: OSM_CANDIDATE_GLOW_LAYER,
+            type: 'circle',
+            source: OSM_CANDIDATE_SOURCE,
+            paint: {
+              'circle-color': '#ff5964',
+              'circle-radius': 12,
+              'circle-blur': 0.35,
+              'circle-opacity': 0.42
+            }
+          });
+        }
+        if (!map.getLayer(OSM_CANDIDATE_CORE_LAYER)) {
+          map.addLayer({
+            id: OSM_CANDIDATE_CORE_LAYER,
+            type: 'circle',
+            source: OSM_CANDIDATE_SOURCE,
+            paint: {
+              'circle-color': '#ff5964',
+              'circle-radius': 5,
+              'circle-stroke-color': '#fff4f2',
+              'circle-stroke-width': 1.5,
+              'circle-opacity': 1
+            }
+          });
+        }
+        map.getSource(OSM_CANDIDATE_SOURCE)?.setData(featureCollection);
+        map.off('mouseenter', OSM_CANDIDATE_CORE_LAYER, onEnter);
+        map.off('mouseleave', OSM_CANDIDATE_CORE_LAYER, onLeave);
+        map.on('mouseenter', OSM_CANDIDATE_CORE_LAYER, onEnter);
+        map.on('mouseleave', OSM_CANDIDATE_CORE_LAYER, onLeave);
+        map.off('idle', syncCandidateLayer);
+      } catch {
+        // Wait until MapLibre finishes applying its current style.
+      }
+    };
+
+    map.on('style.load', syncCandidateLayer);
+    map.on('idle', syncCandidateLayer);
+    syncCandidateLayer();
+
+    return () => {
+      disposed = true;
+      map.off('style.load', syncCandidateLayer);
+      map.off('idle', syncCandidateLayer);
+      map.off('mouseenter', OSM_CANDIDATE_CORE_LAYER, onEnter);
+      map.off('mouseleave', OSM_CANDIDATE_CORE_LAYER, onLeave);
+    };
+  }, [mapReady, pickMode, osmCandidates]);
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'}>
     <div className="maplibre-host" ref={containerRef} />
@@ -594,26 +616,28 @@ export default function MapView({
         <div><b>Добавить мак</b><small>Найди точку в OpenStreetMap или выбери её вручную</small></div>
         <span className="map-picker-count">{osmCandidates.length || ''}</span>
       </div>
-      <div className="map-city-search">
-        <Search size={15} />
-        <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Фильтр найденных ресторанов…" />
-        {query && <button type="button" onClick={() => setQuery('')} aria-label="Очистить фильтр">×</button>}
-      </div>
       <div className="map-picker-results">
         {osmLoading && <div className="map-picker-empty"><LoaderCircle className="spin" size={18} /> Ищем рестораны…</div>}
         {!osmLoading && osmCandidates.length === 0 && <div className="map-picker-empty">Приблизь карту до нужного района и нажми «Найти маки здесь».</div>}
-        {!osmLoading && osmCandidates.length > 0 && filteredCandidates.length === 0 && <div className="map-picker-empty">Ничего не найдено по этому фильтру.</div>}
-        {!osmLoading && filteredCandidates.slice(0, 50).map(place => {
-          const osmId = `${place.osm_type || 'node'}:${place.osm_id}`;
+        {!osmLoading && osmCandidates.slice(0, 50).map(place => {
+          const osmId = candidateKeyFor(place);
           const alreadyAdded = existingKeys.has(`osm:${osmId}`);
-          return <button type="button" key={osmId} className={`map-picker-result ${alreadyAdded ? 'already-added' : ''}`}
-            onClick={() => !alreadyAdded && selectOsmPlace(place)} disabled={alreadyAdded}>
-            <span className="map-picker-result-icon"><Store size={15} /></span>
-            <span className="map-picker-result-copy"><b>{displayCandidateName(place.name)}</b><small>{[place.address, place.city, place.region].filter(Boolean).join(' · ') || 'Адрес уточняется по карте'}</small></span>
-            {alreadyAdded ? <span className="map-picker-result-status">Уже есть</span> : <span className="map-picker-result-add">+</span>}
-          </button>;
+          const selected = selectedCandidateKey === osmId;
+          return <div key={osmId} className={`map-picker-result-row ${selected ? 'selected' : ''} ${alreadyAdded ? 'already-added' : ''}`}>
+            <button type="button" className="map-picker-result" onClick={() => !alreadyAdded && focusOsmPlace(place)} disabled={alreadyAdded}>
+              <span className="map-picker-result-icon"><Store size={15} /></span>
+              <span className="map-picker-result-copy">
+                <b>{displayCandidateName(place.name)}</b>
+                <small>{[place.address, place.city, place.region].filter(Boolean).join(' · ') || 'Адрес уточняется по карте'}</small>
+              </span>
+              {alreadyAdded && <span className="map-picker-result-status">Уже есть</span>}
+            </button>
+            {selected && !alreadyAdded && <button type="button" className="map-picker-result-add"
+              title="Добавить выбранный мак" aria-label={`Добавить ${displayCandidateName(place.name)}`}
+              onClick={() => addOsmPlace(place)}><Plus size={16} /></button>}
+          </div>;
         })}
-        {!osmLoading && filteredCandidates.length > 50 && <div className="map-picker-empty">Показаны первые 50 результатов. Уточни поиск.</div>}
+        {!osmLoading && osmCandidates.length > 50 && <div className="map-picker-empty">Показаны первые 50 результатов. Уточни район карты.</div>}
       </div>
       {searchMessage && <div className="map-picker-message">{searchMessage}</div>}
       <div className="map-picker-bottom">
