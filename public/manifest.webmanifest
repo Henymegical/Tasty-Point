@@ -1,0 +1,19 @@
+{
+  "name": "Мака за строчество",
+  "short_name": "МЗС",
+  "description": "Мака за строчество — общая карта ваших мест и впечатлений",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111210",
+  "theme_color": "#111210",
+  "icons": [
+    {
+      "src": "/mzs-logo.png?v=8",
+      "sizes": "160x160",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
