@@ -5564,3 +5564,129 @@ body { color-scheme: dark; background: #0b0d12; }
   .stats-charts { grid-template-columns:1fr; }
   .stats-chart-card:last-child { grid-column:auto; }
 }
+
+
+/* МЗС polish: readable rating select, reversible mobile list toggle and messenger-like message actions. */
+.redesigned-app .sidebar .rating-filter-row select {
+  font-family: 'Inter', sans-serif !important;
+  font-size: 11px !important;
+  font-weight: 650 !important;
+  letter-spacing: -.01em;
+  line-height: 1.2;
+}
+.redesigned-app .sidebar .rating-filter-row select option {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+}
+.redesigned-app .chat-message-row { touch-action: pan-y; }
+.redesigned-app .chat-message-bubble { user-select: text; -webkit-user-select: text; }
+.redesigned-app .chat-message-actions { display: none !important; }
+.redesigned-app .chat-message-context-menu {
+  position: fixed;
+  z-index: 1200;
+  width: 188px;
+  display: grid;
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid rgba(212,224,242,.16);
+  border-radius: 13px;
+  background: linear-gradient(145deg,rgba(34,41,55,.98),rgba(17,22,32,.99));
+  box-shadow: 0 16px 42px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.045);
+  backdrop-filter: blur(18px);
+}
+.redesigned-app .chat-message-context-menu button {
+  min-height: 37px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #e6eaf0;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: left;
+}
+.redesigned-app .chat-message-context-menu button svg { flex: 0 0 auto; color: #d7a29a; }
+.redesigned-app .chat-message-context-menu button:hover { background: rgba(255,255,255,.075); }
+.redesigned-app .chat-message-context-menu button.danger { color: #ffaaa1; }
+.redesigned-app .chat-message-context-menu button.danger svg { color: #ff8e83; }
+.redesigned-app .chat-place-picker {
+  min-height: 105px;
+  max-height: min(38dvh, 300px);
+  flex: 0 1 auto;
+  padding: 10px;
+  gap: 7px;
+  overscroll-behavior: contain;
+}
+.redesigned-app .chat-place-option { min-height: 53px; padding: 10px 11px; }
+.redesigned-app .chat-composer {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 42px auto;
+  align-items: stretch;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.redesigned-app .chat-composer textarea {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  max-height: 100px;
+  resize: vertical;
+}
+.redesigned-app .chat-composer .chat-share-place-button {
+  grid-column: 2;
+  grid-row: 1;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(230,120,105,.24);
+  border-radius: 11px;
+  background: rgba(230,93,80,.09);
+  color: #f0a197;
+  transition: background .16s ease,border-color .16s ease,transform .16s ease;
+}
+.redesigned-app .chat-composer .chat-share-place-button:hover,
+.redesigned-app .chat-composer .chat-share-place-button.active {
+  border-color: rgba(230,120,105,.46);
+  background: rgba(230,93,80,.18);
+}
+.redesigned-app .chat-composer .chat-share-place-button:disabled { opacity:.35; cursor:not-allowed; }
+.redesigned-app .chat-composer .button {
+  grid-column: 3;
+  grid-row: 1;
+  min-height: 42px;
+  white-space: nowrap;
+}
+.redesigned-app .chat-composer-hint { display:none !important; }
+@media (max-width: 760px) {
+  .redesigned-app .sidebar .rating-filter-row select { font-size: 10px !important; }
+  .redesigned-app .sidebar .rating-filter-row select option { font-size: 11px; }
+  .redesigned-app .chat-modal .group-chat { min-height: 320px; }
+  .redesigned-app .chat-place-picker {
+    min-height: 100px;
+    max-height: min(34dvh, 270px);
+  }
+  .redesigned-app .chat-composer {
+    grid-template-columns: minmax(0,1fr) 40px 42px;
+    gap: 6px;
+  }
+  .redesigned-app .chat-composer .chat-share-place-button {
+    width: 40px;
+    min-width: 40px;
+  }
+  .redesigned-app .chat-composer .button {
+    width: 42px;
+    min-width: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+  .redesigned-app .chat-composer .button span { display:none; }
+}

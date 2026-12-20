@@ -3,7 +3,7 @@ import {
   Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, Bell, CalendarDays, Check,
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink, Star,
   Filter, Flame, Heart, Info, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
-  MessageCircle, MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Search, Send, Settings2, Share2,
+  MessageCircle, MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Reply, Search, Send, Settings2, Share2,
   ShieldCheck, SlidersHorizontal, Pencil, RotateCcw, Sparkles, Store, Trash2, TrendingUp, User, UserRound,
   Users, X, LoaderCircle, Maximize2, Minimize2
 } from 'lucide-react';
@@ -990,6 +990,9 @@ function GroupChatModal({
   const [editingMessageId, setEditingMessageId] = useState(null);
   const [showPlacePicker, setShowPlacePicker] = useState(false);
   const [typingUserId, setTypingUserId] = useState(null);
+  const [contextMenu, setContextMenu] = useState(null);
+  const messageTouchRef = useRef(null);
+  const longPressTimerRef = useRef(null);
   const messageListRef = useRef(null);
   const typingChannelRef = useRef(null);
   const typingTimeoutRef = useRef(null);
@@ -1096,7 +1099,85 @@ function GroupChatModal({
     }
   }
 
+  function openMessageMenu(message, x, y) {
+    if (!message || message.deleted_at) return;
+    const menuWidth = 190;
+    const menuHeight = message.sender_id === currentUserId ? 156 : 64;
+    setContextMenu({
+      message,
+      x: Math.max(8, Math.min(Number(x) || 8, window.innerWidth - menuWidth - 8)),
+      y: Math.max(8, Math.min(Number(y) || 8, window.innerHeight - menuHeight - 8))
+    });
+  }
+
+  function startMessageTouch(event, message) {
+    const touch = event.touches?.[0];
+    if (!touch) return;
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    messageTouchRef.current = {
+      message,
+      x: touch.clientX,
+      y: touch.clientY,
+      longPressed: false,
+      moved: false
+    };
+    longPressTimerRef.current = setTimeout(() => {
+      const gesture = messageTouchRef.current;
+      if (!gesture || gesture.moved) return;
+      gesture.longPressed = true;
+      openMessageMenu(message, gesture.x, gesture.y);
+    }, 520);
+  }
+
+  function moveMessageTouch(event) {
+    const gesture = messageTouchRef.current;
+    const touch = event.touches?.[0];
+    if (!gesture || !touch) return;
+    const dx = touch.clientX - gesture.x;
+    const dy = touch.clientY - gesture.y;
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+      gesture.moved = true;
+      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    }
+  }
+
+  function endMessageTouch(event, message) {
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    const gesture = messageTouchRef.current;
+    messageTouchRef.current = null;
+    if (!gesture || gesture.longPressed) return;
+    const touch = event.changedTouches?.[0];
+    if (!touch) return;
+    const dx = touch.clientX - gesture.x;
+    const dy = touch.clientY - gesture.y;
+    if (dx < -58 && Math.abs(dy) < 48 && !message.deleted_at) {
+      beginReply(message);
+    }
+  }
+
+  useEffect(() => {
+    if (!contextMenu) return undefined;
+    const closeMenu = event => {
+      if (event.target instanceof Element && event.target.closest('.chat-message-context-menu')) return;
+      setContextMenu(null);
+    };
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') setContextMenu(null);
+    };
+    document.addEventListener('pointerdown', closeMenu);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeMenu);
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [contextMenu]);
+
+  useEffect(() => () => {
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+  }, []);
+
   function beginEdit(message) {
+    setContextMenu(null);
     setEditingMessageId(message.id);
     setReplyingTo(null);
     setDraft(message.body || '');
@@ -1104,6 +1185,7 @@ function GroupChatModal({
   }
 
   function cancelComposerMode() {
+    setContextMenu(null);
     setEditingMessageId(null);
     setReplyingTo(null);
     setDraft('');
@@ -1111,6 +1193,7 @@ function GroupChatModal({
   }
 
   function beginReply(message) {
+    setContextMenu(null);
     setReplyingTo(message);
     setEditingMessageId(null);
     setShowPlacePicker(false);
@@ -1195,7 +1278,18 @@ function GroupChatModal({
               const replySender = reply ? groupMembers.find(member => member.user_id === reply.sender_id) : null;
               const timestamp = message.created_at ? new Date(message.created_at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
               const isDeleted = Boolean(message.deleted_at);
-              return <div className={'chat-message-row ' + (own ? 'own' : 'incoming')} key={message.id}>
+              return <div className={'chat-message-row ' + (own ? 'own' : 'incoming')} key={message.id}
+                onContextMenu={event => {
+                  event.preventDefault();
+                  if (!message.deleted_at) openMessageMenu(message, event.clientX, event.clientY);
+                }}
+                onTouchStart={event => startMessageTouch(event, message)}
+                onTouchMove={moveMessageTouch}
+                onTouchEnd={event => endMessageTouch(event, message)}
+                onTouchCancel={() => {
+                  if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+                  messageTouchRef.current = null;
+                }}>
                 {!own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="?"/>}
                 <div className="chat-message-stack">
                   <div className={'chat-message-bubble' + (isDeleted ? ' deleted' : '')} style={{ '--chat-user-color': personColor(sender) }}>
@@ -1216,13 +1310,7 @@ function GroupChatModal({
                         : <p>{message.body}</p>}
                     <div className="chat-message-meta">
                       <time>{timestamp}{message.edited_at && !isDeleted ? ' · изменено' : ''}</time>
-                      {!isDeleted && <div className="chat-message-actions">
-                        <button type="button" title="Ответить" aria-label="Ответить" onClick={() => beginReply(message)}><MessageCircle size={12}/></button>
-                        {own && message.message_type !== 'place' && <button type="button" title="Редактировать" aria-label="Редактировать" onClick={() => beginEdit(message)}><Pencil size={12}/></button>}
-                        {own && <button type="button" title="Удалить" aria-label="Удалить" onClick={() => {
-                          if (window.confirm('Удалить это сообщение?')) onDeleteMessage(message.id);
-                        }}><Trash2 size={12}/></button>}
-                      </div>}
+
                     </div>
                   </div>
                 </div>
@@ -1235,6 +1323,25 @@ function GroupChatModal({
             </div>}
           </div>
 
+          {contextMenu && <div className="chat-message-context-menu" role="menu"
+            style={{ left: contextMenu.x, top: contextMenu.y }}>
+            <button type="button" role="menuitem" onClick={() => beginReply(contextMenu.message)}>
+              <Reply size={15}/><span>Ответить</span>
+            </button>
+            {contextMenu.message.sender_id === currentUserId && contextMenu.message.message_type !== 'place' && <>
+              <button type="button" role="menuitem" onClick={() => beginEdit(contextMenu.message)}>
+                <Pencil size={14}/><span>Редактировать</span>
+              </button>
+              <button type="button" role="menuitem" className="danger" onClick={() => {
+                const id = contextMenu.message.id;
+                setContextMenu(null);
+                if (window.confirm('Удалить это сообщение?')) onDeleteMessage(id);
+              }}>
+                <Trash2 size={14}/><span>Удалить</span>
+              </button>
+            </>}
+          </div>}
+
           {showPlacePicker && <div className="chat-place-picker">
             <div className="chat-place-picker-head"><b>Поделиться маком</b><button type="button" onClick={() => setShowPlacePicker(false)} aria-label="Закрыть"><X size={15}/></button></div>
             {shareablePlaces.length ? shareablePlaces.map(place => <button type="button" className="chat-place-option" key={place.id} onClick={() => sharePlace(place)}>
@@ -1242,7 +1349,6 @@ function GroupChatModal({
             </button>) : <p className="chat-place-empty">Пока нет маков, которые ты уже посетил, а собеседник ещё нет.</p>}
           </div>}
 
-          {typingName && <div className="chat-typing-composer"><i/><span>{typingName}</span></div>}
           {(replyingTo || editingMessageId) && <div className="chat-composer-context">
             <div><b>{editingMessageId ? 'Редактирование сообщения' : 'Ответ на сообщение'}</b>
               <small>{editingMessageId ? 'Изменения увидит собеседник' : (replyingTo?.deleted_at ? 'Сообщение удалено' : replyingTo?.body || replyingTo?.shared_place_name || 'Мак')}</small>
@@ -1253,14 +1359,14 @@ function GroupChatModal({
             <textarea value={draft} onChange={handleDraftChange}
               onKeyDown={handleComposerKeyDown} rows={1} maxLength={2000}
               placeholder={editingMessageId ? 'Измени сообщение…' : 'Написать сообщение…'} aria-label="Текст сообщения"/>
-            <button type="button" className="chat-share-place-button" title="Поделиться маком"
-              disabled={!shareablePlaces.length} onClick={() => setShowPlacePicker(old => !old)}><MapPin size={16}/><span>Мак</span></button>
+            <button type="button" className={'chat-share-place-button' + (showPlacePicker ? ' active' : '')} title="Поделиться маком"
+              aria-label="Поделиться маком" disabled={!shareablePlaces.length}
+              onClick={() => setShowPlacePicker(old => !old)}><MapPin size={18}/></button>
             <button type="submit" className="button primary"
               disabled={!draft.trim() || busy || !ready} title={editingMessageId ? 'Сохранить сообщение' : 'Отправить сообщение'}>
               {busy ? <LoaderCircle size={17} className="spin"/> : editingMessageId ? <Check size={17}/> : <Send size={17}/>}
               <span>{busy ? 'Сохранение…' : editingMessageId ? 'Сохранить' : 'Отправить'}</span>
             </button>
-            <small className="chat-composer-hint">Enter — отправить <span>·</span> Shift + Enter — новая строка</small>
           </form>
         </>}
       </>}
@@ -3106,9 +3212,11 @@ function App() {
     <div className="app-body">
     <aside className="nav-rail" aria-label="Навигация МЗС">
       <button className={cx('nav-rail-action', (isMobileLayout ? showMobilePlaces : (sidebarPinned || sidebarHoverOpen)) && 'active')} type="button"
-        title="Показать или скрыть список маков" aria-label="Показать или скрыть список маков"
+        title={isMobileLayout && showMobilePlaces ? 'Скрыть список маков' : 'Показать или скрыть список маков'}
+        aria-label={isMobileLayout && showMobilePlaces ? 'Скрыть список маков' : 'Показать или скрыть список маков'}
+        aria-pressed={isMobileLayout ? showMobilePlaces : (sidebarPinned || sidebarHoverOpen)}
         onClick={() => {
-          if (window.matchMedia('(max-width: 760px)').matches) setShowMobilePlaces(true);
+          if (window.matchMedia('(max-width: 760px)').matches) setShowMobilePlaces(value => !value);
           else { setSidebarHoverOpen(false); setSidebarPinned(value => !value); }
         }}><PanelLeft size={18}/></button>
       <button className="nav-rail-action nav-rail-add" type="button" title="Добавить мак" aria-label="Добавить мак"
