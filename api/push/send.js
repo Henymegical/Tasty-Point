@@ -35,7 +35,7 @@ async function getSenderName(senderId) {
 
 
 function cleanText(value, maxLength = 100) {
-  return String(value || '').replace(/\\s+/g, ' ').trim().slice(0, maxLength);
+  return String(value || '').replace(/\s+/g, ' ').trim().slice(0, maxLength);
 }
 
 async function getGroupMessagesPreview(collectionId) {
@@ -58,12 +58,12 @@ function messageDigest(messages, nameByUser, ownId) {
     const name = message.sender_id === ownId ? 'Ты' : (nameByUser.get(message.sender_id) || 'Участник');
     const body = cleanText(message.body, 86);
     return body ? `${name}: ${body}` : '';
-  }).filter(Boolean).join('\\n').slice(0, 360) || 'Открой МЗС, чтобы посмотреть переписку.';
+  }).filter(Boolean).join('\n').slice(0, 360) || 'Открой МЗС, чтобы посмотреть переписку.';
 }
 
 function formatDate(value) {
   if (!value) return '';
-  const match = String(value).match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
   return match ? `${match[3]}.${match[2]}.${match[1]}` : cleanText(value, 16);
 }
 
@@ -91,9 +91,13 @@ function formatActivity(event, actorName, groupName) {
     action = details.personal ? 'Убрал из своей коллекции' : 'Удалил из коллекции';
   } else if (event.event_type === 'place_updated') {
     const changes = [];
-    if (details.name_changed) changes.push('изменил название');
-    if (details.location_changed) changes.push('исправил адрес');
-    action = changes.length ? changes.join(' и ') : 'изменил данные';
+    if (details.name_changed) {
+      changes.push(`название: «${cleanText(details.old_name, 48)}» → «${cleanText(details.new_name, 48)}»`);
+    }
+    if (details.location_changed) {
+      changes.push(`адрес: «${cleanText(details.old_location, 65) || 'не указан'}» → «${cleanText(details.new_location, 65) || 'не указан'}»`);
+    }
+    action = changes.length ? changes.join(' · ') : 'изменил данные';
   } else if (event.event_type === 'impression_saved') {
     const parts = [];
     if (details.rating_changed) {
@@ -172,7 +176,7 @@ export default async function handler(req, res) {
       nameByUser.set(senderId, context.senderName);
       const recentMessages = await getGroupMessagesPreview(message.collection_id);
       title = context.groupName.slice(0, 120);
-      notificationBody = messageDigest(recentMessages, nameByUser, senderId);
+      notificationBody = messageDigest(recentMessages, nameByUser, '');
       eventTag = 'mzs-chat-group-' + message.collection_id;
       body.url = '/?mzsChat=' + encodeURIComponent(message.collection_id);
       body.conversationId = 'group:' + message.collection_id;

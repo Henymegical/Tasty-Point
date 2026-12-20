@@ -2302,6 +2302,17 @@ function App() {
       };
       const scoreCount = Object.values(impressionScores).filter(score => score >= 1 && score <= 5).length;
       const hasCompleteRating = scoreCount === RATING_CATEGORIES.length;
+      const addImpressionDetails = {
+        rated: hasCompleteRating,
+        rating_changed: hasCompleteRating,
+        rating_before: null,
+        rating_after: hasCompleteRating ? impressionScores : null,
+        rating_cleared: false,
+        note_changed: Boolean(form.note?.trim()),
+        note: String(form.note || '').trim(),
+        visited_on_before: null,
+        visited_on: form.visitedOn || today()
+      };
       if (scoreCount > 0 && !hasCompleteRating) {
         notify('Для оценки заполни все четыре критерия или оставь их пустыми');
         return;
@@ -2324,7 +2335,7 @@ function App() {
           setRestaurants(nextRestaurants); setVisits(nextVisits); setRatings(nextRatings); setSelectedId(id);
           await logActivity([collection?.id], 'place_added', place, { visited: true, rated: hasCompleteRating });
           if (form.note?.trim() || hasCompleteRating) {
-            await logActivity([collection?.id], 'impression_saved', place, { rated: hasCompleteRating, visited_on: form.visitedOn || today() });
+            await logActivity([collection?.id], 'impression_saved', place, addImpressionDetails);
           }
       } else {
         const { data: place, error: placeError } = await supabase
@@ -2393,7 +2404,7 @@ function App() {
         if (form.note?.trim() || hasCompleteRating) {
           await logActivity(groupIds, 'impression_saved', {
             ...place, custom_name: form.customName?.trim() || 'Мак'
-          }, { rated: hasCompleteRating, visited_on: form.visitedOn || today() });
+          }, addImpressionDetails);
         }
       }
       setShowAdd(false); setPendingPlace(EMPTY_PLACE);
@@ -2514,7 +2525,7 @@ function App() {
     } finally {
       setBusy(false);
     }
-  }, [activeUser, isDemo, currentUser, ratingSchemaReady, saveSchemaReady, availableGroups, refreshGroup, logActivity, notify]);
+  }, [activeUser, isDemo, currentUser, visits, ratings, ratingSchemaReady, saveSchemaReady, availableGroups, refreshGroup, logActivity, notify]);
 
 
   const renamePlace = useCallback(async (place, values) => {
@@ -2565,7 +2576,14 @@ function App() {
       }
       await logActivity([collection?.id], 'place_updated',
         { ...place, custom_name: customName, address, city, region },
-        { name_changed: nameChanged, location_changed: locationChanged });
+        {
+          name_changed: nameChanged,
+          old_name: place.custom_name || place.name || 'Мак',
+          new_name: customName,
+          location_changed: locationChanged,
+          old_location: formatLocationLine(place),
+          new_location: formatLocationLine({ address, city, region })
+        });
       notify(nameChanged && locationChanged ? 'Название и адрес мака обновлены'
         : locationChanged ? 'Адрес мака обновлён' : 'Название мака обновлено');
       return true;
