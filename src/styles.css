@@ -4129,13 +4129,6 @@ body { color-scheme: dark; background: #0b0d12; }
 .stats-selected-heading b { color: #f0f0ef; font-size: 11px; }
 .stats-selected-heading small { color: #929eae; font-size: 8px; }
 .stats-selected-heading .text-button { font-size: 9px; }
-.stats-person-hint {
-  display: flex; align-items: center; gap: 9px; padding: 12px;
-  border: 1px dashed rgba(255,255,255,.11); border-radius: 12px;
-  color: #9ea8b7; font-size: 9px;
-}
-.stats-person-hint svg { flex: 0 0 auto; color: #d78c80; }
-
 /* Shortcut sheet. */
 .hotkey-list { display: grid; gap: 8px; padding: 5px 0 8px; }
 .hotkey-row { display: flex; align-items: center; gap: 12px; padding: 8px 2px; color: #c1c7d1; font-size: 10px; }
@@ -5256,10 +5249,10 @@ body { color-scheme: dark; background: #0b0d12; }
   width: 36px;
   height: 36px;
   flex: 0 0 36px;
-  border: 1px solid rgba(230,93,80,.13);
+  border: 1px solid color-mix(in srgb, var(--group-color) 38%, transparent);
   border-radius: 11px;
-  background: rgba(230,93,80,.1) !important;
-  color: #f39b90 !important;
+  background: color-mix(in srgb, var(--group-color) 15%, #171d27) !important;
+  color: var(--group-color) !important;
 }
 .redesigned-app .group-manager-copy b {
   color: #f2f3f6 !important;

@@ -427,7 +427,7 @@ function GroupManager({ groups, current, groupColors = {}, displayName, onSwitch
             const color = groupColors[group.id] || getGroupColor(group.id);
             return <div className="group-manager-row" key={group.id}>
               <button className={'group-manager-item ' + (current?.id === group.id ? 'active' : '')} style={{ '--group-color': color }} onClick={() => onSwitch(group.id)}>
-                <span className="group-manager-icon" style={{ color, backgroundColor: color + '22' }}><Users size={17} /></span>
+                <span className="group-manager-icon" style={{ '--group-color': color }}><Users size={17} /></span>
                 <span className="group-manager-copy"><b>{group.name}</b><small>{current?.id === group.id ? 'Открыта сейчас' : 'Переключиться на группу'}</small></span>
                 {current?.id === group.id ? <Check size={17} /> : <ChevronRight size={17} />}
               </button>
@@ -1211,7 +1211,7 @@ function InsightsModal({
           <div className="insight-stat-card"><small>Любимый город</small><b className="insight-stat-text">{topCity}</b><span>по числу посещений</span></div>
           <div className="insight-stat-card"><small>Лучший мак</small><b className="insight-stat-text">{bestPersonal?.place?.custom_name || bestPersonal?.place?.name || '—'}</b><span>{bestPersonal ? score(bestPersonal.score) + ' / 5' : 'пока без оценок'}</span></div>
         </div>
-      </> : <div className="stats-person-hint"><Users size={18}/><span>Нажми на аватар участника, чтобы открыть его личную статистику.</span></div>}
+      </> : null}
     </div> : <div className="insights-content activity-content">
       {!activityReady ? <div className="insight-empty"><Activity size={22}/><b>История пока не подключена</b>
         <p>Чтобы сохранять события, один раз выполни файл <code>supabase/migrate-v12.sql</code> в SQL Editor Supabase. Существующие посещения и оценки сохранятся.</p>

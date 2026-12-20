@@ -38,29 +38,6 @@ function cleanText(value, maxLength = 100) {
   return String(value || '').replace(/\s+/g, ' ').trim().slice(0, maxLength);
 }
 
-async function getGroupMessagesPreview(collectionId) {
-  return asRows(await adminRequest(
-    'group_messages?select=sender_id,body,created_at&collection_id=eq.' +
-    encodeURIComponent(collectionId) + '&order=created_at.desc&limit=4'
-  ));
-}
-
-async function getDirectMessagesPreview(senderId, recipientId) {
-  const filter = `and(sender_id.eq.${senderId},recipient_id.eq.${recipientId}),and(sender_id.eq.${recipientId},recipient_id.eq.${senderId})`;
-  return asRows(await adminRequest(
-    'direct_messages?select=sender_id,body,created_at&or=(' + encodeURIComponent(filter) +
-    ')&order=created_at.desc&limit=4'
-  ));
-}
-
-function messageDigest(messages, nameByUser, ownId) {
-  return messages.slice().reverse().map(message => {
-    const name = message.sender_id === ownId ? 'Ты' : (nameByUser.get(message.sender_id) || 'Участник');
-    const body = cleanText(message.body, 86);
-    return body ? `${name}: ${body}` : '';
-  }).filter(Boolean).join('\n').slice(0, 360) || 'Открой МЗС, чтобы посмотреть переписку.';
-}
-
 function formatDate(value) {
   if (!value) return '';
   const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -169,14 +146,8 @@ export default async function handler(req, res) {
       ));
       recipientIds = memberRows.map(member => member.user_id).filter(Boolean);
       const context = await getGroupContext(message.collection_id, senderId);
-      const roster = await asRows(await adminRequest(
-        'members?select=user_id,display_name&collection_id=eq.' + encodeURIComponent(message.collection_id)
-      ));
-      const nameByUser = new Map(roster.map(member => [member.user_id, cleanText(member.display_name || 'Участник', 40)]));
-      nameByUser.set(senderId, context.senderName);
-      const recentMessages = await getGroupMessagesPreview(message.collection_id);
       title = context.groupName.slice(0, 120);
-      notificationBody = messageDigest(recentMessages, nameByUser, '');
+      notificationBody = `${context.senderName}: ${cleanText(message.body, 320) || 'Отправил сообщение.'}`;
       eventTag = 'mzs-chat-group-' + message.collection_id;
       body.url = '/?mzsChat=' + encodeURIComponent(message.collection_id);
       body.conversationId = 'group:' + message.collection_id;
@@ -194,17 +165,8 @@ export default async function handler(req, res) {
       }
       recipientIds = [message.recipient_id];
       const senderName = await getSenderName(senderId);
-      const [recentMessages, roster] = await Promise.all([
-        getDirectMessagesPreview(senderId, message.recipient_id),
-        asRows(await adminRequest(
-          'members?select=user_id,display_name&user_id=in.(' +
-          [senderId, message.recipient_id].join(',') + ')'
-        ))
-      ]);
-      const nameByUser = new Map(roster.map(member => [member.user_id, cleanText(member.display_name || 'Участник', 40)]));
-      nameByUser.set(senderId, senderName);
       title = `Диалог · ${senderName}`.slice(0, 120);
-      notificationBody = messageDigest(recentMessages, nameByUser, message.recipient_id);
+      notificationBody = `${senderName}: ${cleanText(message.body, 320) || 'Отправил сообщение.'}`;
       eventTag = 'mzs-chat-direct-' + [senderId, message.recipient_id].sort().join('-');
       body.url = '/?mzsDirect=' + encodeURIComponent(senderId);
       body.conversationId = 'direct:' + [senderId, message.recipient_id].sort().join(':');
