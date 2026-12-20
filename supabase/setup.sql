@@ -157,6 +157,8 @@ create table if not exists public.push_subscriptions (
   user_id uuid not null references auth.users(id) on delete cascade,
   endpoint text not null unique,
   subscription jsonb not null,
+  messages_enabled boolean not null default true,
+  activity_enabled boolean not null default false,
   created_at timestamptz not null default now()
 );
 create index if not exists push_subscriptions_user_idx on public.push_subscriptions(user_id);

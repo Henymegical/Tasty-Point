@@ -8,7 +8,9 @@ export default async function handler(req, res) {
   try {
     const userId = await authenticateRequest(req);
     if (!userId) return res.status(401).json({ error: 'Нужно войти в аккаунт.' });
-    const subscription = readJsonBody(req).subscription;
+    const body = readJsonBody(req);
+    const subscription = body.subscription;
+    const preferences = body.preferences || {};
     const endpoint = String(subscription?.endpoint || '');
     if (!endpoint.startsWith('https://') || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
       return res.status(400).json({ error: 'Некорректная push-подписка устройства.' });
@@ -16,7 +18,11 @@ export default async function handler(req, res) {
     const response = await adminRequest('push_subscriptions?on_conflict=endpoint', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify({ user_id: userId, endpoint, subscription })
+      body: JSON.stringify({
+        user_id: userId, endpoint, subscription,
+        messages_enabled: preferences.messagesEnabled !== false,
+        activity_enabled: preferences.activityEnabled === true
+      })
     });
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
