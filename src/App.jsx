@@ -1754,6 +1754,10 @@ function App() {
 
   return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open')}
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
+    <header className="topbar brand-only" aria-label="Мака за строчество">
+      <div className="brand-wordmark"><b>Мака за строчество</b></div>
+    </header>
+    <div className="app-body">
     <aside className="nav-rail" aria-label="Навигация МЗС">
       <div className="nav-rail-brand"><FriesMark small /></div>
       <button className="nav-rail-action nav-rail-group" type="button"
@@ -1868,6 +1872,7 @@ function App() {
         </div>
       </section>
     </main>
+    </div>
 
     {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => { setShowAdd(false); setEditingPlace(null); }}
       onPick={startMapPick} onSave={handleAddPlace} />}
