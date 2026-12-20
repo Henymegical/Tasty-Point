@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, Bell, CalendarDays, Check,
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink, Star,
-  Filter, Flame, Heart, Info, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
+  Filter, Flame, Heart, Info, ImagePlus, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
   MessageCircle, MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Reply, Search, Send, Settings2, Share2,
   ShieldCheck, SlidersHorizontal, Pencil, RotateCcw, Sparkles, Store, Trash2, TrendingUp, User, UserRound,
   Users, X, LoaderCircle, Maximize2, Minimize2
@@ -139,6 +139,52 @@ async function compressAvatar(file) {
   if (!dataUrl.startsWith('data:image/webp')) dataUrl = canvas.toDataURL('image/jpeg', 0.84);
   if (dataUrl.length > 950000) throw new Error('Не получилось сжать фото. Выбери другое изображение.');
   return dataUrl;
+}
+
+const PLACE_IMAGE_LIMIT = 12 * 1024;
+
+async function compressPlaceCardImage(file) {
+  if (!file || !/^image\/(jpeg|png|webp|avif)$/.test(file.type || '')) {
+    throw new Error('Выбери изображение JPG, PNG, WebP или AVIF.');
+  }
+  if (file.size > 20 * 1024 * 1024) throw new Error('Исходное изображение должно быть меньше 20 МБ.');
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); }
+  catch { throw new Error('Не удалось открыть это изображение. Попробуй другой файл.'); }
+  const targets = [
+    { width: 160, height: 108, quality: 0.42 },
+    { width: 144, height: 96, quality: 0.34 },
+    { width: 128, height: 88, quality: 0.28 },
+    { width: 112, height: 76, quality: 0.22 },
+    { width: 96, height: 64, quality: 0.16 }
+  ];
+  let best = null;
+  try {
+    for (const target of targets) {
+      const canvas = document.createElement('canvas');
+      canvas.width = target.width;
+      canvas.height = target.height;
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('Браузер не смог обработать изображение.');
+      context.fillStyle = '#11151d';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
+      const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height);
+      const drawWidth = bitmap.width * scale;
+      const drawHeight = bitmap.height * scale;
+      context.drawImage(bitmap, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', target.quality));
+      if (!blob || blob.type !== 'image/webp') continue;
+      if (!best || blob.size < best.size) best = blob;
+      if (blob.size <= 8 * 1024) return blob;
+      if (blob.size <= PLACE_IMAGE_LIMIT) best = blob;
+    }
+  } finally {
+    bitmap.close?.();
+  }
+  if (best && best.size <= PLACE_IMAGE_LIMIT) return best;
+  throw new Error('Фото не удалось сжать до 12 КБ. Попробуй менее детальное изображение.');
 }
 
 async function persistAvatar(userId, dataUrl, previousPath = null) {
@@ -578,7 +624,9 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
 
 function PlaceDetails({
   place, visits, ratings, ratingSchemaReady, members, currentUser,
-  onSaveImpression, onClose, onDelete, onRename, onShareToGroup, busy
+  placeImages = [], placeImagesSchemaReady = true, isDemo = false,
+  onSaveImpression, onSavePlaceImage, onDeletePlaceImage,
+  onClose, onDelete, onRename, onShareToGroup, busy
 }) {
   const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
   const placeRatings = ratings.filter(rating => rating.restaurant_id === place.id);
@@ -600,6 +648,9 @@ function PlaceDetails({
     clearRating: false
   }));
   const [editingDetails, setEditingDetails] = useState(false);
+  const [placePhotoBusy, setPlacePhotoBusy] = useState(false);
+  const [placePhotoError, setPlacePhotoError] = useState('');
+  const placePhotoInputRef = useRef(null);
   const [nameDraft, setNameDraft] = useState(place.custom_name || 'Мак');
   const [locationDraft, setLocationDraft] = useState(formatLocationLine(place));
   const osmUrl = getOsmUrl(place);
@@ -621,6 +672,37 @@ function PlaceDetails({
     });
   }, [place.id, place.custom_name, place.address, place.city, place.region, myVisit?.id, myVisit?.visited_on, myVisit?.note,
       myRating?.updated_at, myRating?.room, myRating?.location, myRating?.food, myRating?.vibe]);
+
+  async function handlePlacePhotoChange(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setPlacePhotoBusy(true);
+    setPlacePhotoError('');
+    try {
+      const blob = await compressPlaceCardImage(file);
+      const saved = await onSavePlaceImage?.(place, blob);
+      if (!saved) throw new Error('Не удалось сохранить фото.');
+    } catch (error) {
+      setPlacePhotoError(error.message || 'Не удалось обработать изображение.');
+    } finally {
+      setPlacePhotoBusy(false);
+    }
+  }
+
+  async function removeMyPlacePhoto() {
+    if (placePhotoBusy) return;
+    setPlacePhotoBusy(true);
+    setPlacePhotoError('');
+    try {
+      const removed = await onDeletePlaceImage?.(place);
+      if (!removed) throw new Error('Не удалось удалить фото.');
+    } catch (error) {
+      setPlacePhotoError(error.message || 'Не удалось удалить фото.');
+    } finally {
+      setPlacePhotoBusy(false);
+    }
+  }
 
   function beginEditDetails() {
     setNameDraft(place.custom_name || 'Мак');
@@ -664,8 +746,26 @@ function PlaceDetails({
 
   const impressionPersonCard = (member, visit, rating, isMe) => {
     const average = getRatingAverage(rating);
+    const photo = placeImages.find(image => image.restaurant_id === place.id && image.user_id === member?.user_id);
     return (
       <div className={cx('rating-person-card', isMe ? 'mine' : 'friend')}>
+        {(isMe || photo?.image_url) && <div className={cx('rating-person-photo-area', photo?.image_url && 'has-photo')}>
+          {photo?.image_url
+            ? <img className="rating-person-photo" src={photo.image_url} alt={'Фото впечатления · ' + (member?.display_name || (isMe ? 'Ты' : 'Участник'))} loading="lazy"/>
+            : <div className="rating-person-photo-empty"><ImagePlus size={19}/><span><b>Фото впечатления</b><small>Автосжатие до 8–12 КБ</small></span></div>}
+          {isMe && !isDemo && placeImagesSchemaReady && <div className="rating-person-photo-actions">
+            <button type="button" title={photo?.image_url ? 'Заменить фото' : 'Добавить фото'} aria-label={photo?.image_url ? 'Заменить фото' : 'Добавить фото'}
+              onClick={() => placePhotoInputRef.current?.click()} disabled={placePhotoBusy}><Pencil size={13}/></button>
+            {photo?.image_url && <button type="button" title="Удалить фото" aria-label="Удалить фото"
+              onClick={removeMyPlacePhoto} disabled={placePhotoBusy}><Trash2 size={13}/></button>}
+          </div>}
+          {isMe && !isDemo && <input ref={placePhotoInputRef} className="rating-person-photo-input"
+            type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={handlePlacePhotoChange}/>}
+          {isMe && placePhotoBusy && <span className="rating-person-photo-loading"><LoaderCircle size={13} className="spin"/> Сжимаю и сохраняю</span>}
+          {isMe && placePhotoError && <small className="rating-person-photo-error">{placePhotoError}</small>}
+          {isMe && !placeImagesSchemaReady && <small className="rating-person-photo-error">Для фото выполни supabase/migrate-v23.sql.</small>}
+          {isMe && isDemo && <small className="rating-person-photo-error">Фото доступно после входа в аккаунт.</small>}
+        </div>}
         <div className="rating-person-head">
           <ProfileAvatar member={member} className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')} role={isMe ? 'mine' : 'friend'} fallback={isMe ? 'Я' : 'Друг'} />
           <div className="rating-person-title">
@@ -1734,6 +1834,8 @@ function App() {
   const [restaurants, setRestaurants] = useState([]);
   const [visits, setVisits] = useState([]);
   const [ratings, setRatings] = useState([]);
+  const [placeCardImages, setPlaceCardImages] = useState([]);
+  const [placeCardImagesSchemaReady, setPlaceCardImagesSchemaReady] = useState(true);
   const [ratingSchemaReady, setRatingSchemaReady] = useState(true);
   const [saveSchemaReady, setSaveSchemaReady] = useState(true);
   const [activitySchemaReady, setActivitySchemaReady] = useState(true);
@@ -2101,6 +2203,7 @@ function App() {
     if (!memberships?.length) {
       setAvailableGroups([]); setGroupColors({});
       setCollection(null); setMembers([]); setProfileDirectoryMembers([]); setRestaurants([]); setVisits([]); setRatings([]);
+      setPlaceCardImages([]); setPlaceCardImagesSchemaReady(true);
       setActivityEvents([]); setSaveSchemaReady(true); setActivitySchemaReady(true);
       setNeedsGroup(true); setBooting(false);
       localStorage.removeItem('our-macs-current-collection');
@@ -2223,6 +2326,27 @@ function App() {
       custom_name: row.custom_name || 'Мак'
     })).filter(place => place.id);
     const placeIds = placeRows.map(place => place.id);
+    let placeImageRows = [];
+    let placeImagesAvailable = true;
+    if (placeIds.length && memberRowsSafe.length) {
+      const imageResult = await supabase.from('place_card_images')
+        .select('restaurant_id,user_id,storage_path,byte_size,updated_at')
+        .in('restaurant_id', placeIds).in('user_id', memberRowsSafe.map(member => member.user_id));
+      if (imageResult.error) {
+        if (/place_card_images|schema cache|does not exist|relation/i.test(imageResult.error.message || '')) placeImagesAvailable = false;
+        else throw imageResult.error;
+      } else {
+        const imageRows = imageResult.data || [];
+        if (imageRows.length) {
+          const { data: signedRows, error: signedError } = await supabase.storage.from('place-card-images')
+            .createSignedUrls(imageRows.map(image => image.storage_path), 604800);
+          const signedByPath = new Map((signedRows || []).map(item => [item.path, item.signedUrl || null]));
+          placeImageRows = imageRows.map(image => ({
+            ...image, image_url: signedError ? null : signedByPath.get(image.storage_path) || null
+          }));
+        }
+      }
+    }
     let visitRows = [];
     let ratingRows = [];
     let ratingsAvailable = true;
@@ -2257,6 +2381,8 @@ function App() {
     setRestaurants(placeRows);
     setVisits(visitRows);
     setRatings(ratingRows);
+    setPlaceCardImages(placeImageRows);
+    setPlaceCardImagesSchemaReady(placeImagesAvailable);
     setRatingSchemaReady(ratingsAvailable);
     setSaveSchemaReady(savesAvailable);
     setActivitySchemaReady(activityAvailable);
@@ -2492,6 +2618,70 @@ function App() {
     } catch (error) { notify(error.message || 'Не удалось удалить сообщение'); return false; }
     finally { setChatBusy(false); }
   }, [collection?.id, chatTargetUserId, chatMode, currentUser?.id, isDemo, chatSchemaReady, notify, sendChatPush]);
+
+  const savePlaceCardImage = useCallback(async (place, blob) => {
+    if (isDemo || !currentUser?.id || !place?.id || !blob) {
+      notify('Для загрузки фото войди в аккаунт.');
+      return false;
+    }
+    if (!placeCardImagesSchemaReady) {
+      notify('Сначала выполни supabase/migrate-v23.sql в Supabase SQL Editor.');
+      return false;
+    }
+    if (blob.type !== 'image/webp' || blob.size > PLACE_IMAGE_LIMIT) {
+      notify('Фото должно быть WebP размером не больше 12 КБ.');
+      return false;
+    }
+    const path = place.id + '/' + currentUser.id + '.webp';
+    const previous = placeCardImages.find(image => image.restaurant_id === place.id && image.user_id === currentUser.id);
+    const nextRow = { restaurant_id: place.id, user_id: currentUser.id, storage_path: path, byte_size: blob.size, updated_at: new Date().toISOString() };
+    const { error: metadataError } = await supabase.from('place_card_images').upsert(nextRow, { onConflict: 'restaurant_id,user_id' });
+    if (metadataError) {
+      notify(metadataError.message || 'Не удалось сохранить запись фотографии.');
+      return false;
+    }
+    const { error: uploadError } = await supabase.storage.from('place-card-images').upload(path, blob, {
+      contentType: 'image/webp', cacheControl: '31536000', upsert: true
+    });
+    if (uploadError) {
+      if (previous) {
+        const { image_url, ...restoreRow } = previous;
+        await supabase.from('place_card_images').upsert(restoreRow, { onConflict: 'restaurant_id,user_id' });
+      } else {
+        await supabase.from('place_card_images').delete().eq('restaurant_id', place.id).eq('user_id', currentUser.id);
+      }
+      notify(uploadError.message || 'Не удалось загрузить фото.');
+      return false;
+    }
+    const { data: signed, error: signedError } = await supabase.storage.from('place-card-images').createSignedUrl(path, 604800);
+    const savedRow = { ...nextRow, image_url: signedError ? null : signed?.signedUrl || null };
+    setPlaceCardImages(old => [
+      ...old.filter(image => !(image.restaurant_id === place.id && image.user_id === currentUser.id)),
+      savedRow
+    ]);
+    notify('Фото сохранено · ' + (blob.size / 1024).toFixed(1).replace('.', ',') + ' КБ');
+    return true;
+  }, [currentUser?.id, isDemo, placeCardImages, placeCardImagesSchemaReady, notify]);
+
+  const deletePlaceCardImage = useCallback(async place => {
+    if (isDemo || !currentUser?.id || !place?.id) return false;
+    const image = placeCardImages.find(item => item.restaurant_id === place.id && item.user_id === currentUser.id);
+    if (!image) return true;
+    const { error: storageError } = await supabase.storage.from('place-card-images').remove([image.storage_path]);
+    if (storageError) {
+      notify(storageError.message || 'Не удалось удалить файл фотографии.');
+      return false;
+    }
+    const { error: metadataError } = await supabase.from('place_card_images').delete()
+      .eq('restaurant_id', place.id).eq('user_id', currentUser.id);
+    if (metadataError) {
+      notify(metadataError.message || 'Файл удалён, но запись фотографии не обновилась.');
+      return false;
+    }
+    setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+    notify('Фото удалено');
+    return true;
+  }, [currentUser?.id, isDemo, placeCardImages, notify]);
 
   const logActivity = useCallback(async (groupIds, eventType, place, details = {}) => {
     const ids = [...new Set((groupIds || []).filter(Boolean))];
@@ -3608,6 +3798,8 @@ function App() {
               onPointerDown={event => beginMobileSheetDrag(event, 'detail')} onPointerUp={finishMobileSheetDrag}
               onPointerCancel={cancelMobileSheetDrag} onClick={() => setSelectedId(null)}><span /></button>
             <PlaceDetails place={selectedPlace} visits={visits} ratings={ratings} ratingSchemaReady={ratingSchemaReady}
+              placeImages={placeCardImages} placeImagesSchemaReady={placeCardImagesSchemaReady} isDemo={isDemo}
+              onSavePlaceImage={savePlaceCardImage} onDeletePlaceImage={deletePlaceCardImage}
               members={members} currentUser={activeUser} onSaveImpression={saveImpression}
               onClose={() => setSelectedId(null)} onDelete={setDeletePlace}
               onShareToGroup={sharePlaceFromDetails}

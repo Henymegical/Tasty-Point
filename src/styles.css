@@ -6359,3 +6359,37 @@ body { color-scheme: dark; background: #0b0d12; }
   color:#e0e4ea; font-size:9px; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere;
 }
 .redesigned-app .activity-event-message::first-line { color:#f0b6a8; font-weight:800; }
+
+
+/* One private, tiny photo per member and saved mac. */
+.redesigned-app .rating-person-photo-area {
+  position:relative; display:flex; align-items:center; gap:10px; min-height:62px;
+  margin:0 0 8px 31px; padding:7px; border:1px solid rgba(255,255,255,.075);
+  border-radius:9px; background:linear-gradient(120deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+}
+.redesigned-app .rating-person-photo {
+  display:block; width:112px; height:76px; flex:0 0 112px; object-fit:cover;
+  border-radius:7px; background:#10141b;
+}
+.redesigned-app .rating-person-photo-empty { display:flex; align-items:center; gap:9px; min-width:0; color:#9eacbe; }
+.redesigned-app .rating-person-photo-empty > svg { color:#df8f82; flex:0 0 auto; }
+.redesigned-app .rating-person-photo-empty > span { display:grid; gap:3px; }
+.redesigned-app .rating-person-photo-empty b { color:#e5e8ed; font-size:8px; }
+.redesigned-app .rating-person-photo-empty small { color:#8491a2; font-size:7px; }
+.redesigned-app .rating-person-photo-actions { display:flex; gap:5px; margin-left:auto; flex:0 0 auto; }
+.redesigned-app .rating-person-photo-actions button {
+  width:28px; height:28px; display:grid; place-items:center; border:1px solid rgba(255,255,255,.09);
+  border-radius:8px; color:#b9c2ce; background:rgba(255,255,255,.035); cursor:pointer;
+}
+.redesigned-app .rating-person-photo-actions button:hover { color:#f1b0a4; border-color:rgba(231,126,112,.35); background:rgba(231,126,112,.1); }
+.redesigned-app .rating-person-photo-actions button:disabled { opacity:.45; cursor:wait; }
+.redesigned-app .rating-person-photo-input { display:none; }
+.redesigned-app .rating-person-photo-loading,
+.redesigned-app .rating-person-photo-error { position:absolute; left:8px; bottom:-17px; display:flex; align-items:center; gap:4px; color:#e0a196; font-size:7px; }
+.redesigned-app .rating-person-photo-error { color:#e99a8d; }
+.redesigned-app .rating-person-photo-area:has(.rating-person-photo-error),
+.redesigned-app .rating-person-photo-area:has(.rating-person-photo-loading) { margin-bottom:23px; }
+@media (max-width:760px) {
+  .redesigned-app .rating-person-photo-area { margin-left:28px; }
+  .redesigned-app .rating-person-photo { width:104px; height:70px; flex-basis:104px; }
+}
