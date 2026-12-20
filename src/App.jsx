@@ -1077,7 +1077,9 @@ function SettingsModal({
   const currentColor = member?.color_hex || getMemberColor(member?.user_id);
   const currentStatus = member?.status_text || '';
   const currentStatusEmoji = member?.status_emoji || '💬';
-  const profileCardBackground = avatarDraft || member?.avatar_url || '';
+  // Match the personal-statistics hero: the cover is the card background,
+  // while the avatar remains a separate foreground identity element.
+  const profileCardBackground = coverDraft || member?.cover_url || '';
   useEffect(() => setNameDraft(currentName), [currentName]);
   useEffect(() => setColorDraft(currentColor), [currentColor]);
   useEffect(() => setStatusDraft(currentStatus), [currentStatus]);
@@ -1153,17 +1155,19 @@ function SettingsModal({
   return <Modal title="Аккаунт" subtitle="Твой профиль и настройки" onClose={onClose}
     className="account-settings-modal" fixedHeader>
     <div className={cx('settings-profile', profileCardBackground && 'has-background')}>
-      {profileCardBackground && <div className="settings-profile-backdrop" aria-hidden="true">
-        <img src={profileCardBackground} alt="" draggable="false"/>
-      </div>}
-      {profileCardBackground && <span className="settings-profile-shade" aria-hidden="true"/>}
-      <span className="settings-avatar-wrap">
-        {avatarDraft ? <span className="profile-avatar settings-avatar"><img src={avatarDraft} alt="Предпросмотр" /></span>
-          : <ProfileAvatar member={member} className="settings-avatar" role="mine" fallback="Я" />}
-      </span>
-      <div className="settings-profile-copy">
-        <b>{member?.display_name || user?.email?.split('@')[0] || 'Мой профиль'}</b>
-        <small>{user?.email || 'Локальный предпросмотр'}</small>
+      {profileCardBackground
+        ? <img className="settings-profile-backdrop" src={profileCardBackground} alt="" draggable="false"/>
+        : <div className="settings-profile-cover-placeholder" style={{ '--profile-accent': currentColor }} aria-hidden="true"/>}
+      <div className="settings-profile-shade" aria-hidden="true"/>
+      <div className="settings-profile-heading">
+        <span className="settings-avatar-wrap">
+          {avatarDraft ? <span className="profile-avatar settings-avatar"><img src={avatarDraft} alt="Предпросмотр" /></span>
+            : <ProfileAvatar member={member} className="settings-avatar" role="mine" fallback="Я" />}
+        </span>
+        <div className="settings-profile-copy">
+          <b>{member?.display_name || user?.email?.split('@')[0] || 'Мой профиль'}</b>
+          <small>{user?.email || 'Локальный предпросмотр'}</small>
+        </div>
       </div>
     </div>
     {!isDemo && !avatarSchemaReady && <p className="settings-avatar-hint">Для аватаров сначала выполни supabase/migrate-v10.sql в SQL Editor Supabase.</p>}
@@ -1179,11 +1183,11 @@ function SettingsModal({
         {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
       </button>}
     </div>
-    {!isDemo && member?.avatar_path && <p className="settings-avatar-hint">Фото используется в аватаре и как мягкий размытый фон этой карточки. При замене предыдущий файл удаляется из хранилища.</p>}
+    {!isDemo && member?.avatar_path && <p className="settings-avatar-hint">Фото используется как аватар. Фон карточки настраивается отдельно ниже, как в личной статистике. При замене аватара прежний файл удаляется из хранилища.</p>}
 
     <section className="settings-cover-section">
       <div className="settings-section-heading">
-        <div><b>Фон профиля</b><small>Отдельная широкая обложка, которую увидят участники при открытии твоей статистики.</small></div>
+        <div><b>Фон профиля</b><small>Обложка отображается за аватаром и именем в этой карточке и в личной статистике.</small></div>
       </div>
       <div className="settings-cover-preview">
         {coverDraft

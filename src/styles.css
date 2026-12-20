@@ -7688,145 +7688,72 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 
 
-/* v30: the avatar photo softly fills the identity tile in account settings. */
+
+/* v32: the account identity card mirrors the personal-statistics profile hero. */
 .redesigned-app .account-settings-modal .settings-profile {
-  position:relative;
-  isolation:isolate;
-  min-height:112px;
-  align-items:center;
-  gap:16px;
-  padding:20px;
-  overflow:hidden;
-  border:1px solid #394252;
-  border-radius:15px;
-  background:#202733;
+  position:relative; isolation:isolate; min-height:156px; display:flex; align-items:flex-end;
+  gap:0; width:100%; margin:0; padding:0; overflow:hidden;
+  border:1px solid rgba(255,255,255,.09); border-radius:15px; background:#171c26;
+}
+.redesigned-app .account-settings-modal .settings-profile-backdrop,
+.redesigned-app .account-settings-modal .settings-profile-cover-placeholder {
+  position:absolute; z-index:0; inset:0; width:100%; height:100%;
 }
 .redesigned-app .account-settings-modal .settings-profile-backdrop {
-  position:absolute;
-  z-index:-2;
-  inset:-12px;
-  overflow:hidden;
-  pointer-events:none;
+  display:block; object-fit:cover; object-position:center 42%; opacity:.72; filter:saturate(.86);
 }
-.redesigned-app .account-settings-modal .settings-profile-backdrop img {
-  display:block;
-  width:100%;
-  height:100%;
-  object-fit:cover;
-  object-position:center 42%;
-  filter:blur(8px) brightness(.52) saturate(.82);
-  transform:scale(1.08);
+.redesigned-app .account-settings-modal .settings-profile-cover-placeholder {
+  background:
+    radial-gradient(ellipse at 82% 8%, color-mix(in srgb,var(--profile-accent) 42%,transparent), transparent 55%),
+    linear-gradient(135deg,#252b38,#121720 76%);
 }
 .redesigned-app .account-settings-modal .settings-profile-shade {
-  position:absolute;
-  z-index:-1;
-  inset:0;
-  pointer-events:none;
+  position:absolute; z-index:1; inset:0; pointer-events:none;
   background:
-    linear-gradient(105deg,rgba(13,17,25,.58) 0%,rgba(17,22,32,.72) 58%,rgba(17,22,32,.82) 100%),
-    linear-gradient(0deg,rgba(10,14,21,.28),transparent 65%);
+    linear-gradient(0deg,rgba(10,13,19,.97),rgba(10,13,19,.62) 43%,rgba(10,13,19,.08) 100%),
+    linear-gradient(90deg,rgba(10,13,19,.48),transparent 78%);
 }
-.redesigned-app .account-settings-modal .settings-profile.has-background {
-  border-color:rgba(195,207,225,.2);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 22px rgba(0,0,0,.14);
-}
-.redesigned-app .account-settings-modal .settings-avatar-wrap,
-.redesigned-app .account-settings-modal .settings-profile-copy {
-  position:relative;
-  z-index:1;
-}
-.redesigned-app .account-settings-modal .settings-avatar {
-  width:60px;
-  height:60px;
-  flex:0 0 60px;
-  border:2px solid rgba(255,255,255,.72);
-  box-shadow:0 3px 14px rgba(0,0,0,.3);
-}
-.redesigned-app .account-settings-modal .settings-profile-copy {
-  gap:5px;
-}
-.redesigned-app .account-settings-modal .settings-profile-copy b {
-  color:#fff;
-  font-size:15px;
-  font-weight:800;
-  text-shadow:0 1px 6px rgba(0,0,0,.28);
-}
-.redesigned-app .account-settings-modal .settings-profile-copy small {
-  color:rgba(245,248,252,.82);
-  font-size:11px;
-  line-height:1.4;
-  text-shadow:0 1px 5px rgba(0,0,0,.35);
-  overflow-wrap:anywhere;
-}
-@media (max-width:760px) {
-  .redesigned-app .account-settings-modal .settings-profile {
-    min-height:104px;
-    gap:13px;
-    padding:16px;
-  }
-  .redesigned-app .account-settings-modal .settings-avatar {
-    width:55px;
-    height:55px;
-    flex-basis:55px;
-  }
-}
-
-
-/* v31: make the account identity tile square and improve rating text legibility. */
-.redesigned-app .account-settings-modal .settings-profile {
-  width:min(100%,232px);
-  aspect-ratio:1 / 1;
-  min-height:0;
-  margin:0 auto;
-  flex-direction:column;
-  justify-content:center;
-  gap:14px;
-  padding:22px;
-  text-align:center;
+.redesigned-app .account-settings-modal .settings-profile-heading {
+  position:relative; z-index:2; width:100%; display:flex; align-items:flex-end;
+  gap:12px; padding:16px; margin:0;
 }
 .redesigned-app .account-settings-modal .settings-avatar-wrap {
-  display:flex;
-  align-items:center;
-  justify-content:center;
+  position:relative; z-index:2; display:block; flex:0 0 auto;
+}
+.redesigned-app .account-settings-modal .settings-avatar {
+  width:64px; height:64px; flex:0 0 64px; border-width:2px;
+  border-color:rgba(255,255,255,.88);
+  box-shadow:0 4px 18px rgba(0,0,0,.35),0 0 0 4px rgba(255,255,255,.035);
 }
 .redesigned-app .account-settings-modal .settings-profile-copy {
-  width:100%;
-  justify-items:center;
-  gap:6px;
+  position:relative; z-index:2; min-width:0; flex:1 1 auto;
+  display:grid; justify-items:start; gap:5px; padding-bottom:3px;
+}
+.redesigned-app .account-settings-modal .settings-profile-copy b {
+  max-width:100%; overflow:hidden; color:#fff; font-size:17px; font-weight:850;
+  text-overflow:ellipsis; white-space:nowrap; text-shadow:0 2px 8px rgba(0,0,0,.45);
 }
 .redesigned-app .account-settings-modal .settings-profile-copy small {
-  max-width:100%;
-  overflow-wrap:anywhere;
-}
-.redesigned-app .place-form-modal .impression-rating-heading small {
-  color:#b5bfce;
-  font-size:11px;
-  line-height:1.4;
-  font-weight:550;
-}
-.redesigned-app .place-form-modal .rating-editor-row > span {
-  color:#d0d6df;
-  font-size:11px;
-  font-weight:750;
-}
-.redesigned-app .place-form-modal .rating-score-buttons { gap:3px; }
-.redesigned-app .place-form-modal .rating-score-buttons button {
-  width:28px;
-  height:29px;
-}
-.redesigned-app .place-form-modal .rating-score-buttons button svg {
-  width:18px;
-  height:18px;
+  max-width:100%; color:#e4e8ee; font-size:10px; line-height:1.4;
+  overflow-wrap:anywhere; text-shadow:0 1px 5px rgba(0,0,0,.55);
 }
 @media (max-width:760px) {
-  .redesigned-app .account-settings-modal .settings-profile {
-    width:min(100%,216px);
-    padding:18px;
-  }
+  .redesigned-app .account-settings-modal .settings-profile { min-height:142px; }
+  .redesigned-app .account-settings-modal .settings-profile-heading { gap:9px; padding:12px; }
+  .redesigned-app .account-settings-modal .settings-avatar { width:54px; height:54px; flex-basis:54px; }
+  .redesigned-app .account-settings-modal .settings-profile-copy b { font-size:14px; }
+}
+.redesigned-app .place-form-modal .impression-rating-heading small {
+  color:#b5bfce; font-size:11px; line-height:1.4; font-weight:550;
+}
+.redesigned-app .place-form-modal .rating-editor-row > span {
+  color:#d0d6df; font-size:11px; font-weight:750;
+}
+.redesigned-app .place-form-modal .rating-score-buttons { gap:3px; }
+.redesigned-app .place-form-modal .rating-score-buttons button { width:28px; height:29px; }
+.redesigned-app .place-form-modal .rating-score-buttons button svg { width:18px; height:18px; }
+@media (max-width:760px) {
   .redesigned-app .place-form-modal .impression-rating-heading small { font-size:10.5px; }
   .redesigned-app .place-form-modal .rating-editor-row > span { font-size:10.5px; }
-  .redesigned-app .place-form-modal .rating-score-buttons button {
-    width:25px;
-    height:27px;
-  }
+  .redesigned-app .place-form-modal .rating-score-buttons button { width:25px; height:27px; }
 }
