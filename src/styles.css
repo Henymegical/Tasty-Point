@@ -7506,3 +7506,107 @@ body { color-scheme: dark; background: #0b0d12; }
     padding:16px;
   }
 }
+
+
+/* v27: keep every v25/v26 addition inside the established dark interface. */
+.redesigned-app .place-thumb.planned {
+  background:#252c37;
+  color:#a0aaba;
+  border:1px solid #3b4655;
+}
+.redesigned-app .mzs-map-marker.planned {
+  color:#f0f2f5;
+  background:#707b8a;
+  border-color:#8994a3;
+}
+.redesigned-app .filter-dot.unvisited {
+  background:#929ead;
+  border:1px solid #4b5665;
+}
+.redesigned-app .map-filter-row {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  align-items:center;
+  gap:4px;
+  flex-wrap:nowrap;
+}
+.redesigned-app .map-filter-row button {
+  width:100%;
+  min-width:0;
+  min-height:30px;
+  flex:0 0 auto;
+  justify-content:center;
+  gap:3px;
+  padding:0 3px;
+  overflow:hidden;
+  color:#aeb7c5;
+  font-size:8px;
+  letter-spacing:-.02em;
+  white-space:nowrap;
+}
+.redesigned-app .map-filter-row button.active {
+  color:#e7eaf0;
+  background:#272e3a;
+  border-color:#3a4554;
+}
+.redesigned-app .map-filter-row button.unvisited-filter.active {
+  color:#c7cfda;
+  background:#2a303b;
+  border-color:#414c5b;
+}
+.redesigned-app .map-filter-row .filter-dot {
+  width:6px;
+  height:6px;
+  flex:0 0 6px;
+}
+.redesigned-app .visit-mark-toggle {
+  background:#222936;
+  border-color:#394352;
+}
+.redesigned-app .visit-mark-toggle b,
+.redesigned-app .place-suggestion-hint b {
+  color:#e8ebf0;
+}
+.redesigned-app .visit-mark-toggle small,
+.redesigned-app .place-suggestion-hint small {
+  color:#9aa5b4;
+}
+.redesigned-app .place-suggestion-hint {
+  color:#9aa5b4;
+  background:#232b37;
+  border-color:#394352;
+}
+.redesigned-app .settings-cover-preview {
+  background:#202733;
+  border-color:#374150;
+}
+.redesigned-app .settings-cover-placeholder {
+  color:#929dad;
+}
+
+/* Account settings modal follows the same charcoal surfaces as the rest of MЗС. */
+.redesigned-app .account-settings-modal {
+  background:#191e28;
+  border:1px solid #303846;
+}
+.redesigned-app .account-settings-modal > .modal-head {
+  background:#191e28;
+  border-bottom-color:#303846;
+  box-shadow:none;
+}
+.redesigned-app .account-settings-modal > .modal-head h3 {
+  color:#eff1f4;
+}
+.redesigned-app .account-settings-modal > .modal-head p {
+  color:#929dad;
+}
+.redesigned-app .account-settings-modal > .modal-head .icon-button {
+  color:#b8c0cc;
+  background:#242b37;
+  border:1px solid #374150;
+}
+.redesigned-app .account-settings-modal > .modal-scroll-body {
+  color:#e7eaf0;
+  background:#191e28;
+  scrollbar-color:#46505f transparent;
+}

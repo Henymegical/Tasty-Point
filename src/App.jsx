@@ -1899,8 +1899,8 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
     </div>
     <div className="stats-aggregate-kpis">
       <div className="stats-aggregate-kpi featured"><small>Маков в карте</small><strong>{restaurants.length}</strong><span>сохранено</span></div>
-      <div className="stats-aggregate-kpi"><small>Посещений</small><strong>{visits.length}</strong><span>всего отметок</span></div>
-      <div className="stats-aggregate-kpi"><small>Мест посещено</small><strong>{visitedCount}</strong><span>уникальных маков</span></div>
+      <div className="stats-aggregate-kpi"><small>Отметок посещения</small><strong>{visits.length}</strong><span>по всем участникам</span></div>
+      <div className="stats-aggregate-kpi"><small>Уникальных мест</small><strong>{visitedCount}</strong><span>каждый мак считается один раз</span></div>
       <div className="stats-aggregate-kpi"><small>Средняя оценка</small><strong>{score(average)}<em>/ 5</em></strong><span>{ratedCount} оценённых мест</span></div>
     </div>
     <div className="stats-aggregate-chart-grid">
@@ -1915,7 +1915,6 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
       <div className="stats-aggregate-card stats-aggregate-rating-card">
         <div className="stats-aggregate-card-head">
           <b>Оценки участников</b>
-          <small>Каждая оценка — один отзыв одного человека. Среднее четырёх критериев округляется до целой звезды.</small>
         </div>
         {totalRatedReviews ? <div className="stats-aggregate-distribution">
           {distribution.map((count,index)=><div className="stats-aggregate-distribution-row" key={index}>
@@ -4080,11 +4079,11 @@ function App() {
           </button>}
         </div>
         <div className="map-filter-row">
-          <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Все <span>{restaurants.length}</span></button>
+          <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Все</button>
           <button className={filter === 'mine' ? 'active mine-filter' : ''} onClick={() => setFilter(filter === 'mine' ? 'all' : 'mine')}><i className="filter-dot mine" style={{ backgroundColor: currentUserColor }} />Мои</button>
-          <button className={filter === 'friend' ? 'active friend-filter' : ''} onClick={() => setFilter(filter === 'friend' ? 'all' : 'friend')}><i className="filter-dot friend" style={{ backgroundColor: friendUserColor }} />Друга</button>
+          <button className={filter === 'friend' ? 'active friend-filter' : ''} onClick={() => setFilter(filter === 'friend' ? 'all' : 'friend')}><i className="filter-dot friend" style={{ backgroundColor: friendUserColor }} />Друг</button>
           <button className={filter === 'both' ? 'active both-filter' : ''} onClick={() => setFilter(filter === 'both' ? 'all' : 'both')}><i className="filter-dot both" />Общие</button>
-          <button className={filter === 'unvisited' ? 'active unvisited-filter' : ''} onClick={() => setFilter(filter === 'unvisited' ? 'all' : 'unvisited')}><i className="filter-dot unvisited" />Не посещал</button>
+          <button className={filter === 'unvisited' ? 'active unvisited-filter' : ''} onClick={() => setFilter(filter === 'unvisited' ? 'all' : 'unvisited')} aria-label="Не посещал" title="Не посещал"><i className="filter-dot unvisited" />Без визита</button>
         </div>
         <label className="rating-filter-row">
           <Star size={14}/>
