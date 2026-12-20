@@ -915,11 +915,6 @@ button, input, textarea, select { font-family: inherit; }
 .redesigned-app .button.ghost { background: transparent; color: #7a8490; }
 .redesigned-app .button.danger { border-radius: 9px; }
 .place-form-simple { gap: 13px; }
-.place-form-brand { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 11px; background: #fff8f2; }
-.place-form-brand .fries-mark { width: 30px; height: 30px; border-radius: 8px; background: #e98235; }
-.place-form-brand > div:last-child { display: grid; gap: 3px; }
-.place-form-brand b { color: #3b434e; font-size: 11px; }
-.place-form-brand small { color: #969faa; font-size: 8px; }
 .address-search-row {
   min-height: 43px; display: flex; align-items: center; gap: 9px;
   padding: 0 6px 0 11px; border: 1px solid #e3e7eb; border-radius: 9px;
@@ -1438,10 +1433,6 @@ button, input, textarea, select { font-family: inherit; }
 .fries-mark.mzs-mark.small { width: 27px; height: 27px; transform: none; }
 .fries-mark.mzs-mark.small .mzs-letters { font-size: 16px; }
 .auth-logo .mzs-mark, .setup-brand .mzs-mark, .mobile-auth-logo .mzs-mark,
-.place-form-brand .mzs-mark {
-  background: #111217 !important; border: 1px solid rgba(255,255,255,.16);
-}
-.place-form-brand .mzs-mark { border-color: #e4e6ea; }
 .redesigned-app .brand-mark { background: transparent; }
 .redesigned-app .brand { min-width: 230px; gap: 11px; }
 .redesigned-app .brand-name { display: grid; gap: 0; color: #f7f5f0; line-height: 1; letter-spacing: 0; }
@@ -1636,9 +1627,6 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .button.ghost { background: transparent; color: #aeb5c0; border-color: #3a4351; }
 .redesigned-app .button.secondary { color: #dce0e6; background: #232a35; border-color: #3a4351; }
 .redesigned-app .button.secondary:hover { background: #2d3542; }
-.redesigned-app .place-form-brand { background: #202633; border: 1px solid #303a49; }
-.redesigned-app .place-form-brand b { color: #f0efec; }
-.redesigned-app .place-form-brand small { color: #9ca5b2; }
 .redesigned-app .address-search-row { background: #10141c; border-color: #3a4351; color: #a4acb9; }
 .redesigned-app .address-search-row:focus-within { background: #151a24; border-color: #b66f68; }
 .redesigned-app .address-search-row input { color: #f1f0ed; }
@@ -2945,4 +2933,18 @@ body { color-scheme: dark; background: #0b0d12; }
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   box-shadow: none !important;
+}
+
+
+/* Slightly larger brand mark on desktop; mobile dimensions stay unchanged. */
+@media (min-width: 761px) {
+  .redesigned-app .brand-mark {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+  }
+  .redesigned-app .brand-mark .mzs-mark.small {
+    width: 35px !important;
+    height: 35px !important;
+  }
 }

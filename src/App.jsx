@@ -205,7 +205,6 @@ function AuthScreen() {
       <div className="auth-glow" />
       <div className="auth-logo"><FriesMark /><span>Мака за строчество</span></div>
       <div className="auth-copy">
-        <div className="eyebrow"><span className="eyebrow-dot" /> ВАША ОБЩАЯ КАРТА ПРИКЛЮЧЕНИЙ</div>
         <h1>Сколько маков<br /><em>вы уже собрали?</em></h1>
         <p>Одна карта для вас двоих. Сохраняйте любимые места и впечатления о поездках.</p>
       </div>
@@ -456,7 +455,6 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
 
   return <Modal title={initial?.id ? 'Изменить место' : 'Добавить мак'} subtitle="Один адрес — одна точка на вашей общей карте." onClose={onClose}>
     <form className="place-form place-form-simple" onSubmit={submit}>
-      <div className="place-form-brand"><FriesMark small /><div><b>Добавляем мак</b><small>Название и адрес в вашей группе</small></div></div>
 
       <label className="place-custom-name-field">Название мака в этой группе
         <input type="text" value={form.customName || 'Мак'} onChange={event => set('customName', event.target.value)} maxLength={40} placeholder="Например, Мак на Невском" />
