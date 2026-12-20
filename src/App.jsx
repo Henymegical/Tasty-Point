@@ -2337,11 +2337,19 @@ function App() {
     loadAllGroupInsights();
   }, [showInsights, isDemo, allGroupInsights, allGroupInsightsLoading, availableGroups.length, loadAllGroupInsights]);
 
-  const markConversationRead = useCallback(async conversationKey => {
-    if (!conversationKey || !currentUser?.id || isDemo || !chatReadSchemaReady) return;
+  const readCursorRef = useRef({});
+  const markConversationRead = useCallback(async (conversationKey, readThroughAt) => {
+    if (!conversationKey || !readThroughAt || !currentUser?.id || isDemo || !chatReadSchemaReady) return;
+    const timestamp = String(readThroughAt);
+    const previous = readCursorRef.current[conversationKey];
+    if (previous && previous >= timestamp) return;
     try {
-      const { error } = await supabase.rpc('mark_chat_read', { p_conversation_key: conversationKey });
+      const { error } = await supabase.rpc('mark_chat_read_through', {
+        p_conversation_key: conversationKey,
+        p_read_through_at: timestamp
+      });
       if (error) throw error;
+      readCursorRef.current[conversationKey] = timestamp;
       const notificationTag = conversationKey.startsWith('group:')
         ? 'mzs-chat-group-' + conversationKey.slice(6)
         : 'mzs-chat-direct-' + [currentUser.id, conversationKey.slice(7)].sort().join('-');
@@ -2351,8 +2359,9 @@ function App() {
         existing.forEach(notification => notification.close());
       }
     } catch (error) {
-      if (/mark_chat_read|chat_read_states|schema cache|does not exist/i.test(error?.message || '')) {
+      if (/mark_chat_read_through|chat_read_states|schema cache|does not exist/i.test(error?.message || '')) {
         setChatReadSchemaReady(false);
+        readCursorRef.current[conversationKey] = '';
       }
     }
   }, [currentUser?.id, isDemo, chatReadSchemaReady]);
@@ -2533,10 +2542,16 @@ function App() {
     ? (chatTargetUserId ? 'direct:' + chatTargetUserId : '')
     : (collection?.id ? 'group:' + collection.id : '');
 
+  const activeReadThroughAt = [...chatMessages].reverse().find(message =>
+    message.sender_id !== currentUser?.id &&
+    (chatMode !== 'people' || message.recipient_id === currentUser?.id)
+  )?.created_at || '';
+
   useEffect(() => {
-    if (!showChat || !chatSchemaReady || !chatReadSchemaReady || !activeConversationKey) return;
-    void markConversationRead(activeConversationKey);
-  }, [showChat, chatSchemaReady, chatReadSchemaReady, activeConversationKey, markConversationRead]);
+    if (!showChat || document.visibilityState !== 'visible' || !document.hasFocus() ||
+      !chatSchemaReady || !chatReadSchemaReady || !activeConversationKey || !activeReadThroughAt) return;
+    void markConversationRead(activeConversationKey, activeReadThroughAt);
+  }, [showChat, chatSchemaReady, chatReadSchemaReady, activeConversationKey, activeReadThroughAt, markConversationRead]);
 
   useEffect(() => {
     if (!currentUser?.id || !availableGroups.length || typeof window === 'undefined') return;
@@ -2614,7 +2629,7 @@ function App() {
         return;
       }
       const { error: readStateError } = await supabase.from('chat_read_states')
-        .select('conversation_key').eq('user_id', currentUser.id).limit(1);
+        .select('conversation_key,read_cursor_version').eq('user_id', currentUser.id).limit(1);
       if (!alive) return;
       setChatReadSchemaReady(!readStateError);
       const query = direct
@@ -2678,7 +2693,7 @@ function App() {
         (kind === 'direct' && view.mode === 'people' && view.targetUserId === message.sender_id)
       );
       if (isViewing) {
-        void markConversationRead(kind === 'group' ? 'group:' + groupId : 'direct:' + message.sender_id);
+        void markConversationRead(kind === 'group' ? 'group:' + groupId : 'direct:' + message.sender_id, message.created_at);
         return;
       }
 
@@ -2695,21 +2710,19 @@ function App() {
           if (notificationPushReady) return; // Server-side Web Push creates the unread digest.
           let unreadRows = [];
           const { data: readState, error: readStateError } = await supabase.from('chat_read_states')
-            .select('last_read_at').eq('user_id', currentUser.id).eq('conversation_key', conversationKey).maybeSingle();
-          const hasReadCursor = !readStateError && Boolean(readState?.last_read_at);
-          let query = kind === 'group'
-            ? supabase.from('group_messages').select('*').eq('collection_id', groupId).neq('sender_id', currentUser.id)
-            : supabase.from('direct_messages').select('*').eq('sender_id', message.sender_id).eq('recipient_id', currentUser.id);
-          query = hasReadCursor
-            ? query.gt('created_at', readState.last_read_at).order('created_at', { ascending: true }).limit(100)
-            : query.order('created_at', { ascending: false }).limit(4);
+            .select('last_read_at,read_cursor_version').eq('user_id', currentUser.id)
+            .eq('conversation_key', conversationKey).maybeSingle();
+          if (readStateError || !readState?.last_read_at || readState.read_cursor_version !== 2) return;
+          const query = kind === 'group'
+            ? supabase.from('group_messages').select('*').eq('collection_id', groupId)
+                .neq('sender_id', currentUser.id).gt('created_at', readState.last_read_at)
+                .order('created_at', { ascending: true }).limit(1000)
+            : supabase.from('direct_messages').select('*').eq('sender_id', message.sender_id)
+                .eq('recipient_id', currentUser.id).gt('created_at', readState.last_read_at)
+                .order('created_at', { ascending: true }).limit(1000);
           const { data: rows, error: messageError } = await query;
-          if (!messageError) {
-            unreadRows = (rows || []).filter(row => !row.deleted_at);
-            if (!hasReadCursor) unreadRows.reverse();
-          }
-          if (messageError) unreadRows = message.deleted_at ? [] : [message];
-
+          if (messageError) throw messageError;
+          unreadRows = (rows || []).filter(row => !row.deleted_at);
           if (!unreadRows.length) {
             if ('serviceWorker' in navigator) {
               const registration = await navigator.serviceWorker.ready;
@@ -2733,12 +2746,8 @@ function App() {
           const titleBase = kind === 'direct'
             ? 'Диалог · ' + (names.get(message.sender_id) || 'Участник')
             : (collection?.id === groupId ? collection?.name : availableGroups.find(group => group.id === groupId)?.name) || 'Группа';
-          const title = hasReadCursor
-            ? titleBase + ' · ' + unreadRows.length + ' непрочит.'
-            : titleBase + ' · сообщения';
-          const body = hasReadCursor
-            ? unreadRows.length + ' непрочитанных сообщений:\n' + visibleLines.join('\n')
-            : 'Последние сообщения:\n' + visibleLines.join('\n');
+          const title = titleBase + ' · ' + unreadRows.length + ' непрочит.';
+          const body = unreadRows.length + ' непрочитанных сообщений:\n' + visibleLines.join('\n');
           const latestMessageAt = [message, ...unreadRows].flatMap(row =>
             [row.created_at, row.edited_at, row.deleted_at].map(value => Date.parse(value || '')).filter(Number.isFinite)
           ).reduce((latest, value) => Math.max(latest, value), 0);

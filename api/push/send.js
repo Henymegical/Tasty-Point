@@ -46,65 +46,40 @@ function formatDate(value) {
 
 function formatActivity(event, actorName, groupName) {
   const details = event.details || {};
-  const placeName = cleanText(event.place_name || 'Мак', 75);
+  const placeName = cleanText(event.place_name || 'Мак', 90);
+  const address = cleanText(event.location_snapshot || '', 150);
   const title = `${actorName} · ${groupName}`.slice(0, 120);
-  const ratingLabels = [
-    ['room', 'Интерьер'],
-    ['location', 'Расположение'],
-    ['food', 'Еда'],
-    ['vibe', 'Атмосфера']
-  ];
-  const score = rating => ratingLabels
-    .filter(([key]) => Number(rating?.[key]) > 0)
-    .map(([key, label]) => `${label.toLowerCase()} ${Number(rating[key])}/5`)
-    .join(', ');
   let action = '';
 
   if (event.event_type === 'place_added') {
-    action = 'Добавил в коллекцию';
+    action = 'Добавил мак в коллекцию';
     if (details.visited) action += ' и отметил посещение';
     if (details.rated) action += ' с оценкой';
   } else if (event.event_type === 'place_removed') {
-    action = details.personal ? 'Убрал из своей коллекции' : 'Удалил из коллекции';
+    action = details.personal ? 'Убрал мак из своей коллекции' : 'Удалил мак из коллекции';
   } else if (event.event_type === 'place_updated') {
     const changes = [];
-    if (details.name_changed) {
-      changes.push(`название: «${cleanText(details.old_name, 48)}» → «${cleanText(details.new_name, 48)}»`);
-    }
-    if (details.location_changed) {
-      changes.push(`адрес: «${cleanText(details.old_location, 65) || 'не указан'}» → «${cleanText(details.new_location, 65) || 'не указан'}»`);
-    }
-    action = changes.length ? changes.join(' · ') : 'изменил данные';
+    if (details.name_changed) changes.push(`название: «${cleanText(details.old_name, 48)}» → «${cleanText(details.new_name, 48)}»`);
+    if (details.location_changed) changes.push(`адрес: «${cleanText(details.old_location, 65) || 'не указан'}» → «${cleanText(details.new_location, 65) || 'не указан'}»`);
+    action = changes.length ? changes.join(' · ') : 'Изменил данные мака';
   } else if (event.event_type === 'impression_saved') {
-    const parts = [];
-    if (details.rating_changed) {
-      if (details.rating_cleared) {
-        parts.push('оценка удалена');
-      } else if (details.rating_before && details.rating_after) {
-        const diffs = ratingLabels
-          .filter(([key]) => Number(details.rating_before?.[key]) !== Number(details.rating_after?.[key]))
-          .map(([key, label]) => `${label.toLowerCase()} ${Number(details.rating_before[key]) || '—'} → ${Number(details.rating_after[key]) || '—'}`);
-        parts.push(diffs.length ? `оценка: ${diffs.join(', ')}` : 'оценка обновлена');
-      } else if (details.rating_after) {
-        parts.push(`оценки: ${score(details.rating_after)}`);
-      }
-    }
-    if (details.note_changed) {
-      parts.push(details.note
-        ? `комментарий: «${cleanText(details.note, 190)}»`
-        : 'комментарий удалён');
-    }
-    if (details.visited_on && details.visited_on !== details.visited_on_before) {
-      parts.push(details.visited_on_before
-        ? `дата: ${formatDate(details.visited_on_before)} → ${formatDate(details.visited_on)}`
-        : `посещение: ${formatDate(details.visited_on)}`);
-    }
-    action = parts.join(' · ') || (details.rated ? `оценил мак: ${score(details.rating_after || {})}` : 'обновил впечатления');
+    if (details.rating_changed && !details.rating_cleared && details.rating_after) {
+      const values = ['room', 'location', 'food', 'vibe']
+        .map(key => Number(details.rating_after[key]))
+        .filter(value => Number.isFinite(value) && value >= 1 && value <= 5);
+      const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+      action = average === null ? 'Обновил оценку' : 'Общая оценка: ' + average.toFixed(1) + ' / 5';
+    } else if (details.rating_cleared) action = 'Удалил оценку';
+    else if (details.note_changed) action = details.note ? 'Добавил впечатления' : 'Удалил впечатления';
+    else action = 'Отметил посещение';
   }
 
+  const addressLine = address ? '\\n' + address : '';
   return {
     title,
-    body: `«${placeName}» — ${action || 'обновил запись'}`.slice(0, 360)
+    body: event.event_type === 'impression_saved' && details.rating_changed
+      ? `«${placeName}»${addressLine}\\n${action}`.slice(0, 360)
+      : `«${placeName}»${addressLine} · ${action || 'Обновил запись'}`.slice(0, 360)
   };
 }
 
@@ -127,84 +102,61 @@ function formatUnreadMessages(messages, displayNameFor, tracked = true) {
   const header = tracked
     ? messages.length + ' ' + messageCountLabel(messages.length) + ':'
     : 'Последние ' + messages.length + ' сообщений:';
-  let visible = lines.slice(-20);
+  let visible = lines.slice(-40);
   let omitted = lines.length - visible.length;
   let result = header + '\n' + (omitted ? 'Ещё ' + omitted + ' более ранних\n' : '') + visible.join('\n');
-  while (result.length > 1100 && visible.length > 1) {
+  while (result.length > 2700 && visible.length > 1) {
     visible.shift();
     omitted += 1;
     result = header + '\n' + 'Ещё ' + omitted + ' более ранних\n' + visible.join('\n');
   }
-  return result.slice(0, 1200);
+  return result.slice(0, 2800);
 }
 
 async function getUnreadMessages({ table, recipientId, conversationKey, filters, fallbackMessage }) {
-  try {
-    const stateRows = await asRows(await adminRequest(
-      'chat_read_states?select=last_read_at&user_id=eq.' + encodeURIComponent(recipientId) +
-      '&conversation_key=eq.' + encodeURIComponent(conversationKey) + '&limit=1'
+  const stateRows = await asRows(await adminRequest(
+    'chat_read_states?select=last_read_at,read_cursor_version&user_id=eq.' + encodeURIComponent(recipientId) +
+    '&conversation_key=eq.' + encodeURIComponent(conversationKey) + '&limit=1'
+  ));
+  let lastReadAt = stateRows[0]?.last_read_at || null;
+
+  // New groups may not have a cursor row yet; initialize it at the first incoming message.
+  if (!lastReadAt) {
+    const oldestRows = await asRows(await adminRequest(
+      table + '?select=created_at&' + filters + '&order=created_at.asc&limit=1'
     ));
-    let lastReadAt = stateRows[0]?.last_read_at || null;
-
-    // A brand-new conversation has no read cursor yet. Start at its first incoming
-    // message, then persist that baseline so subsequent pushes accumulate unread items.
-    if (!lastReadAt) {
-      const oldestRows = await asRows(await adminRequest(
-        table + '?select=created_at&' + filters + '&order=created_at.asc&limit=1'
-      ));
-      const oldestAt = oldestRows[0]?.created_at || fallbackMessage?.created_at;
-      const oldestTime = Date.parse(oldestAt || '');
-      if (!Number.isFinite(oldestTime)) {
-        return { tracked: true, messages: fallbackMessage?.deleted_at ? [] : [fallbackMessage].filter(Boolean) };
-      }
-      lastReadAt = new Date(Math.max(0, oldestTime - 1)).toISOString();
-      await adminRequest('chat_read_states', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify({
-          user_id: recipientId,
-          conversation_key: conversationKey,
-          last_read_at: lastReadAt
-        })
-      }).catch(() => null);
+    const oldestAt = oldestRows[0]?.created_at || fallbackMessage?.created_at;
+    const oldestTime = Date.parse(oldestAt || '');
+    if (!Number.isFinite(oldestTime)) {
+      return { tracked: true, messages: fallbackMessage?.deleted_at ? [] : [fallbackMessage].filter(Boolean) };
     }
+    lastReadAt = new Date(Math.max(0, oldestTime - 1)).toISOString();
+    await adminRequest('chat_read_states?on_conflict=user_id,conversation_key', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      body: JSON.stringify({
+        user_id: recipientId,
+        conversation_key: conversationKey,
+        last_read_at: lastReadAt,
+        read_cursor_version: 2
+      })
+    });
+  }
 
+  // Fetch every message newer than the recipient's read cursor, not a fixed preview.
+  const messages = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
     const rows = await asRows(await adminRequest(
       table + '?select=id,sender_id,recipient_id,collection_id,body,message_type,shared_place_name,created_at,edited_at,deleted_at&' +
-      filters + '&created_at=gt.' + encodeURIComponent(lastReadAt) + '&order=created_at.asc&limit=100'
+      filters + '&created_at=gt.' + encodeURIComponent(lastReadAt) +
+      '&order=created_at.asc&limit=' + pageSize + '&offset=' + offset
     ));
-    return { tracked: true, messages: rows.filter(message => !message.deleted_at) };
-  } catch {
-    // If the read-state table is unavailable, keep the previous multi-message
-    // behaviour for both group chats and direct conversations instead of
-    // collapsing the notification to only the triggering message.
-    try {
-      let previewRows;
-      try {
-        previewRows = await asRows(await adminRequest(
-          table + '?select=id,sender_id,body,message_type,shared_place_name,created_at,edited_at,deleted_at&' +
-          filters + '&order=created_at.desc&limit=4'
-        ));
-      } catch {
-        previewRows = await asRows(await adminRequest(
-          table + '?select=id,sender_id,body,created_at&' +
-          filters + '&order=created_at.desc&limit=4'
-        ));
-      }
-      const messages = previewRows.reverse().filter(row =>
-        !row.deleted_at && (row.id !== fallbackMessage?.id || !fallbackMessage?.deleted_at)
-      );
-      return {
-        tracked: false,
-        messages: messages.length ? messages : (fallbackMessage?.deleted_at ? [] : [fallbackMessage].filter(Boolean))
-      };
-    } catch {
-      return {
-        tracked: false,
-        messages: fallbackMessage?.deleted_at ? [] : [fallbackMessage].filter(Boolean)
-      };
-    }
+    messages.push(...rows.filter(message => !message.deleted_at));
+    if (rows.length < pageSize) break;
+    if (offset >= 10000) break;
   }
+  return { tracked: true, messages };
 }
 
 function getMessageVersionAt(messages, fallbackMessage) {
@@ -351,7 +303,7 @@ export default async function handler(req, res) {
       ))].slice(0, 20);
       if (!activityIds.length) return res.status(400).json({ error: 'Не указаны события истории.' });
       const events = await asRows(await adminRequest(
-        'collection_activity?select=id,actor_id,collection_id,event_type,place_name,details,created_at&id=in.(' +
+        'collection_activity?select=id,actor_id,collection_id,event_type,place_name,location_snapshot,details,created_at&id=in.(' +
         activityIds.map(encodeURIComponent).join(',') + ')&order=created_at.desc'
       ));
       if (!events.length || events.some(event => event.actor_id !== senderId)) {
