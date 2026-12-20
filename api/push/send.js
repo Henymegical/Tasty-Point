@@ -1,5 +1,6 @@
 import { sendNotification, setVapidDetails } from 'web-push';
 import { adminRequest, authenticateRequest, readJsonBody } from '../../lib/serverPush.js';
+import { formatActivity } from '../../lib/activity-format.js';
 
 const asRows = async response => {
   if (!response.ok) {
@@ -44,44 +45,7 @@ function formatDate(value) {
   return match ? `${match[3]}.${match[2]}.${match[1]}` : cleanText(value, 16);
 }
 
-function formatActivity(event, actorName, groupName) {
-  const details = event.details || {};
-  const placeName = cleanText(event.place_name || 'Мак', 90);
-  const address = cleanText(event.location_snapshot || '', 150);
-  const title = `${actorName} · ${groupName}`.slice(0, 120);
-  let action = '';
 
-  if (event.event_type === 'place_added') {
-    action = 'Добавил мак в коллекцию';
-    if (details.visited) action += ' и отметил посещение';
-    if (details.rated) action += ' с оценкой';
-  } else if (event.event_type === 'place_removed') {
-    action = details.personal ? 'Убрал мак из своей коллекции' : 'Удалил мак из коллекции';
-  } else if (event.event_type === 'place_updated') {
-    const changes = [];
-    if (details.name_changed) changes.push(`название: «${cleanText(details.old_name, 48)}» → «${cleanText(details.new_name, 48)}»`);
-    if (details.location_changed) changes.push(`адрес: «${cleanText(details.old_location, 65) || 'не указан'}» → «${cleanText(details.new_location, 65) || 'не указан'}»`);
-    action = changes.length ? changes.join(' · ') : 'Изменил данные мака';
-  } else if (event.event_type === 'impression_saved') {
-    if (details.rating_changed && !details.rating_cleared && details.rating_after) {
-      const values = ['room', 'location', 'food', 'vibe']
-        .map(key => Number(details.rating_after[key]))
-        .filter(value => Number.isFinite(value) && value >= 1 && value <= 5);
-      const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
-      action = average === null ? 'Обновил оценку' : 'Общая оценка: ' + average.toFixed(1) + ' / 5';
-    } else if (details.rating_cleared) action = 'Удалил оценку';
-    else if (details.note_changed) action = details.note ? 'Добавил впечатления' : 'Удалил впечатления';
-    else action = 'Отметил посещение';
-  }
-
-  const addressLine = address ? '\\n' + address : '';
-  return {
-    title,
-    body: event.event_type === 'impression_saved' && details.rating_changed
-      ? `«${placeName}»${addressLine}\\n${action}`.slice(0, 360)
-      : `«${placeName}»${addressLine} · ${action || 'Обновил запись'}`.slice(0, 360)
-  };
-}
 
 
 function messageCountLabel(count) {

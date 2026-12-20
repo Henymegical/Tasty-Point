@@ -6351,3 +6351,11 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .detail-place-actions { grid-template-columns:1fr; }
   .redesigned-app .detail-share-to-chat { width:100%; min-height:38px; }
 }
+
+
+/* Activity history is the same concise summary as the corresponding push. */
+.redesigned-app .activity-event-copy > p { margin:0; }
+.redesigned-app .activity-event-message {
+  color:#e0e4ea; font-size:9px; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere;
+}
+.redesigned-app .activity-event-message::first-line { color:#f0b6a8; font-weight:800; }

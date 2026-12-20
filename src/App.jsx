@@ -9,6 +9,7 @@ import {
   Users, X, LoaderCircle, Maximize2, Minimize2
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
+import { formatActivity } from '../lib/activity-format.js';
 import {
   DEMO_STORAGE_KEY, formatDate, getOsmUrl, isSupabaseConfigured, readDemoState,
   saveDemoState, supabase
@@ -1668,7 +1669,7 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,members
   const viewEvents=data.events||[];
   const selectedMember=viewMembers.find(member=>member.user_id===selectedStatsUserId)||null;
   const changeScope=next=>{setScope(next);setSelectedStatsUserId(null);if(next==='all'&&!allGroupInsights&&!allGroupInsightsLoading)onLoadAllGroupInsights?.();};
-  const eventCopy={place_added:'добавил мак в коллекцию',place_removed:'убрал мак из своей коллекции',impression_saved:'обновил посещение и оценку',place_updated:'изменил данные мака'};
+
   return <Modal title={tab==='stats'?'Статистика':'История'} subtitle={showingAll?'Все группы':(collection?.name||'Эта группа')} onClose={onClose} wide>
     <div className="insights-scope-switch" role="group" aria-label="Область статистики и истории">
       <button type="button" className={!showingAll?'active':''} onClick={()=>changeScope('group')}>Эта группа</button>
@@ -1689,12 +1690,14 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,members
             const actor=viewMembers.find(member=>member.user_id===event.actor_id);
             const when=event.created_at?new Date(event.created_at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
             const groupLabel=showingAll?data.collectionNames?.[event.collection_id]:'';
+            const actorName=actor?.display_name||(event.actor_id===currentUserId?'Ты':'Участник');
+            const formatted=formatActivity(event,actorName,groupLabel||collection?.name||'Группа');
             return <div className="activity-event" key={event.id}>
               <ProfileAvatar member={actor} className="activity-event-avatar" role={event.actor_id===currentUserId?'mine':'friend'} fallback="?"/>
               <div className="activity-event-copy">
-                <p><b>{actor?.display_name||(event.actor_id===currentUserId?'Ты':'Участник')}</b> {eventCopy[event.event_type]||'изменил данные'} <strong>{event.place_name||'Мак'}</strong></p>
+                <p><b>{actorName}</b></p>
+                <div className="activity-event-message">{formatted.body}</div>
                 {groupLabel&&<small className="activity-group-label">{groupLabel}</small>}
-                {event.location_snapshot&&<small>{event.location_snapshot}</small>}
                 <time>{when}</time>
               </div>
             </div>;
