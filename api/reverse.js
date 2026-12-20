@@ -49,7 +49,7 @@ function getPhotonAddress(features) {
   );
 
   return {
-    address: [street, textValue(addressProperties.housenumber)].filter(Boolean).join(', '),
+    address: street ? [street, textValue(addressProperties.housenumber)].filter(Boolean).join(', ') : '',
     city: getCity(cityProperties),
     region: textValue(
       cityProperties.state,
@@ -75,7 +75,7 @@ function getNominatimAddress(payload = {}) {
   const house = textValue(address.house_number);
 
   return {
-    address: [street, house].filter(Boolean).join(', '),
+    address: street ? [street, house].filter(Boolean).join(', ') : '',
     city: textValue(
       address.city,
       address.town,
@@ -106,7 +106,7 @@ async function fetchNominatim(lat, lon, cacheKey) {
       lon: String(lon),
       format: 'jsonv2',
       addressdetails: '1',
-      zoom: '18',
+      zoom: '17',
       'accept-language': 'ru'
     });
     const response = await fetch(`${NOMINATIM_ENDPOINT}?${params.toString()}`, {
