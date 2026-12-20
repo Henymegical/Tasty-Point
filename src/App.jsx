@@ -691,13 +691,13 @@ function PlaceDetails({
     <div className="detail-topline">
       <span className="detail-tag"><Store size={13}/> МАК НА КАРТЕ</span>
       <div className="detail-actions">
+        <button className="icon-button detail-delete-button" title="Убрать из моей коллекции" aria-label="Убрать из моей коллекции" onClick={() => onDelete(place)}><Trash2 size={16}/></button>
         <button className="icon-button" title="Дополнительно" onClick={() => setShowOptions(!showOptions)}><MoreHorizontal size={17}/></button>
         <button className="icon-button" title="Закрыть" onClick={onClose}><X size={18}/></button>
       </div>
     </div>
     {showOptions && <div className="detail-menu">
       <button onClick={() => { setShowOptions(false); onEdit(); }}><SlidersHorizontal size={14}/> Изменить адрес</button>
-      <button onClick={() => { setShowOptions(false); onDelete(place); }}><Trash2 size={14}/> Убрать из группы</button>
     </div>}
     <div className="detail-title-row">
       <h3>{place.custom_name || 'Мак'}</h3>
@@ -834,9 +834,94 @@ function SettingsModal({ user, member, avatarSchemaReady, isDemo, onSaveAvatar, 
 }
 
 function ConfirmDelete({ place, onCancel, onConfirm, busy }) {
-  return <Modal title="Убрать место из этой группы?" subtitle="В других группах ресторан и личные отметки посещений сохранятся." onClose={onCancel}>
+  return <Modal title="Убрать мак из твоей коллекции?" subtitle="Он останется на общей карте, если друг тоже его сохранил. Твои дата посещения, впечатления и оценка будут удалены." onClose={onCancel}>
     <div className="delete-summary"><div className="place-thumb not-visited"><Store size={18} /></div><div><b>{place.name}</b><small>{[place.city, place.address].filter(Boolean).join(', ')}</small></div></div>
-    <div className="modal-actions"><button className="button ghost" onClick={onCancel}>Оставить</button><button className="button danger" onClick={onConfirm} disabled={busy}>{busy ? 'Убираю…' : 'Убрать из группы'} <Trash2 size={15} /></button></div>
+    <div className="modal-actions"><button className="button ghost" onClick={onCancel}>Оставить</button><button className="button danger" onClick={onConfirm} disabled={busy}>{busy ? 'Убираю…' : 'Убрать у себя'} <Trash2 size={15} /></button></div>
+  </Modal>;
+}
+
+
+function InsightsModal({ initialTab, collection, restaurants, visits, ratings, members, currentUserId, events, activityReady, onClose }) {
+  const [tab, setTab] = useState(initialTab || 'stats');
+  const friend = members.find(member => member.user_id !== currentUserId);
+  const mineVisits = visits.filter(visit => visit.user_id === currentUserId);
+  const mineRatings = ratings.filter(rating => rating.user_id === currentUserId);
+  const myAverage = getGroupRatingSummary(mineRatings).average;
+  const groupAverage = getGroupRatingSummary(ratings).average;
+  const bothVisited = restaurants.filter(place => {
+    const ids = new Set(visits.filter(visit => visit.restaurant_id === place.id).map(visit => visit.user_id));
+    return ids.has(currentUserId) && friend && ids.has(friend.user_id);
+  }).length;
+  const bestMine = mineRatings.map(rating => ({
+    rating, place: restaurants.find(place => place.id === rating.restaurant_id),
+    score: getRatingAverage(rating)
+  })).filter(item => item.place && item.score !== null).sort((a, b) => b.score - a.score)[0];
+  const cityCounts = new Map();
+  mineVisits.forEach(visit => {
+    const place = restaurants.find(item => item.id === visit.restaurant_id);
+    if (place?.city) cityCounts.set(place.city, (cityCounts.get(place.city) || 0) + 1);
+  });
+  const topCity = [...cityCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+  const eventCopy = {
+    place_added: 'добавил мак в коллекцию',
+    place_removed: 'убрал мак из своей коллекции',
+    impression_saved: 'обновил посещение и оценку',
+    place_updated: 'изменил данные мака'
+  };
+  const score = value => value === null || value === undefined ? '—' : value.toFixed(1);
+  return <Modal title="Ваша карта" subtitle={collection?.name || 'МЗС'} onClose={onClose} wide>
+    <div className="insights-tabs">
+      <button className={tab === 'stats' ? 'active' : ''} onClick={() => setTab('stats')}><TrendingUp size={14}/> Статистика</button>
+      <button className={tab === 'activity' ? 'active' : ''} onClick={() => setTab('activity')}><Activity size={14}/> История</button>
+    </div>
+    {tab === 'stats' ? <div className="insights-content">
+      <div className="insight-section-title">Твоя статистика</div>
+      <div className="insight-stat-grid">
+        <div className="insight-stat-card"><small>Посещено</small><b>{mineVisits.length}</b><span>из {restaurants.length} маков</span></div>
+        <div className="insight-stat-card"><small>Оценено</small><b>{mineRatings.length}</b><span>средняя {score(myAverage)}</span></div>
+        <div className="insight-stat-card"><small>Любимый город</small><b className="insight-stat-text">{topCity}</b><span>по числу посещений</span></div>
+        <div className="insight-stat-card"><small>Лучший мак</small><b className="insight-stat-text">{bestMine?.place?.custom_name || bestMine?.place?.name || '—'}</b><span>{bestMine ? score(bestMine.score) + ' / 5' : 'пока без оценок'}</span></div>
+      </div>
+      <div className="insight-section-title">Статистика группы</div>
+      <div className="insight-stat-grid group">
+        <div className="insight-stat-card"><small>Маков на карте</small><b>{restaurants.length}</b><span>в общей коллекции</span></div>
+        <div className="insight-stat-card"><small>Посещений</small><b>{visits.length}</b><span>всех участников</span></div>
+        <div className="insight-stat-card"><small>Общие посещения</small><b>{bothVisited}</b><span>были оба</span></div>
+        <div className="insight-stat-card"><small>Средняя оценка</small><b>{score(groupAverage)}</b><span>{ratings.length} оценок</span></div>
+      </div>
+      <div className="insight-member-list">
+        {members.map(member => {
+          const memberVisits = visits.filter(visit => visit.user_id === member.user_id).length;
+          const memberRatings = ratings.filter(rating => rating.user_id === member.user_id);
+          return <div className="insight-member-row" key={member.user_id}>
+            <ProfileAvatar member={member} className="insight-member-avatar" role={member.user_id === currentUserId ? 'mine' : 'friend'} />
+            <div><b>{member.display_name || 'Участник'}{member.user_id === currentUserId ? ' · ты' : ''}</b><small>{memberVisits} посещений · {memberRatings.length} оценок</small></div>
+            <strong>{score(getGroupRatingSummary(memberRatings).average)}</strong>
+          </div>;
+        })}
+      </div>
+    </div> : <div className="insights-content activity-content">
+      {!activityReady ? <div className="insight-empty">
+        <Activity size={22}/>
+        <b>История пока не подключена</b>
+        <p>Чтобы сохранять события, один раз выполни файл <code>supabase/migrate-v12.sql</code> в SQL Editor Supabase. Существующие посещения и оценки сохранятся.</p>
+      </div> : events.length ? <div className="activity-list">
+        {events.map(event => {
+          const actor = members.find(member => member.user_id === event.actor_id);
+          const when = event.created_at ? new Date(event.created_at).toLocaleString('ru-RU', {
+            day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+          }) : '';
+          return <div className="activity-event" key={event.id}>
+            <ProfileAvatar member={actor} className="activity-event-avatar" role={event.actor_id === currentUserId ? 'mine' : 'friend'} fallback="?" />
+            <div className="activity-event-copy">
+              <p><b>{actor?.display_name || (event.actor_id === currentUserId ? 'Ты' : 'Участник')}</b> {eventCopy[event.event_type] || 'изменил данные'} <strong>{event.place_name || 'Мак'}</strong></p>
+              {event.location_snapshot && <small>{event.location_snapshot}</small>}
+              <time>{when}</time>
+            </div>
+          </div>;
+        })}
+      </div> : <div className="insight-empty"><Activity size={22}/><b>Пока тихо</b><p>Здесь будут появляться новые маки, посещения, оценки и изменения.</p></div>}
+    </div>}
   </Modal>;
 }
 
@@ -860,6 +945,11 @@ function App() {
   const [visits, setVisits] = useState([]);
   const [ratings, setRatings] = useState([]);
   const [ratingSchemaReady, setRatingSchemaReady] = useState(true);
+  const [saveSchemaReady, setSaveSchemaReady] = useState(true);
+  const [activitySchemaReady, setActivitySchemaReady] = useState(true);
+  const [activityEvents, setActivityEvents] = useState([]);
+  const [showInsights, setShowInsights] = useState(false);
+  const [insightsTab, setInsightsTab] = useState('stats');
   const [ratingFilter, setRatingFilter] = useState('all');
   const [needsGroup, setNeedsGroup] = useState(false);
   const [search, setSearch] = useState('');
@@ -889,7 +979,7 @@ function App() {
 
   const applyDemo = useCallback((next) => {
     setDemoState(next); saveDemoState(next);
-    setRestaurants(next.restaurants || []); setVisits(next.visits || []); setRatings(next.ratings || []); setRatingSchemaReady(true); setMembers((next.members || []).map(member => ({ ...member, color_hex: member.color_hex || getMemberColor(member.user_id) }))); setCollection(next.collection || null);
+    setRestaurants(next.restaurants || []); setVisits(next.visits || []); setRatings(next.ratings || []); setActivityEvents(next.activityEvents || []); setRatingSchemaReady(true); setMembers((next.members || []).map(member => ({ ...member, color_hex: member.color_hex || getMemberColor(member.user_id) }))); setCollection(next.collection || null);
     setCurrentUser({ id: 'demo-me', email: 'demo@our-macs.local' }); setIsDemo(true); setNeedsGroup(false); setBooting(false);
   }, []);
 
@@ -913,6 +1003,7 @@ function App() {
     if (!memberships?.length) {
       setAvailableGroups([]); setGroupColors({});
       setCollection(null); setMembers([]); setRestaurants([]); setVisits([]); setRatings([]);
+      setActivityEvents([]); setSaveSchemaReady(true); setActivitySchemaReady(true);
       setNeedsGroup(true); setBooting(false);
       localStorage.removeItem('our-macs-current-collection');
       return;
@@ -1024,12 +1115,26 @@ function App() {
         else throw ratingError;
       } else ratingRows = ratingData || [];
     }
+
+    const saveProbe = await supabase.from('collection_place_saves')
+      .select('restaurant_id').eq('collection_id', collectionId).limit(1);
+    const savesAvailable = !saveProbe.error || !/collection_place_saves|schema cache|does not exist/i.test(saveProbe.error.message || '');
+    if (saveProbe.error && savesAvailable) throw saveProbe.error;
+
+    const activityResult = await supabase.from('collection_activity').select('*')
+      .eq('collection_id', collectionId).order('created_at', { ascending: false }).limit(60);
+    const activityAvailable = !activityResult.error || !/collection_activity|schema cache|does not exist/i.test(activityResult.error.message || '');
+    if (activityResult.error && activityAvailable) throw activityResult.error;
+
     setCollection(group);
     setMembers(enrichedMembers);
     setRestaurants(placeRows);
     setVisits(visitRows);
     setRatings(ratingRows);
     setRatingSchemaReady(ratingsAvailable);
+    setSaveSchemaReady(savesAvailable);
+    setActivitySchemaReady(activityAvailable);
+    setActivityEvents(activityAvailable ? (activityResult.data || []) : []);
     setNeedsGroup(false);
     setCurrentUser(user);
     setSession(prev => prev?.user?.id === user.id ? prev : { user });
@@ -1041,6 +1146,32 @@ function App() {
     if (isDemo) return;
     try { await loadGroup(currentUser, collection?.id); } catch (err) { notify(err.message || 'Ошибка синхронизации'); }
   }, [isDemo, currentUser, collection?.id, loadGroup, notify]);
+
+  const logActivity = useCallback(async (groupIds, eventType, place, details = {}) => {
+    const ids = [...new Set((groupIds || []).filter(Boolean))];
+    const actorId = isDemo ? activeUser?.id : currentUser?.id;
+    if (!ids.length || !actorId) return;
+    const rows = ids.map(collectionId => ({
+      collection_id: collectionId, actor_id: actorId, event_type: eventType,
+      restaurant_id: place?.id || null,
+      place_name: place?.custom_name || place?.name || 'Мак',
+      location_snapshot: formatLocationLine(place || ''), details
+    }));
+    if (isDemo) {
+      setActivityEvents(old => [...rows.map(row => ({
+        ...row, id: crypto.randomUUID(), created_at: new Date().toISOString()
+      })), ...old].slice(0, 60));
+      return;
+    }
+    if (!activitySchemaReady) return;
+    const { data, error } = await supabase.from('collection_activity').insert(rows).select('*');
+    if (error) {
+      if (/collection_activity|schema cache|does not exist/i.test(error.message || '')) setActivitySchemaReady(false);
+      else notify('Не удалось записать событие в историю');
+      return;
+    }
+    setActivityEvents(old => [...(data || rows), ...old].slice(0, 60));
+  }, [isDemo, activeUser?.id, currentUser?.id, activitySchemaReady, notify]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) { applyDemo(readDemoState()); return; }
@@ -1067,22 +1198,28 @@ function App() {
 
   useEffect(() => {
     if (!isDemo || !collection) return;
-    saveDemoState({ ...demoState, restaurants, visits, ratings, members, collection });
-    setDemoState(old => ({ ...old, restaurants, visits, ratings, members, collection }));
-  }, [isDemo, restaurants, visits, ratings, members, collection]);
+    saveDemoState({ ...demoState, restaurants, visits, ratings, members, collection, activityEvents });
+    setDemoState(old => ({ ...old, restaurants, visits, ratings, members, collection, activityEvents }));
+  }, [isDemo, restaurants, visits, ratings, members, collection, activityEvents]);
 
   useEffect(() => {
     if (isDemo || !collection?.id || !supabase) return;
-    const channel = supabase.channel(`our-macs-${collection.id}`)
+    let channel = supabase.channel(`our-macs-${collection.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'collection_places', filter: `collection_id=eq.${collection.id}` }, refreshGroup)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'place_visits' }, refreshGroup)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'place_ratings' }, refreshGroup)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurant_catalog' }, refreshGroup)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter: `collection_id=eq.${collection.id}` }, refreshGroup)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_profiles' }, refreshGroup)
-      .subscribe();
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_profiles' }, refreshGroup);
+    if (activitySchemaReady) {
+      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table: 'collection_activity', filter: `collection_id=eq.${collection.id}` }, refreshGroup);
+    }
+    if (saveSchemaReady) {
+      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table: 'collection_place_saves', filter: `collection_id=eq.${collection.id}` }, refreshGroup);
+    }
+    channel.subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [isDemo, collection?.id, refreshGroup]);
+  }, [isDemo, collection?.id, refreshGroup, activitySchemaReady, saveSchemaReady]);
 
   const createGroup = useCallback(async (name, displayName) => {
     const { data, error } = await supabase.rpc('create_collection', { p_name: name, p_display_name: displayName });
@@ -1223,6 +1360,10 @@ function App() {
             ? [{ id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, ...impressionScores, updated_at: now }, ...ratings.filter(rating => !(rating.restaurant_id === id && rating.user_id === activeUser.id))]
             : ratings;
           setRestaurants(nextRestaurants); setVisits(nextVisits); setRatings(nextRatings); setSelectedId(id);
+          await logActivity([collection?.id], 'place_added', place, { visited: true, rated: hasCompleteRating });
+          if (form.note?.trim() || hasCompleteRating) {
+            await logActivity([collection?.id], 'impression_saved', place, { rated: hasCompleteRating, visited_on: form.visitedOn || today() });
+          }
         }
       } else if (editingPlace) {
         const { error } = await supabase.from('restaurant_catalog').update(payload).eq('id', editingPlace.id);
@@ -1274,6 +1415,15 @@ function App() {
         }
         if (linkError) throw linkError;
 
+        if (saveSchemaReady) {
+          const saves = groupIds.map(collectionId => ({
+            collection_id: collectionId, restaurant_id: place.id, user_id: currentUser.id
+          }));
+          const { error: saveError } = await supabase.from('collection_place_saves')
+            .upsert(saves, { onConflict: 'collection_id,restaurant_id,user_id', ignoreDuplicates: true });
+          if (saveError) throw saveError;
+        }
+
         const { error: visitError } = await supabase.from('place_visits').upsert({
           restaurant_id: place.id, user_id: currentUser.id,
           visited_on: form.visitedOn || today(), note: form.note?.trim() || ''
@@ -1294,12 +1444,20 @@ function App() {
         }
         await refreshGroup();
         setSelectedId(place.id);
+        await logActivity(groupIds, 'place_added', {
+          ...place, custom_name: form.customName?.trim() || 'Мак'
+        }, { visited: true, rated: hasCompleteRating });
+        if (form.note?.trim() || hasCompleteRating) {
+          await logActivity(groupIds, 'impression_saved', {
+            ...place, custom_name: form.customName?.trim() || 'Мак'
+          }, { rated: hasCompleteRating, visited_on: form.visitedOn || today() });
+        }
       }
       setShowAdd(false); setEditingPlace(null); setPendingPlace(EMPTY_PLACE);
       notify(editingPlace ? 'Изменения сохранены' : 'Место добавлено во все твои группы');
     } catch (err) { notify(err.message || 'Не удалось сохранить место'); }
     finally { setBusy(false); }
-  }, [isDemo, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, editingPlace, ratingSchemaReady, refreshGroup, notify]);
+  }, [isDemo, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, editingPlace, ratingSchemaReady, saveSchemaReady, refreshGroup, logActivity, notify]);
 
   const saveImpression = useCallback(async (place, impression) => {
     if (!activeUser?.id) return false;
@@ -1342,6 +1500,7 @@ function App() {
         } else if (impression.clearRating) {
           setRatings(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === activeUser.id)));
         }
+        await logActivity([collection?.id], 'impression_saved', place, { rated: hasCompleteRating, visited_on: impression.visitedOn });
       } else {
         const { error: visitError } = await supabase.from('place_visits').upsert({
           restaurant_id: place.id,
@@ -1370,7 +1529,18 @@ function App() {
             .eq('restaurant_id', place.id).eq('user_id', currentUser.id);
           if (ratingError) throw ratingError;
         }
+        if (saveSchemaReady) {
+          const saves = availableGroups.map(group => ({
+            collection_id: group.id, restaurant_id: place.id, user_id: currentUser.id
+          }));
+          const { error: saveError } = await supabase.from('collection_place_saves')
+            .upsert(saves, { onConflict: 'collection_id,restaurant_id,user_id', ignoreDuplicates: true });
+          if (saveError) throw saveError;
+        }
         await refreshGroup();
+        await logActivity(availableGroups.map(group => group.id), 'impression_saved', place, {
+          rated: hasCompleteRating, visited_on: impression.visitedOn
+        });
       }
       notify('Впечатления сохранены');
       return true;
@@ -1380,7 +1550,7 @@ function App() {
     } finally {
       setBusy(false);
     }
-  }, [activeUser, isDemo, currentUser, ratingSchemaReady, refreshGroup, notify]);
+  }, [activeUser, isDemo, currentUser, ratingSchemaReady, saveSchemaReady, availableGroups, refreshGroup, logActivity, notify]);
 
 
   const renamePlace = useCallback(async (place, values) => {
@@ -1408,6 +1578,8 @@ function App() {
         setRestaurants(old => old.map(item => item.id === place.id
           ? { ...item, custom_name: customName, address, city, region }
           : item));
+        await logActivity([collection?.id], 'place_updated', { ...place, custom_name: customName, address, city, region },
+          { name_changed: nameChanged, location_changed: locationChanged });
       } else {
         if (locationChanged) {
           const { error: addressError } = await supabase.from('restaurant_catalog')
@@ -1428,6 +1600,9 @@ function App() {
           }
         }
         await refreshGroup();
+        await logActivity(availableGroups.map(group => group.id), 'place_updated', {
+          ...place, custom_name: customName, address, city, region
+        }, { name_changed: nameChanged, location_changed: locationChanged });
       }
       notify(nameChanged && locationChanged ? 'Название и адрес мака обновлены'
         : locationChanged ? 'Адрес мака обновлён' : 'Название мака обновлено');
@@ -1438,42 +1613,45 @@ function App() {
     } finally {
       setBusy(false);
     }
-  }, [isDemo, collection, refreshGroup, notify]);
+  }, [isDemo, collection, availableGroups, refreshGroup, logActivity, notify]);
 
   const deleteRestaurant = useCallback(async () => {
     if (!deletePlace) return;
     setBusy(true);
     try {
       if (isDemo) {
-        setRestaurants(old => old.filter(r => r.id !== deletePlace.id));
-        setVisits(old => old.filter(v => v.restaurant_id !== deletePlace.id));
-        setRatings(old => old.filter(rating => rating.restaurant_id !== deletePlace.id));
+        setVisits(old => old.filter(v => !(v.restaurant_id === deletePlace.id && v.user_id === activeUser.id)));
+        setRatings(old => old.filter(rating => !(rating.restaurant_id === deletePlace.id && rating.user_id === activeUser.id)));
+        const friendStillHasIt = visits.some(v => v.restaurant_id === deletePlace.id && v.user_id !== activeUser.id);
+        const friendRatedIt = ratings.some(rating => rating.restaurant_id === deletePlace.id && rating.user_id !== activeUser.id);
+        if (!friendStillHasIt && !friendRatedIt) setRestaurants(old => old.filter(r => r.id !== deletePlace.id));
+        await logActivity([collection?.id], 'place_removed', deletePlace, {});
       } else {
-        // Removing a Mac is a persistent opt-out from the user's cross-group map.
-        // Keep personal visits/ratings intact so the Mac can be re-added later.
-        const { error: exclusionError } = await supabase.from('place_exclusions').upsert({
-          user_id: currentUser.id,
-          restaurant_id: deletePlace.id
-        }, { onConflict: 'user_id,restaurant_id', ignoreDuplicates: true });
-        if (exclusionError) {
-          if (/place_exclusions|schema cache|does not exist/i.test(exclusionError.message || '')) {
-            throw new Error('Для постоянного удаления маков выполни supabase/migrate-v8.sql в Supabase SQL Editor.');
-          }
-          throw exclusionError;
+        if (!saveSchemaReady) {
+          throw new Error('Для личного удаления и совместного сохранения маков сначала выполни supabase/migrate-v12.sql в SQL Editor Supabase.');
         }
-
         const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
-        const { error: linkError } = await supabase.from('collection_places').delete()
-          .eq('restaurant_id', deletePlace.id)
-          .in('collection_id', groupIds);
-        if (linkError) throw linkError;
+
+        // Remove personal data before the last save can remove the group link required by RLS.
+        const { error: visitError } = await supabase.from('place_visits').delete()
+          .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
+        if (visitError) throw visitError;
+        const { error: ratingError } = await supabase.from('place_ratings').delete()
+          .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
+        if (ratingError) throw ratingError;
+
+        // A friend's save keeps the group link alive; the last unsave removes it.
+        const { error: saveError } = await supabase.from('collection_place_saves').delete()
+          .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
+        if (saveError) throw saveError;
+        await logActivity(groupIds, 'place_removed', deletePlace, { personal: true });
         await refreshGroup();
       }
       if (selectedId === deletePlace.id) setSelectedId(null);
-      setDeletePlace(null); notify('Мак удалён из твоих групп');
+      setDeletePlace(null); notify('Мак убран из твоей коллекции');
     } catch (err) { notify(err.message || 'Не удалось удалить место'); }
     finally { setBusy(false); }
-  }, [deletePlace, isDemo, collection, currentUser, availableGroups, refreshGroup, selectedId, notify]);
+  }, [deletePlace, isDemo, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, refreshGroup, logActivity, selectedId, notify]);
 
   const handleCopyInvite = useCallback(async () => {
     try { await navigator.clipboard.writeText(collection?.invite_code || ''); notify('Код приглашения скопирован'); }
@@ -1589,6 +1767,8 @@ function App() {
         <button className="sidebar-toggle" type="button" title={sidebarPinned ? 'Скрыть список' : 'Закрепить список'}
           aria-label={sidebarPinned ? 'Скрыть список ресторанов' : 'Закрепить список ресторанов'}
           onClick={() => { setSidebarHoverOpen(false); setSidebarPinned(value => !value); }}><PanelLeft size={16} /></button>
+        <button className="topbar-icon-action" type="button" title="История активности" aria-label="История активности" onClick={() => { setInsightsTab('activity'); setShowInsights(true); }}><Activity size={17}/></button>
+        <button className="topbar-icon-action" type="button" title="Статистика" aria-label="Статистика" onClick={() => { setInsightsTab('stats'); setShowInsights(true); }}><TrendingUp size={17}/></button>
         <button className="button secondary invite-top" onClick={() => setShowShare(true)}><Share2 size={15} /><span>Пригласить друга</span></button>
         <button className="avatar account-avatar" title="Настройки профиля" aria-label="Настройки профиля" onClick={() => setShowSettings(true)}>
           {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false" /> : <Settings2 size={16} />}
@@ -1665,7 +1845,7 @@ function App() {
       <section className="workspace">
         <div className={cx('map-view', selectedPlace && !pickMode && 'has-selected-place')} style={{ '--detail-ui-height': `${detailPanelHeight}px` }}>
           {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}
-          <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} members={members}
+          <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings} members={members}
             currentUserId={activeUser?.id} selectedId={selectedId} onSelect={setSelectedId}
             pickMode={pickMode} onPick={onMapPick} />
           {!pickMode && <div className="map-floating-actions">
@@ -1692,6 +1872,9 @@ function App() {
       onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onLeave={leaveGroup} onClose={() => setShowGroupManager(false)} />}
     {showShare && <ShareModal collection={collection} members={members} isDemo={isDemo}
       onClose={() => setShowShare(false)} onCopy={handleCopyInvite} />}
+    {showInsights && <InsightsModal initialTab={insightsTab} collection={collection} restaurants={restaurants}
+      visits={visits} ratings={ratings} members={members} currentUserId={activeUser?.id}
+      events={activityEvents} activityReady={activitySchemaReady} onClose={() => setShowInsights(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember} avatarSchemaReady={avatarSchemaReady} isDemo={isDemo}
       onSaveAvatar={saveProfileAvatar} onRemoveAvatar={removeProfileAvatar}
       onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)} />}

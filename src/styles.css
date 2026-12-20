@@ -3151,3 +3151,67 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .map-picker-result-row.selected {
   background: rgba(230,93,80,.12);
 }
+
+
+/* Activity, statistics and map rating badges */
+.redesigned-app .topbar-icon-action {
+  width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 auto;
+  border: 1px solid #343b48; border-radius: 10px; background: #191d27;
+  color: #c5cbd5; cursor: pointer; transition: background .16s,border-color .16s,color .16s;
+}
+.redesigned-app .topbar-icon-action:hover { background: #252b36; border-color: #505a6b; color: #fff; }
+.redesigned-app .detail-delete-button { color: #e9827b; border-color: rgba(230,93,80,.22); }
+.redesigned-app .detail-delete-button:hover { color: #ffaaa3; background: rgba(230,93,80,.12); border-color: rgba(230,93,80,.42); }
+.mzs-map-marker { overflow: visible; position: relative; }
+.mzs-marker-face, .mzs-marker-pair { overflow: hidden; }
+.mzs-map-marker-rating {
+  position: absolute; z-index: 4; right: -9px; bottom: -7px;
+  min-width: 23px; height: 23px; padding: 0 3px; display: grid; place-items: center;
+  border: 2px solid #0d1119; border-radius: 50%;
+  background: #f0bd62; color: #211a12; font: 900 8px/1 'Manrope',sans-serif;
+  box-shadow: 0 2px 7px rgba(0,0,0,.55); font-variant-numeric: tabular-nums;
+}
+.mzs-map-marker.active .mzs-map-marker-rating { right: -10px; bottom: -7px; transform: scale(1.04); }
+.insights-tabs { display: flex; gap: 7px; padding-bottom: 12px; border-bottom: 1px solid #2d3440; }
+.insights-tabs button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px;
+  padding: 0 12px; border: 1px solid #343b48; border-radius: 9px; background: #191e28;
+  color: #aeb6c3; font-size: 10px; font-weight: 800; cursor: pointer;
+}
+.insights-tabs button.active { color: #ffe2da; border-color: rgba(230,93,80,.42); background: rgba(230,93,80,.13); }
+.insights-content { display: grid; gap: 12px; padding-top: 14px; }
+.insight-section-title { margin-top: 2px; color: #e7e9ed; font-size: 11px; font-weight: 850; letter-spacing: .02em; }
+.insight-stat-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.insight-stat-card { min-width: 0; display: grid; gap: 5px; padding: 12px; border: 1px solid #2d3440; border-radius: 12px; background: #171c26; }
+.insight-stat-card small { color: #959eac; font-size: 9px; font-weight: 750; }
+.insight-stat-card b { color: #f4f3ef; font-size: 23px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.insight-stat-card b.insight-stat-text { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.insight-stat-card span { color: #8791a0; font-size: 8px; }
+.insight-member-list { display: grid; gap: 7px; padding-top: 2px; }
+.insight-member-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid #2d3440; border-radius: 10px; background: #151a23; }
+.insight-member-avatar, .activity-event-avatar { width: 33px; height: 33px; flex: 0 0 33px; font-size: 10px; }
+.insight-member-row > div { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.insight-member-row b { color: #eef0f3; font-size: 10px; }
+.insight-member-row small { color: #8f99a8; font-size: 8px; }
+.insight-member-row strong { color: #f1c36f; font-size: 13px; font-variant-numeric: tabular-nums; }
+.activity-content { max-height: min(62vh,560px); overflow-y: auto; }
+.activity-list { display: grid; gap: 2px; }
+.activity-event { display: flex; align-items: flex-start; gap: 10px; padding: 10px 2px; border-bottom: 1px solid #252c37; }
+.activity-event-copy { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.activity-event-copy p { margin: 0; color: #aeb6c2; font-size: 9px; line-height: 1.5; }
+.activity-event-copy p b { color: #e9ebef; }
+.activity-event-copy p strong { color: #f0b6a8; font-weight: 800; }
+.activity-event-copy small { color: #8791a0; font-size: 8px; overflow-wrap: anywhere; }
+.activity-event-copy time { color: #6f7886; font-size: 8px; }
+.insight-empty { display: grid; justify-items: center; gap: 8px; padding: 28px 16px; text-align: center; color: #8791a0; }
+.insight-empty > svg { color: #df8176; }
+.insight-empty b { color: #e8e9ed; font-size: 12px; }
+.insight-empty p { max-width: 370px; margin: 0; font-size: 9px; line-height: 1.6; }
+.insight-empty code { color: #f0b6a8; }
+@media (max-width: 760px) {
+  .redesigned-app .topbar-icon-action { width: 30px; height: 30px; border-radius: 9px; }
+  .redesigned-app .topbar-actions { gap: 5px; }
+  .insight-stat-card { padding: 10px; }
+  .insight-stat-card b { font-size: 20px; }
+  .activity-content { max-height: 58vh; }
+}

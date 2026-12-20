@@ -19,6 +19,18 @@ function displayCandidateName(name) {
   return !name || /вкусно\s*(?:[—–-]\s*)?и\s*точка/i.test(name) ? 'Мака' : name;
 }
 
+function addressDetailScore(value) {
+  const address = String(value || '').trim();
+  if (!address) return 0;
+  const hasHouse = /(?:^|[,\s])(?:д\.?\s*)?\d+[а-яa-z]?(?:[-/]\d+[а-яa-z]?)?(?:\s*(?:к\.?|корп\.?|стр\.?|лит\.?)\s*\d+)?\s*$/i.test(address);
+  const hasStreet = /(?:улица|ул\.?|проспект|пр-т|переулок|пер\.?|шоссе|набережная|бульвар|street|road|avenue|lane)/i.test(address);
+  return (hasStreet ? 2 : 1) + (hasHouse ? 4 : 0) + Math.min(address.length / 80, 1);
+}
+
+function preferDetailedAddress(current, next) {
+  return addressDetailScore(next) > addressDetailScore(current) ? String(next || '') : String(current || next || '');
+}
+
 function statusForPlace(place, visits, currentUserId) {
   const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
   const mine = placeVisits.some(visit => visit.user_id === currentUserId);
@@ -42,7 +54,16 @@ function markerFace(member, role) {
   return face;
 }
 
-function makePlaceMarker(place, status, active, onSelect, members, visits, currentUserId) {
+function ratingAverageForPlace(place, ratings) {
+  const values = ratings.filter(rating => rating.restaurant_id === place.id)
+    .map(rating => [rating.room, rating.location, rating.food, rating.vibe].map(Number)
+      .filter(value => Number.isFinite(value) && value >= 1 && value <= 5))
+    .map(scores => scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : null)
+    .filter(value => value !== null);
+  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+}
+
+function makePlaceMarker(place, status, active, onSelect, members, visits, ratings, currentUserId) {
   const element = document.createElement('button');
   element.type = 'button';
   element.className = 'mzs-map-marker ' + status + (active ? ' active' : '');
@@ -65,6 +86,15 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, curre
     element.textContent = '•';
   }
 
+  const rating = ratingAverageForPlace(place, ratings);
+  if (rating !== null) {
+    const ratingBadge = document.createElement('span');
+    ratingBadge.className = 'mzs-map-marker-rating';
+    ratingBadge.textContent = rating.toFixed(1);
+    ratingBadge.title = `Средняя оценка: ${rating.toFixed(1)} из 5`;
+    element.appendChild(ratingBadge);
+    element.setAttribute('aria-label', `${place.custom_name || 'Мак'}, оценка ${rating.toFixed(1)}`);
+  }
   element.addEventListener('click', event => {
     event.stopPropagation();
     onSelect(place.id);
@@ -91,7 +121,7 @@ function makeCurrentLocationMarker(location) {
 }
 
 export default function MapView({
-  restaurants, visibleRestaurants, visits, members, currentUserId,
+  restaurants, visibleRestaurants, visits, ratings, members, currentUserId,
   selectedId, onSelect, pickMode, onPick
 }) {
   const containerRef = useRef(null);
@@ -305,13 +335,13 @@ export default function MapView({
     setReverseLoading(true);
     setSearchMessage('Определяем адрес…');
     try {
-      const params = new URLSearchParams({ lat: String(selected.lat), lon: String(selected.lng) });
+      const params = new URLSearchParams({ lat: String(selected.lat), lon: String(selected.lng), v: '2' });
       const response = await fetch(`/api/reverse?${params.toString()}`);
       if (response.ok) {
         const payload = await response.json();
         // Reverse geocoding is authoritative for administrative areas; keep
         // the exact street/house from the selected OSM restaurant when present.
-        selected.address = selected.address || payload.address || '';
+        selected.address = preferDetailedAddress(selected.address, payload.address);
         selected.city = payload.city || selected.city || '';
         selected.region = payload.region || selected.region || '';
         selected.osm_type = selected.osm_type || payload.osm_type || '';
@@ -510,12 +540,12 @@ export default function MapView({
     visible.forEach(place => {
       const status = statusForPlace(place, visits, currentUserId);
       const marker = makePlaceMarker(place, status, selectedId === place.id,
-        id => onSelectRef.current(id), members, visits, currentUserId);
+        id => onSelectRef.current(id), members, visits, ratings || [], currentUserId);
       marker.addTo(map);
       placeMarkersRef.current.push(marker);
     });
     return undefined;
-  }, [mapReady, restaurants, visibleRestaurants, visits, members, currentUserId, selectedId]);
+  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, members, currentUserId, selectedId]);
 
   useEffect(() => {
     onCandidateSelectRef.current = focusOsmPlace;
