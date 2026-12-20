@@ -3215,3 +3215,240 @@ body { color-scheme: dark; background: #0b0d12; }
   .insight-stat-card b { font-size: 20px; }
   .activity-content { max-height: 58vh; }
 }
+
+
+/* MЗС — vertical navigation rail. The map and list remain separate work areas. */
+.redesigned-app {
+  display: flex;
+  flex-direction: row;
+  min-width: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #0b0d12;
+}
+.redesigned-app .topbar { display: none !important; }
+.redesigned-app .nav-rail {
+  position: relative;
+  z-index: 680;
+  display: flex;
+  flex: 0 0 72px;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 72px;
+  min-width: 72px;
+  height: 100%;
+  padding: 15px 9px 14px;
+  background: #10141d;
+  border-right: 1px solid #292f3b;
+  box-shadow: 8px 0 24px rgba(0,0,0,.14);
+}
+.nav-rail-brand {
+  width: 44px; height: 44px; display: grid; place-items: center;
+  margin-bottom: 5px; flex: 0 0 44px;
+  border: 1px solid rgba(255,255,255,.08); border-radius: 13px;
+  background: #171c27;
+}
+.nav-rail-brand .fries-mark { width: 36px; height: 36px; transform: none; }
+.nav-rail-brand .fries-mark .mzs-mark { width: 34px; height: 34px; }
+.nav-rail-action, .nav-rail-account {
+  position: relative;
+  width: 44px; height: 44px; flex: 0 0 44px;
+  display: grid; place-items: center;
+  padding: 0;
+  color: #9ca5b3;
+  background: #171c26;
+  border: 1px solid #2b3340;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: color .16s ease, background .16s ease, border-color .16s ease, transform .16s ease;
+}
+.nav-rail-action:hover, .nav-rail-account:hover {
+  color: #f4f5f7; background: #222a37; border-color: #465163; transform: translateY(-1px);
+}
+.nav-rail-action.active {
+  color: #f5b4ad; background: rgba(230,93,80,.12); border-color: rgba(230,93,80,.36);
+  box-shadow: inset 2px 0 #e65d50, 0 4px 14px rgba(0,0,0,.16);
+}
+.nav-rail-action.nav-rail-add {
+  color: #fff; background: #df5a50; border-color: #e86e63;
+  box-shadow: 0 6px 18px rgba(190,65,57,.22);
+}
+.nav-rail-action.nav-rail-add:hover { background: #ed6c62; border-color: #f2847c; }
+.nav-rail-group { color: #d4d9e2; }
+.nav-rail-group-dot {
+  position: absolute; right: 5px; bottom: 5px;
+  width: 8px; height: 8px; border: 2px solid #171c26; border-radius: 50%;
+}
+.nav-rail-divider { width: 30px; height: 1px; flex: 0 0 1px; margin: 2px 0 3px; background: #303744; }
+.nav-rail-spacer { flex: 1 1 auto; min-height: 12px; }
+.nav-rail-account {
+  width: 42px; height: 42px; overflow: hidden;
+  border-radius: 50%; background: #202633; color: #c9d0dc;
+  border-color: #414b5c;
+}
+.nav-rail-account img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.redesigned-app .main-grid {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+.redesigned-app .workspace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.redesigned-app .sidebar {
+  top: 0 !important;
+  bottom: 0;
+  left: 0;
+  width: 330px;
+  max-width: min(330px, calc(100vw - 72px));
+  height: auto;
+  padding-top: 20px;
+  padding-bottom: 14px;
+  border-right: 1px solid #292f3b;
+  background: #141922;
+  box-shadow: 12px 0 34px rgba(0,0,0,.28);
+  z-index: 540;
+}
+.redesigned-app .main-grid.sidebar-collapsed .sidebar {
+  left: -340px;
+  pointer-events: none;
+}
+.redesigned-app .sidebar-hover-trigger { display: none !important; }
+.redesigned-app.is-picking .nav-rail { display: none; }
+.redesigned-app.is-picking .main-grid { width: 100%; }
+.redesigned-app.is-picking .sidebar { display: none !important; }
+
+/* MapLibre positions the marker root itself. Only the inner content may be relative. */
+.mzs-map-marker {
+  position: absolute !important;
+  overflow: visible !important;
+}
+.mzs-map-marker-content {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  border-radius: 50%;
+}
+.mzs-map-marker-rating {
+  right: -9px;
+  bottom: -7px;
+}
+.mzs-map-marker.active .mzs-map-marker-rating { right: -10px; bottom: -7px; }
+
+/* The trash action belongs to the place identity row, beside the rename pencil. */
+.detail-title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.detail-title-row h3 { min-width: 0; flex: 1 1 auto; }
+.detail-title-actions { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+.detail-delete-inline {
+  width: 27px; height: 27px; flex: 0 0 27px;
+  display: grid; place-items: center;
+  padding: 0; border: 1px solid rgba(230,93,80,.24); border-radius: 8px;
+  background: rgba(230,93,80,.08); color: #e9827b;
+  cursor: pointer; transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.detail-delete-inline:hover {
+  background: rgba(230,93,80,.18); border-color: rgba(230,93,80,.52); color: #ffaaa3;
+}
+@media (max-width: 760px) {
+  .redesigned-app {
+    flex-direction: column;
+  }
+  .redesigned-app .nav-rail {
+    order: 2;
+    width: 100%;
+    min-width: 0;
+    height: 61px;
+    min-height: 61px;
+    flex: 0 0 61px;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 7px max(10px, env(safe-area-inset-left)) max(7px, env(safe-area-inset-bottom));
+    border-right: 0;
+    border-top: 1px solid #2a303b;
+    box-shadow: 0 -6px 20px rgba(0,0,0,.2);
+    background: rgba(15,19,28,.97);
+  }
+  .nav-rail-brand {
+    width: 34px; height: 34px; flex: 0 0 34px; margin: 0;
+    border-radius: 10px;
+  }
+  .nav-rail-brand .fries-mark { width: 30px; height: 30px; }
+  .nav-rail-action { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; }
+  .nav-rail-action svg { width: 16px; height: 16px; }
+  .nav-rail-group-dot { width: 7px; height: 7px; right: 3px; bottom: 3px; }
+  .nav-rail-divider { display: none; }
+  .nav-rail-spacer { display: none; }
+  .nav-rail-account { width: 34px; height: 34px; flex: 0 0 34px; }
+  .redesigned-app .main-grid {
+    order: 1;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .redesigned-app .workspace,
+  .redesigned-app .map-view,
+  .redesigned-app .map-shell,
+  .redesigned-app .maplibre-host { height: 100%; min-height: 0; }
+  .redesigned-app .sidebar { display: none !important; }
+  .redesigned-app.mobile-list-open .sidebar {
+    position: fixed;
+    left: 0; right: 0; bottom: 61px;
+    top: auto !important;
+    width: 100%; max-width: none;
+    height: min(58dvh, 500px); min-height: 260px;
+    display: flex !important;
+    padding: 17px 14px 12px;
+    border: 1px solid #303744; border-bottom: 0;
+    border-radius: 19px 19px 0 0;
+    background: rgba(20,23,32,.985);
+    box-shadow: 0 -12px 44px rgba(0,0,0,.45);
+  }
+  .redesigned-app.mobile-list-open .sidebar::before {
+    content: ""; position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
+    width: 34px; height: 4px; border-radius: 5px; background: #434c5b;
+  }
+  .redesigned-app .sidebar-head { margin: 2px 0 9px; }
+  .redesigned-app .sidebar-head h1 { font-size: 16px; }
+  .redesigned-app .mobile-list-close { display: grid; }
+  .redesigned-app .pair-panel { margin-bottom: 9px; }
+  .redesigned-app .restaurant-list { max-height: none; min-height: 80px; flex: 1; margin: 0 -14px; padding: 0 8px 12px; }
+  .redesigned-app .map-floating-actions { bottom: max(74px, calc(env(safe-area-inset-bottom) + 70px)); }
+  .redesigned-app .mobile-list-toggle { bottom: max(74px, calc(env(safe-area-inset-bottom) + 70px)); }
+  .redesigned-app .detail-overlay { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .redesigned-app .map-view.has-selected-place .map-floating-actions,
+  .redesigned-app .map-view.has-selected-place .mobile-list-toggle {
+    bottom: calc(var(--detail-ui-height, 0px) + max(82px, env(safe-area-inset-bottom) + 78px));
+  }
+  .redesigned-app.is-picking .nav-rail { display: none; }
+  .redesigned-app.is-picking .main-grid { height: 100%; flex: 1 1 100%; }
+  .redesigned-app.is-picking .workspace { height: 100%; }
+}
+@media (max-width: 360px) {
+  .redesigned-app .nav-rail { gap: 2px; padding-left: 6px; padding-right: 6px; }
+  .nav-rail-action { width: 31px; height: 32px; flex-basis: 31px; }
+  .nav-rail-account { width: 32px; height: 32px; flex-basis: 32px; }
+  .nav-rail-brand { width: 32px; height: 32px; flex-basis: 32px; }
+}

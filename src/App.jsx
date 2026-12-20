@@ -691,7 +691,6 @@ function PlaceDetails({
     <div className="detail-topline">
       <span className="detail-tag"><Store size={13}/> МАК НА КАРТЕ</span>
       <div className="detail-actions">
-        <button className="icon-button detail-delete-button" title="Убрать из моей коллекции" aria-label="Убрать из моей коллекции" onClick={() => onDelete(place)}><Trash2 size={16}/></button>
         <button className="icon-button" title="Дополнительно" onClick={() => setShowOptions(!showOptions)}><MoreHorizontal size={17}/></button>
         <button className="icon-button" title="Закрыть" onClick={onClose}><X size={18}/></button>
       </div>
@@ -701,7 +700,10 @@ function PlaceDetails({
     </div>}
     <div className="detail-title-row">
       <h3>{place.custom_name || 'Мак'}</h3>
-      {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
+      <div className="detail-title-actions">
+        {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
+        <button className="detail-delete-inline" type="button" title="Убрать из моей коллекции" aria-label="Убрать из моей коллекции" onClick={() => onDelete(place)}><Trash2 size={14}/></button>
+      </div>
     </div>
     <p className="detail-address">{formatLocationLine(place) || 'Адрес пока не указан'}</p>
     {editingDetails && <form className="place-details-edit" onSubmit={savePlaceDetails}>
@@ -938,7 +940,7 @@ function App() {
   const [showGroupManager, setShowGroupManager] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [sidebarHoverOpen, setSidebarHoverOpen] = useState(false);
-  const [sidebarPinned, setSidebarPinned] = useState(false);
+  const [sidebarPinned, setSidebarPinned] = useState(true);
   const [avatarSchemaReady, setAvatarSchemaReady] = useState(true);
   const [members, setMembers] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
@@ -1752,29 +1754,36 @@ function App() {
 
   return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open')}
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
-    <header className="topbar">
-      <div className="brand">
-        <div className="brand-mark"><FriesMark small /></div>
-        <div className="brand-name"><b>Мака за строчество</b><small>МЗС · КУШАЙ И ОЦЕНИВАЙ</small></div>
-      </div>
-      <div className="topbar-center">
-        <button className="collection-pill" onClick={() => isDemo ? notify('Группы доступны после подключения аккаунта') : setShowGroupManager(true)} title="Переключить группу">
-          <span className="collection-live" style={{ backgroundColor: collectionColor, boxShadow: '0 0 9px ' + collectionColor + '80' }} />{collection?.name || 'МЗС'}<ChevronDown size={14} />
-        </button>
-
-      </div>
-      <div className="topbar-actions">
-        <button className="sidebar-toggle" type="button" title={sidebarPinned ? 'Скрыть список' : 'Закрепить список'}
-          aria-label={sidebarPinned ? 'Скрыть список ресторанов' : 'Закрепить список ресторанов'}
-          onClick={() => { setSidebarHoverOpen(false); setSidebarPinned(value => !value); }}><PanelLeft size={16} /></button>
-        <button className="topbar-icon-action" type="button" title="История активности" aria-label="История активности" onClick={() => { setInsightsTab('activity'); setShowInsights(true); }}><Activity size={17}/></button>
-        <button className="topbar-icon-action" type="button" title="Статистика" aria-label="Статистика" onClick={() => { setInsightsTab('stats'); setShowInsights(true); }}><TrendingUp size={17}/></button>
-        <button className="button secondary invite-top" onClick={() => setShowShare(true)}><Share2 size={15} /><span>Пригласить друга</span></button>
-        <button className="avatar account-avatar" title="Настройки профиля" aria-label="Настройки профиля" onClick={() => setShowSettings(true)}>
-          {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false" /> : <Settings2 size={16} />}
-        </button>
-      </div>
-    </header>
+    <aside className="nav-rail" aria-label="Навигация МЗС">
+      <div className="nav-rail-brand"><FriesMark small /></div>
+      <button className="nav-rail-action nav-rail-group" type="button"
+        title={`Группа: ${collection?.name || 'МЗС'} · Переключить группу`}
+        aria-label="Переключить группу"
+        onClick={() => isDemo ? notify('Группы доступны после подключения аккаунта') : setShowGroupManager(true)}>
+        <Layers3 size={19}/>
+        <span className="nav-rail-group-dot" style={{ backgroundColor: collectionColor }}/>
+      </button>
+      <span className="nav-rail-divider"/>
+      <button className={cx('nav-rail-action', (sidebarPinned || sidebarHoverOpen) && 'active')} type="button"
+        title="Показать или скрыть список маков" aria-label="Показать или скрыть список маков"
+        onClick={() => {
+          if (window.matchMedia('(max-width: 760px)').matches) setShowMobilePlaces(true);
+          else { setSidebarHoverOpen(false); setSidebarPinned(value => !value); }
+        }}><PanelLeft size={18}/></button>
+      <button className="nav-rail-action nav-rail-add" type="button" title="Добавить мак" aria-label="Добавить мак"
+        onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }}><Plus size={20}/></button>
+      <button className="nav-rail-action" type="button" title="История активности" aria-label="История активности"
+        onClick={() => { setInsightsTab('activity'); setShowInsights(true); }}><Activity size={18}/></button>
+      <button className="nav-rail-action" type="button" title="Статистика" aria-label="Статистика"
+        onClick={() => { setInsightsTab('stats'); setShowInsights(true); }}><TrendingUp size={18}/></button>
+      <button className="nav-rail-action" type="button" title="Пригласить друга" aria-label="Пригласить друга"
+        onClick={() => setShowShare(true)}><Share2 size={18}/></button>
+      <div className="nav-rail-spacer"/>
+      <button className="nav-rail-account" type="button" title="Настройки профиля" aria-label="Настройки профиля"
+        onClick={() => setShowSettings(true)}>
+        {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <Settings2 size={18}/>}
+      </button>
+    </aside>
 
     <main className={cx('main-grid', !(sidebarPinned || sidebarHoverOpen) && 'sidebar-collapsed')}>
       <aside className="sidebar" onMouseEnter={() => setSidebarHoverOpen(true)} onMouseLeave={() => setSidebarHoverOpen(false)}>
@@ -1837,11 +1846,6 @@ function App() {
           </div>}
         </div>
       </aside>
-      {!(sidebarPinned || sidebarHoverOpen) && <button className="sidebar-hover-trigger" type="button"
-        title="Показать список ресторанов" aria-label="Показать список ресторанов"
-        onMouseEnter={() => setSidebarHoverOpen(true)} onFocus={() => setSidebarHoverOpen(true)}
-        onClick={() => setSidebarPinned(true)}><PanelLeftOpen size={13} strokeWidth={2.2} /></button>}
-
       <section className="workspace">
         <div className={cx('map-view', selectedPlace && !pickMode && 'has-selected-place')} style={{ '--detail-ui-height': `${detailPanelHeight}px` }}>
           {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}

@@ -70,20 +70,23 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
   element.setAttribute('aria-label', place.custom_name || 'Мак');
   element.title = place.custom_name || 'Мак';
 
+  const content = document.createElement('span');
+  content.className = 'mzs-map-marker-content';
+
   if (status === 'mine' || status === 'friend') {
     const member = status === 'mine'
       ? members.find(item => item.user_id === currentUserId)
       : members.find(item => item.user_id !== currentUserId && visits.some(visit => visit.restaurant_id === place.id && visit.user_id === item.user_id));
     if (member?.color_hex) element.style.borderColor = member.color_hex;
-    element.appendChild(markerFace(member, status));
+    content.appendChild(markerFace(member, status));
   } else if (status === 'both') {
     const pair = document.createElement('span');
     pair.className = 'mzs-marker-pair';
     pair.appendChild(markerFace(members.find(item => item.user_id === currentUserId), 'mine'));
     pair.appendChild(markerFace(members.find(item => item.user_id !== currentUserId), 'friend'));
-    element.appendChild(pair);
+    content.appendChild(pair);
   } else {
-    element.textContent = '•';
+    content.textContent = '•';
   }
 
   const rating = ratingAverageForPlace(place, ratings);
@@ -92,9 +95,10 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
     ratingBadge.className = 'mzs-map-marker-rating';
     ratingBadge.textContent = rating.toFixed(1);
     ratingBadge.title = `Средняя оценка: ${rating.toFixed(1)} из 5`;
-    element.appendChild(ratingBadge);
+    content.appendChild(ratingBadge);
     element.setAttribute('aria-label', `${place.custom_name || 'Мак'}, оценка ${rating.toFixed(1)}`);
   }
+  element.appendChild(content);
   element.addEventListener('click', event => {
     event.stopPropagation();
     onSelect(place.id);
