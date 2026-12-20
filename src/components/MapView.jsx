@@ -7,6 +7,9 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 setWorkerUrl(workerUrl);
 
 const DARK_MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
+const OSM_CANDIDATE_SOURCE = 'mzs-osm-candidates';
+const OSM_CANDIDATE_GLOW_LAYER = 'mzs-osm-candidate-glow';
+const OSM_CANDIDATE_CORE_LAYER = 'mzs-osm-candidate-core';
 
 function displayCandidateName(name) {
   return !name || /вкусно\s*(?:[—–-]\s*)?и\s*точка/i.test(name) ? 'Мака' : name;
@@ -66,23 +69,6 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, curre
     .setLngLat([Number(place.lng), Number(place.lat)]);
 }
 
-function makeCandidateMarker(place, onSelect) {
-  const element = document.createElement('button');
-  element.type = 'button';
-  element.className = 'mzs-candidate-marker';
-  element.setAttribute('aria-label', displayCandidateName(place.name));
-  element.title = displayCandidateName(place.name);
-  const dot = document.createElement('span');
-  dot.className = 'mzs-candidate-marker-dot';
-  element.appendChild(dot);
-  element.addEventListener('click', event => {
-    event.stopPropagation();
-    onSelect(place);
-  });
-  return new MapLibreMarker({ element, anchor: 'center' })
-    .setLngLat([Number(place.lng), Number(place.lat)]);
-}
-
 function makeCurrentLocationMarker(location) {
   const element = document.createElement('div');
   element.className = 'mzs-user-location-marker';
@@ -107,7 +93,8 @@ export default function MapView({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const placeMarkersRef = useRef([]);
-  const candidateMarkersRef = useRef([]);
+  const candidateByKeyRef = useRef(new Map());
+  const onCandidateSelectRef = useRef(null);
   const userLocationMarkerRef = useRef(null);
   const pickModeRef = useRef(pickMode);
   const onPickRef = useRef(onPick);
@@ -208,11 +195,9 @@ export default function MapView({
       window.removeEventListener('resize', resizeMap);
       window.visualViewport?.removeEventListener('resize', resizeMap);
       placeMarkersRef.current.forEach(marker => marker.remove());
-      candidateMarkersRef.current.forEach(marker => marker.remove());
       userLocationMarkerRef.current?.remove();
       userLocationMarkerRef.current = null;
       placeMarkersRef.current = [];
-      candidateMarkersRef.current = [];
       map.remove();
       mapRef.current = null;
       mapReadyRef.current = false;
@@ -225,6 +210,22 @@ export default function MapView({
     if (!map || !mapReady) return undefined;
     const handleClick = event => {
       if (!pickModeRef.current) return;
+
+      const candidateLayers = map.getLayer(OSM_CANDIDATE_CORE_LAYER)
+        ? [OSM_CANDIDATE_CORE_LAYER] : [];
+      const candidateFeature = candidateLayers.length
+        ? map.queryRenderedFeatures(event.point, { layers: candidateLayers })[0]
+        : null;
+      const candidateKey = candidateFeature?.properties?.candidateKey;
+      const candidate = candidateKey != null
+        ? candidateByKeyRef.current.get(String(candidateKey))
+        : null;
+
+      if (candidate) {
+        onCandidateSelectRef.current?.(candidate);
+        return;
+      }
+
       onPickRef.current({
         lat: Number(event.lngLat.lat.toFixed(6)),
         lng: Number(event.lngLat.lng.toFixed(6))
@@ -501,20 +502,84 @@ export default function MapView({
   }, [mapReady, restaurants, visibleRestaurants, visits, members, currentUserId, selectedId]);
 
   useEffect(() => {
+    onCandidateSelectRef.current = selectOsmPlace;
+  }, [selectOsmPlace]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !map.isStyleLoaded()) return undefined;
+
+    if (!map.getSource(OSM_CANDIDATE_SOURCE)) {
+      map.addSource(OSM_CANDIDATE_SOURCE, {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+    }
+    if (!map.getLayer(OSM_CANDIDATE_GLOW_LAYER)) {
+      map.addLayer({
+        id: OSM_CANDIDATE_GLOW_LAYER,
+        type: 'circle',
+        source: OSM_CANDIDATE_SOURCE,
+        paint: {
+          'circle-color': '#ff5964',
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 8, 17, 13, 20, 16],
+          'circle-blur': 0.85,
+          'circle-opacity': 0.55
+        }
+      });
+    }
+    if (!map.getLayer(OSM_CANDIDATE_CORE_LAYER)) {
+      map.addLayer({
+        id: OSM_CANDIDATE_CORE_LAYER,
+        type: 'circle',
+        source: OSM_CANDIDATE_SOURCE,
+        paint: {
+          'circle-color': '#ff5964',
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 17, 5.5, 20, 7],
+          'circle-stroke-color': '#fff4f2',
+          'circle-stroke-width': 1.5,
+          'circle-opacity': 1
+        }
+      });
+    }
+
+    const onEnter = () => { map.getCanvas().style.cursor = 'pointer'; };
+    const onLeave = () => { map.getCanvas().style.cursor = pickModeRef.current ? 'crosshair' : ''; };
+    map.on('mouseenter', OSM_CANDIDATE_CORE_LAYER, onEnter);
+    map.on('mouseleave', OSM_CANDIDATE_CORE_LAYER, onLeave);
+
+    return () => {
+      map.off('mouseenter', OSM_CANDIDATE_CORE_LAYER, onEnter);
+      map.off('mouseleave', OSM_CANDIDATE_CORE_LAYER, onLeave);
+      if (map.getLayer(OSM_CANDIDATE_CORE_LAYER)) map.removeLayer(OSM_CANDIDATE_CORE_LAYER);
+      if (map.getLayer(OSM_CANDIDATE_GLOW_LAYER)) map.removeLayer(OSM_CANDIDATE_GLOW_LAYER);
+      if (map.getSource(OSM_CANDIDATE_SOURCE)) map.removeSource(OSM_CANDIDATE_SOURCE);
+      candidateByKeyRef.current = new Map();
+    };
+  }, [mapReady]);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
-    candidateMarkersRef.current.forEach(marker => marker.remove());
-    candidateMarkersRef.current = [];
-    if (!pickMode) return undefined;
 
-    filteredCandidates.forEach(place => {
-      if (place.lat == null || place.lng == null) return;
-      const marker = makeCandidateMarker(place, selectOsmPlace);
-      marker.addTo(map);
-      candidateMarkersRef.current.push(marker);
-    });
+    const byKey = new Map();
+    const features = pickMode ? filteredCandidates
+      .filter(place => Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng)))
+      .map(place => {
+        const key = `${place.osm_type || 'node'}:${place.osm_id ?? `${place.lat},${place.lng}`}`;
+        byKey.set(key, place);
+        return {
+          type: 'Feature',
+          properties: { candidateKey: key },
+          geometry: { type: 'Point', coordinates: [Number(place.lng), Number(place.lat)] }
+        };
+      }) : [];
+
+    candidateByKeyRef.current = byKey;
+    const source = map.getSource(OSM_CANDIDATE_SOURCE);
+    if (source) source.setData({ type: 'FeatureCollection', features });
     return undefined;
-  }, [mapReady, pickMode, filteredCandidates, selectOsmPlace]);
+  }, [mapReady, pickMode, filteredCandidates]);
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'}>
     <div className="maplibre-host" ref={containerRef} />

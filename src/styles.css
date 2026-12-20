@@ -1708,7 +1708,6 @@ body { color-scheme: dark; background: #0b0d12; }
 .mzs-map-marker.both { background: #B8A09F; }
 .mzs-map-marker.empty { background: #747d8d; }
 .mzs-map-marker.active { width: 35px; height: 35px; border-width: 3px; border-color: #fff; box-shadow: 0 0 0 5px rgba(230,93,80,.24), 0 4px 16px rgba(0,0,0,.6); font-size: 17px; }
-.mzs-candidate-marker { width: 37px; height: 37px; padding: 0; display: grid; place-items: center; border: 2px solid #f7f4ed; border-radius: 50%; background: #df8c4c; box-shadow: 0 4px 15px rgba(0,0,0,.5); font-size: 17px; cursor: pointer; }
 .map-loading, .map-load-error { position: absolute; z-index: 250; left: 50%; top: 50%; transform: translate(-50%,-50%); display: flex; align-items: center; gap: 9px; padding: 11px 14px; border: 1px solid #394150; border-radius: 11px; background: rgba(16,19,27,.92); color: #d6dae0; font-size: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.4); }
 .map-load-error { border-color: #774a4a; color: #ffaca1; }
 @media (max-width: 760px) {
@@ -2967,42 +2966,6 @@ body { color-scheme: dark; background: #0b0d12; }
   }
 }
 
-/* OpenStreetMap candidates are simple glowing coral points, not food icons. */
-.redesigned-app .mzs-candidate-marker {
-  position: relative;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: 1.5px solid rgba(255,255,255,.92);
-  border-radius: 50%;
-  background: rgba(230,93,80,.18);
-  box-shadow: 0 0 0 3px rgba(230,93,80,.14), 0 0 15px 5px rgba(230,93,80,.52);
-  cursor: pointer;
-}
-.redesigned-app .mzs-candidate-marker::before {
-  content: '';
-  position: absolute;
-  inset: -5px;
-  border: 1px solid rgba(255,112,105,.55);
-  border-radius: 50%;
-  animation: mzs-candidate-pulse 2s ease-out infinite;
-  pointer-events: none;
-}
-.redesigned-app .mzs-candidate-marker-dot {
-  display: block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ff5964;
-  box-shadow: 0 0 9px 3px rgba(255,73,87,.9);
-}
-@keyframes mzs-candidate-pulse {
-  0% { opacity: .8; transform: scale(.65); }
-  100% { opacity: 0; transform: scale(1.55); }
-}
-
 /* The user's live GPS fix has a separate blue marker with a soft accuracy pulse. */
 .redesigned-app .mzs-user-location-marker {
   position: relative;
@@ -3061,4 +3024,102 @@ body { color-scheme: dark; background: #0b0d12; }
     height: 13px;
     transform: none;
   }
+}
+
+
+/* The title and address pencils are fixed-size square icon buttons on mobile too. */
+.detail-rename-button,
+.detail-address-edit-button {
+  box-sizing: border-box;
+  width: 27px;
+  height: 27px;
+  min-width: 27px;
+  min-height: 27px;
+  flex: 0 0 27px;
+  margin: 0;
+  padding: 0 !important;
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  line-height: 0;
+  vertical-align: middle;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid #394251;
+  border-radius: 8px;
+  background: #222936;
+  color: #aeb6c4;
+}
+.detail-rename-button svg,
+.detail-address-edit-button svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  flex: 0 0 14px;
+}
+.detail-address-edit-button { width: 24px; height: 24px; min-width: 24px; min-height: 24px; flex-basis: 24px; }
+.detail-address-edit-button svg { width: 12px; height: 12px; flex-basis: 12px; }
+.detail-rename-button:hover,
+.detail-address-edit-button:hover {
+  border-color: #8c514e;
+  background: rgba(230,93,80,.13);
+  color: #ff9b90;
+}
+.detail-address-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.detail-address-row .detail-address { min-width: 0; flex: 1; margin: 7px 0; }
+.place-details-edit { display: grid; gap: 8px; margin: 8px 0 10px; }
+.place-details-edit label { display: grid; gap: 4px; color: #c3cad4; font-size: 9px; font-weight: 750; }
+.place-details-edit input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  border: 1px solid #394251;
+  border-radius: 8px;
+  background: #10151e;
+  color: #f2f1ee;
+  font-size: 10px;
+}
+.place-details-edit > small { color: #8f99a7; font-size: 8px; line-height: 1.4; }
+.place-details-edit-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.place-address-field { display: grid; gap: 5px; color: #c3cad4; font-size: 9px; font-weight: 750; }
+.place-address-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid #343d4b;
+  border-radius: 8px;
+  background: #0f131a;
+  color: #eff0f3;
+  font-size: 10px;
+}
+.place-address-field > small { color: #929baa; font-size: 8px; font-weight: 500; line-height: 1.45; }
+.optional-field-note { color: #929baa; font-size: 8px; font-weight: 500; }
+@media (max-width: 760px) {
+  .redesigned-app .detail-rename-button {
+    width: 25px;
+    height: 25px;
+    min-width: 25px;
+    min-height: 25px;
+    flex-basis: 25px;
+    padding: 0 !important;
+    line-height: 0;
+  }
+  .redesigned-app .detail-rename-button svg { width: 14px; height: 14px; }
+  .redesigned-app .detail-address-edit-button {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    flex-basis: 24px;
+    padding: 0 !important;
+    line-height: 0;
+  }
+  .redesigned-app .detail-address-row { align-items: center; }
+  .redesigned-app .place-details-edit input { min-height: 32px; height: 32px; font-size: 9px; }
 }

@@ -387,60 +387,20 @@ function Modal({ title, subtitle, onClose, children, wide = false }) {
   </div>;
 }
 
-function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy }) {
+function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
   const [form, setForm] = useState(initial ? { ...EMPTY_PLACE, ...initial, customName: initial.customName || initial.custom_name || 'Мак' } : EMPTY_PLACE);
-  const [addressResults, setAddressResults] = useState([]);
-  const [addressBusy, setAddressBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const [ratingDraft, setRatingDraft] = useState(() => ({
     ...emptyRatingDraft(),
     ...(initial?.ratingDraft || {})
   }));
   const set = (key, value) => setForm(old => ({ ...old, [key]: value }));
-
-  async function findAddress() {
-    if (form.address.trim().length < 3) {
-      setFormError('Введи город и улицу или полный адрес.');
-      return;
-    }
-    setAddressBusy(true);
-    setFormError('');
-    setAddressResults([]);
-    try {
-      const results = await onResolveAddress(form.address.trim());
-      setAddressResults(results);
-      if (!results.length) setFormError('Адрес не найден. Можно поставить метку вручную на карте.');
-    } catch (error) {
-      setFormError(error.message || 'Не удалось найти адрес.');
-    } finally {
-      setAddressBusy(false);
-    }
-  }
-
-  function chooseAddress(result) {
-    const osmType = result.osm_type || '';
-    const osmId = result.osm_id || '';
-    setForm(old => ({
-      ...old,
-      address: result.address || result.label || result.name,
-      city: result.city || '',
-      region: result.region || '',
-      lat: String(result.lat),
-      lng: String(result.lng),
-      source: osmId ? 'osm' : 'manual',
-      source_id: osmId ? `${osmType || 'node'}:${osmId}` : `coord:${Number(result.lat).toFixed(5)}:${Number(result.lng).toFixed(5)}`,
-      osm_type: osmType,
-      osm_id: osmId,
-      metadata: {}
-    }));
-    setAddressResults([]);
-    setFormError('');
-  }
+  const hasSelectedPoint = form.lat !== '' && form.lat != null && form.lng !== '' && form.lng != null;
 
   async function submit(event) {
     event.preventDefault();
     if (form.lat === '' || form.lng === '') {
-      setFormError('Сначала найди адрес или поставь точку на карте — тогда мак появится на карте.');
+      setFormError('Сначала выбери ресторан на карте или поставь точку вручную.');
       return;
     }
     if (!initial?.id) {
@@ -461,40 +421,27 @@ function PlaceForm({ initial, onSave, onClose, onPick, onResolveAddress, busy })
         <small>В остальных группах он останется под названием «Мак» — там его можно назвать отдельно.</small>
       </label>
 
-      <label>Адрес ресторана</label>
-      <div className="address-search-row">
-        <MapPin size={17} />
-        <input
-          value={form.address}
-          onChange={event => {
-            const value = event.target.value;
-            setForm(old => ({ ...old, address: value, lat: '', lng: '', city: '', region: '', source: 'manual', source_id: '', osm_type: '', osm_id: '' }));
-            setAddressResults([]);
-            setFormError('');
-          }}
-          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); findAddress(); } }}
-          required
-          placeholder="Город, улица, дом или торговый центр"
-          maxLength={180}
-        />
-        <button type="button" onClick={findAddress} disabled={addressBusy}>
-          {addressBusy ? <LoaderCircle size={15} className="spin" /> : <Search size={15} />}
-          Найти
-        </button>
-      </div>
-
-      {addressResults.length > 0 && <div className="address-results">
-        {addressResults.map(result => <button type="button" key={result.id} onClick={() => chooseAddress(result)}>
-          <span><b>{result.name}</b><small>{result.label}</small></span><MapPin size={15} />
-        </button>)}
-      </div>}
-
-      <div className={cx('address-map-state', form.lat && form.lng && 'ready')}>
-        <div><MapPin size={16} /><span><b>{form.lat && form.lng ? 'Метка готова' : 'Метка на карте'}</b><small>{form.lat && form.lng ? 'Адрес найден, точка появится на карте' : 'Можно выбрать место вручную одним нажатием'}</small></span></div>
+      <div className={cx('address-map-state', hasSelectedPoint && 'ready')}>
+        <div><MapPin size={16} /><span>
+          <b>{hasSelectedPoint ? 'Точка выбрана' : 'Точка ещё не выбрана'}</b>
+          <small>{hasSelectedPoint ? 'Координаты сохранены. Адрес можно дополнить ниже.' : 'Сначала выбери ресторан в OpenStreetMap или поставь точку вручную.'}</small>
+        </span></div>
         <button type="button" className="button secondary compact" onClick={() => onPick(form)}>
           {form.lat && form.lng ? 'Изменить' : 'Выбрать на карте'}
         </button>
       </div>
+
+      {hasSelectedPoint && <label className="place-address-field">
+        Адрес ресторана <span className="optional-field-note">дополнительно</span>
+        <input
+          type="text"
+          value={form.address || ''}
+          onChange={event => set('address', event.target.value)}
+          placeholder="Улица, дом, торговый центр"
+          maxLength={180}
+        />
+        <small>Адрес не всегда приходит из OpenStreetMap — здесь его можно вписать вручную. На положение метки это не влияет.</small>
+      </label>}
 
       {!initial?.id && <div className="impression-form-section">
         <div className="impression-form-heading">
@@ -562,13 +509,15 @@ function PlaceDetails({
     clearRating: false
   }));
   const [showOptions, setShowOptions] = useState(false);
-  const [editingName, setEditingName] = useState(false);
+  const [editingDetails, setEditingDetails] = useState(false);
   const [nameDraft, setNameDraft] = useState(place.custom_name || 'Мак');
+  const [addressDraft, setAddressDraft] = useState(place.address || '');
   const osmUrl = getOsmUrl(place);
 
   useEffect(() => {
     setNameDraft(place.custom_name || 'Мак');
-    setEditingName(false);
+    setAddressDraft(place.address || '');
+    setEditingDetails(false);
     setEditingMyImpression(false);
     setImpressionError('');
     setImpressionDraft({
@@ -580,13 +529,19 @@ function PlaceDetails({
       },
       clearRating: false
     });
-  }, [place.id, place.custom_name, myVisit?.id, myVisit?.visited_on, myVisit?.note,
+  }, [place.id, place.custom_name, place.address, myVisit?.id, myVisit?.visited_on, myVisit?.note,
       myRating?.updated_at, myRating?.room, myRating?.location, myRating?.food, myRating?.vibe]);
 
-  async function savePlaceName(event) {
+  function beginEditDetails() {
+    setNameDraft(place.custom_name || 'Мак');
+    setAddressDraft(place.address || '');
+    setEditingDetails(true);
+  }
+
+  async function savePlaceDetails(event) {
     event.preventDefault();
-    const saved = await onRename(place, nameDraft);
-    if (saved) setEditingName(false);
+    const saved = await onRename(place, { customName: nameDraft, address: addressDraft });
+    if (saved) setEditingDetails(false);
   }
 
   function beginEditImpression() {
@@ -697,14 +652,25 @@ function PlaceDetails({
     </div>}
     <div className="detail-title-row">
       <h3>{place.custom_name || 'Мак'}</h3>
-      {!editingName && <button className="detail-rename-button" type="button" title="Переименовать мак" onClick={() => setEditingName(true)}><Pencil size={14} /></button>}
+      {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
     </div>
-    {editingName && <form className="place-name-edit" onSubmit={savePlaceName}>
-      <input autoFocus maxLength={40} value={nameDraft} onChange={event => setNameDraft(event.target.value)} placeholder="Название этого мака" aria-label="Название мака" />
-      <button type="submit" className="button primary compact" disabled={busy || !nameDraft.trim()}>Сохранить</button>
-      <button type="button" className="button ghost compact" onClick={() => { setNameDraft(place.custom_name || 'Мак'); setEditingName(false); }}>Отмена</button>
+    <div className="detail-address-row">
+      <p className="detail-address">{[place.address, place.city, place.region].filter(Boolean).join(', ') || 'Адрес пока не указан'}</p>
+      {!editingDetails && <button className="detail-address-edit-button" type="button" title="Изменить адрес" aria-label="Изменить адрес" onClick={beginEditDetails}><Pencil size={13} /></button>}
+    </div>
+    {editingDetails && <form className="place-details-edit" onSubmit={savePlaceDetails}>
+      <label>Название мака
+        <input autoFocus maxLength={40} value={nameDraft} onChange={event => setNameDraft(event.target.value)} placeholder="Название этого мака" />
+      </label>
+      <label>Адрес ресторана
+        <input maxLength={180} value={addressDraft} onChange={event => setAddressDraft(event.target.value)} placeholder="Улица, дом, торговый центр" />
+      </label>
+      <small>Адрес можно исправить вручную. Координаты метки при этом не меняются.</small>
+      <div className="place-details-edit-actions">
+        <button type="button" className="button ghost compact" onClick={() => setEditingDetails(false)}>Отмена</button>
+        <button type="submit" className="button primary compact" disabled={busy || !nameDraft.trim()}>Сохранить</button>
+      </div>
     </form>}
-    <p className="detail-address">{[place.address, place.city, place.region].filter(Boolean).join(', ') || 'Адрес пока не указан'}</p>
     <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14}/> Открыть карту <ExternalLink size={13}/></a>
     <div className="detail-divider"/>
     <div className="impression-summary">
@@ -1160,13 +1126,6 @@ function App() {
     await supabase.auth.signOut();
   }, [isDemo, notify]);
 
-  const resolveAddress = useCallback(async (address) => {
-    const response = await fetch(`/api/geocode?q=${encodeURIComponent(address)}`);
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || 'Не удалось найти адрес');
-    return Array.isArray(payload.results) ? payload.results : [];
-  }, []);
-
   const handleAddPlace = useCallback(async (form) => {
     if (!form.name.trim()) { notify('Не указано название места'); return; }
     const lat = form.lat === '' || form.lat == null ? null : Number(form.lat);
@@ -1378,33 +1337,53 @@ function App() {
   }, [activeUser, isDemo, currentUser, ratingSchemaReady, refreshGroup, notify]);
 
 
-  const renamePlace = useCallback(async (place, nextName) => {
-    const customName = String(nextName || '').trim().slice(0, 40);
+  const renamePlace = useCallback(async (place, values) => {
+    const nextValues = typeof values === 'string'
+      ? { customName: values, address: place.address || '' }
+      : (values || {});
+    const customName = String(nextValues.customName ?? place.custom_name ?? 'Мак').trim().slice(0, 40);
+    const address = String(nextValues.address ?? place.address ?? '').trim().slice(0, 180);
+    const nameChanged = customName !== (place.custom_name || 'Мак');
+    const addressChanged = address !== (place.address || '');
+
     if (!customName) {
       notify('Название не может быть пустым');
       return false;
     }
+    if (!nameChanged && !addressChanged) return true;
+
     setBusy(true);
     try {
       if (isDemo) {
-        setRestaurants(old => old.map(item => item.id === place.id ? { ...item, custom_name: customName } : item));
+        setRestaurants(old => old.map(item => item.id === place.id
+          ? { ...item, custom_name: customName, address }
+          : item));
       } else {
-        const { error } = await supabase.from('collection_places')
-          .update({ custom_name: customName })
-          .eq('collection_id', collection.id)
-          .eq('restaurant_id', place.id);
-        if (error) {
-          if (/custom_name|schema cache/i.test(error.message || '')) {
-            throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
+        if (addressChanged) {
+          const { error: addressError } = await supabase.from('restaurant_catalog')
+            .update({ address })
+            .eq('id', place.id);
+          if (addressError) throw addressError;
+        }
+        if (nameChanged) {
+          const { error: nameError } = await supabase.from('collection_places')
+            .update({ custom_name: customName })
+            .eq('collection_id', collection.id)
+            .eq('restaurant_id', place.id);
+          if (nameError) {
+            if (/custom_name|schema cache/i.test(nameError.message || '')) {
+              throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
+            }
+            throw nameError;
           }
-          throw error;
         }
         await refreshGroup();
       }
-      notify('Название мака обновлено');
+      notify(nameChanged && addressChanged ? 'Название и адрес мака обновлены'
+        : addressChanged ? 'Адрес мака обновлён' : 'Название мака обновлено');
       return true;
     } catch (error) {
-      notify(error.message || 'Не удалось изменить название');
+      notify(error.message || 'Не удалось изменить данные мака');
       return false;
     } finally {
       setBusy(false);
@@ -1509,14 +1488,14 @@ function App() {
     setPendingPlace(old => ({
       ...old,
       name: place.name || old.name,
-      city: place.city || place.cityFallback || old.city,
-      region: place.region || place.regionFallback || old.region,
+      city: place.city || place.cityFallback || '',
+      region: place.region || place.regionFallback || '',
       osm_type: place.osm_type || '',
       osm_id: place.osm_id || '',
       source: place.source || (place.osm_id ? 'osm' : 'manual'),
       source_id: place.source_id || (place.osm_id ? `${place.osm_type || 'node'}:${place.osm_id}` : ''),
       metadata: place.metadata || {},
-      address: place.address || old.address,
+      address: place.address || '',
       lat: String(place.lat),
       lng: String(place.lng)
     }));
@@ -1657,7 +1636,7 @@ function App() {
     </main>
 
     {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => { setShowAdd(false); setEditingPlace(null); }}
-      onPick={startMapPick} onResolveAddress={resolveAddress} onSave={handleAddPlace} />}
+      onPick={startMapPick} onSave={handleAddPlace} />}
     {showGroupManager && <GroupManager groups={availableGroups} current={collection} groupColors={groupColors}
       displayName={activeMember?.display_name || currentUser?.email?.split('@')[0] || 'Участник'}
       onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onLeave={leaveGroup} onClose={() => setShowGroupManager(false)} />}
