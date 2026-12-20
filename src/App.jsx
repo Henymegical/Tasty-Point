@@ -169,11 +169,12 @@ async function compressPlaceCardImage(file) {
       canvas.height = target.height;
       const context = canvas.getContext('2d', { alpha: false });
       if (!context) throw new Error('Браузер не смог обработать изображение.');
-      context.fillStyle = '#11151d';
+      context.fillStyle = '#191e28';
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = 'high';
-      const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height);
+      // Fit the complete original image inside the card canvas; never crop its edges.
+      const scale = Math.min(canvas.width / bitmap.width, canvas.height / bitmap.height);
       const drawWidth = bitmap.width * scale;
       const drawHeight = bitmap.height * scale;
       context.drawImage(bitmap, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
