@@ -1582,6 +1582,13 @@ function App() {
     finally { setAllGroupInsightsLoading(false); }
   }, [isDemo, availableGroups, restaurants, visits, ratings, members, activityEvents, profileDirectoryMembers, notify]);
 
+  // Preload aggregate data as soon as the statistics/history modal opens.
+  // This keeps the "Все группы" switch responsive rather than starting its query on click.
+  useEffect(() => {
+    if (!showInsights || isDemo || allGroupInsights || allGroupInsightsLoading || !availableGroups.length) return;
+    loadAllGroupInsights();
+  }, [showInsights, isDemo, allGroupInsights, allGroupInsightsLoading, availableGroups.length, loadAllGroupInsights]);
+
   const sendGroupMessage = useCallback(async body => {
     const text = String(body || '').trim().slice(0, 2000);
     if (!text || !currentUser?.id || isDemo || !chatSchemaReady) return false;
