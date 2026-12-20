@@ -5027,3 +5027,10 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .chat-message-row,
   .redesigned-app .chat-presence-dot.online { animation: none !important; }
 }
+
+/* Final roster alignment: names and presence stay on separate compact rows. */
+.redesigned-app .chat-people-list > button { min-width: 0 !important; }
+.redesigned-app .chat-people-list > button > .chat-person-status {
+  display: inline-flex;
+  grid-column: 2;
+}
