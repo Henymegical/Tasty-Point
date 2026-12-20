@@ -1715,7 +1715,7 @@ function App() {
         if (forkError) throw forkError;
         setSelectedId(privatePlaceId);
         await refreshGroup();
-
+      } else {
         const { data: place, error: placeError } = await supabase
           .from('restaurant_catalog')
           .upsert(payload, { onConflict: 'source,source_id' })
