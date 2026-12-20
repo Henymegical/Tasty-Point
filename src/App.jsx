@@ -624,7 +624,7 @@ function VisitCountControl({ value = 1, onChange }) {
     </div>
   </div>;
 }
-function PlaceForm({ initial, onSave, onClose, onPick, busy })
+function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
   const [form, setForm] = useState(initial ? { ...EMPTY_PLACE, ...initial, customName: initial.customName || initial.custom_name || 'Мак' } : EMPTY_PLACE);
   const [formError, setFormError] = useState('');
   const [ratingDraft, setRatingDraft] = useState(() => ({
