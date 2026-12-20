@@ -2193,7 +2193,7 @@ function App() {
             <span className="pair-person-copy"><b>{activeMember?.display_name || 'Ты'}</b><small>{mineCount} {mineCount === 1 ? 'мак' : 'маков'}</small></span>
             <span className="pair-status-dot mine" style={{ backgroundColor: currentUserColor }} />
           </div>
-          <span className="pair-panel-divider" />}
+          <span className="pair-panel-divider" />
           {friendMember ? <div className="pair-person">
             <ProfileAvatar member={friendMember} className="pair-person-avatar" role="friend" fallback="Друг" />
             <span className="pair-person-copy"><b>{friendMember.display_name || 'Друг'}</b><small>{friendCount} {friendCount === 1 ? 'мак' : 'маков'}</small></span>
