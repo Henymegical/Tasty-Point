@@ -6911,3 +6911,303 @@ body { color-scheme: dark; background: #0b0d12; }
   .stats-personal-popup .stats-highlights { grid-template-columns:1fr; }
   .stats-personal-popup .stats-taste-tile-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+
+/* v24 profile identity, editing affordances and genuinely soft photo blending. */
+.redesigned-app .settings-status-section {
+  display:grid;
+  gap:9px;
+  margin-top:14px;
+  padding:12px;
+  border:1px solid rgba(255,255,255,.075);
+  border-radius:12px;
+  background:rgba(255,255,255,.022);
+}
+.redesigned-app .settings-status-section .settings-section-heading {
+  align-items:flex-start;
+}
+.redesigned-app .settings-status-section .settings-section-heading > div {
+  display:grid;
+  gap:4px;
+}
+.redesigned-app .settings-status-section .settings-section-heading small {
+  color:#8994a4;
+  font-size:8px;
+  line-height:1.4;
+}
+.redesigned-app .settings-status-emojis {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  overflow-x:auto;
+  padding:1px 0 4px;
+  scrollbar-width:thin;
+}
+.redesigned-app .settings-status-emojis button {
+  width:30px;
+  height:30px;
+  flex:0 0 30px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:8px;
+  background:rgba(255,255,255,.025);
+  font-size:15px;
+  cursor:pointer;
+}
+.redesigned-app .settings-status-emojis button.active {
+  border-color:rgba(230,120,105,.48);
+  background:rgba(230,93,80,.14);
+  box-shadow:0 0 0 2px rgba(230,93,80,.08);
+}
+.redesigned-app .settings-status-input-row {
+  display:flex;
+  align-items:center;
+  gap:7px;
+}
+.redesigned-app .settings-status-input-row input {
+  flex:1 1 auto;
+  min-width:0;
+}
+.redesigned-app .settings-status-input-row .settings-icon-action {
+  flex:0 0 34px;
+}
+
+/* Profile details opened from a participant's statistics. */
+.redesigned-app .stats-profile-hero {
+  position:relative;
+  min-height:156px;
+  display:flex;
+  align-items:flex-end;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:15px;
+  isolation:isolate;
+  background:#171c26;
+}
+.redesigned-app .stats-profile-cover,
+.redesigned-app .stats-profile-cover-placeholder {
+  position:absolute;
+  z-index:0;
+  inset:0;
+  width:100%;
+  height:100%;
+}
+.redesigned-app .stats-profile-cover {
+  display:block;
+  object-fit:cover;
+  object-position:center 42%;
+  opacity:.72;
+  filter:saturate(.86);
+}
+.redesigned-app .stats-profile-cover-placeholder {
+  background:
+    radial-gradient(ellipse at 82% 8%, color-mix(in srgb,var(--profile-accent) 42%,transparent), transparent 55%),
+    linear-gradient(135deg,#252b38,#121720 76%);
+}
+.redesigned-app .stats-profile-cover-shade {
+  position:absolute;
+  z-index:1;
+  inset:0;
+  background:
+    linear-gradient(0deg,rgba(10,13,19,.97),rgba(10,13,19,.62) 43%,rgba(10,13,19,.08) 100%),
+    linear-gradient(90deg,rgba(10,13,19,.48),transparent 78%);
+}
+.redesigned-app .stats-profile-hero .stats-profile-heading {
+  position:relative;
+  z-index:2;
+  width:100%;
+  display:flex;
+  align-items:flex-end;
+  gap:12px;
+  padding:16px;
+  margin:0;
+}
+.redesigned-app .stats-profile-hero .stats-profile-avatar {
+  width:64px;
+  height:64px;
+  flex:0 0 64px;
+  border-width:2px;
+  box-shadow:0 4px 18px rgba(0,0,0,.35),0 0 0 4px rgba(255,255,255,.035);
+}
+.redesigned-app .stats-profile-identity {
+  min-width:0;
+  flex:1 1 auto;
+  display:grid;
+  gap:5px;
+  padding-bottom:3px;
+}
+.redesigned-app .stats-profile-identity > b {
+  overflow:hidden;
+  color:#fff;
+  font-size:17px;
+  font-weight:850;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  text-shadow:0 2px 8px rgba(0,0,0,.45);
+}
+.redesigned-app .stats-profile-status {
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  color:#e4e8ee;
+  font-size:10px;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+  text-shadow:0 1px 5px rgba(0,0,0,.55);
+}
+.redesigned-app .stats-profile-status i {
+  flex:0 0 auto;
+  font-size:13px;
+  font-style:normal;
+}
+.redesigned-app .stats-profile-status.muted { color:#aab3c0; }
+.redesigned-app .stats-profile-hero .stats-profile-chip {
+  flex:0 0 auto;
+  align-self:flex-start;
+  padding:6px 9px;
+  border:1px solid rgba(255,255,255,.16);
+  border-radius:99px;
+  color:#e8ebf0;
+  background:rgba(9,12,18,.38);
+  font-size:8px;
+  backdrop-filter:blur(8px);
+}
+@media (max-width:560px) {
+  .redesigned-app .stats-profile-hero { min-height:142px; }
+  .redesigned-app .stats-profile-hero .stats-profile-heading { gap:9px; padding:12px; }
+  .redesigned-app .stats-profile-hero .stats-profile-avatar { width:54px; height:54px; flex-basis:54px; }
+  .redesigned-app .stats-profile-identity > b { font-size:14px; }
+  .redesigned-app .stats-profile-status { font-size:9px; }
+}
+
+/* A single preview row keeps place-photo controls inside the impression editor. */
+.redesigned-app .rating-person-card.is-editing .rating-person-photo-background { display:none; }
+.redesigned-app .impression-photo-editor {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-width:0;
+  padding:7px;
+  border:1px solid rgba(255,255,255,.075);
+  border-radius:9px;
+  background:rgba(9,13,20,.48);
+}
+.redesigned-app .impression-photo-preview {
+  width:66px;
+  height:48px;
+  flex:0 0 66px;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:7px;
+  color:#df998c;
+  background:#191e28;
+}
+.redesigned-app .impression-photo-preview img {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+}
+.redesigned-app .impression-photo-copy {
+  min-width:0;
+  flex:1 1 auto;
+  display:grid;
+  gap:3px;
+}
+.redesigned-app .impression-photo-copy b {
+  color:#e8ebf0;
+  font-size:9px;
+}
+.redesigned-app .impression-photo-copy small {
+  color:#909cab;
+  font-size:7px;
+  line-height:1.35;
+}
+.redesigned-app .impression-photo-actions {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  flex:0 0 auto;
+}
+.redesigned-app .impression-photo-actions .rating-edit-button {
+  width:27px;
+  height:27px;
+  flex:0 0 27px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  cursor:pointer;
+}
+.redesigned-app .rating-photo-remove {
+  width:27px;
+  height:27px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  border:1px solid rgba(230,93,80,.24);
+  border-radius:7px;
+  color:#e9827b;
+  background:rgba(230,93,80,.08);
+  cursor:pointer;
+}
+.redesigned-app .rating-photo-remove:hover {
+  border-color:rgba(230,93,80,.48);
+  background:rgba(230,93,80,.16);
+}
+.redesigned-app .rating-photo-remove:disabled,
+.redesigned-app .impression-photo-actions .rating-edit-button:disabled { opacity:.45; cursor:wait; }
+.redesigned-app .rating-person-photo-input { display:none !important; }
+.redesigned-app .rating-person-photo-status {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  margin:2px 0 0 2px;
+  color:#aab5c4;
+  font-size:7px;
+  line-height:1.35;
+}
+.redesigned-app .rating-person-photo-status.error { color:#e99a8d; }
+
+/* Real alpha blending around the whole image; no opacity-only dark rectangle. */
+.redesigned-app .rating-person-photo-background {
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  overflow:hidden;
+  background:transparent;
+}
+.redesigned-app .rating-person-photo-background img {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  object-position:right center;
+  opacity:1;
+  filter:none;
+  -webkit-mask-image:
+    radial-gradient(ellipse 38% 104% at 82% 50%,#000 0%,rgba(0,0,0,.96) 42%,rgba(0,0,0,.5) 72%,transparent 100%);
+  mask-image:
+    radial-gradient(ellipse 38% 104% at 82% 50%,#000 0%,rgba(0,0,0,.96) 42%,rgba(0,0,0,.5) 72%,transparent 100%);
+}
+.redesigned-app .rating-person-card.has-photo {
+  background:#191e28;
+}
+.redesigned-app .rating-person-card.has-photo .rating-person-head,
+.redesigned-app .rating-person-card.has-photo .impression-note,
+.redesigned-app .rating-person-card.has-photo .rating-criteria-values,
+.redesigned-app .rating-person-card.has-photo .rating-not-set {
+  text-shadow:0 1px 5px rgba(13,17,24,.35);
+}
+@media (max-width:760px) {
+  .redesigned-app .rating-person-photo-background img {
+    -webkit-mask-image:
+      radial-gradient(ellipse 42% 108% at 84% 50%,#000 0%,rgba(0,0,0,.94) 40%,rgba(0,0,0,.48) 72%,transparent 100%);
+    mask-image:
+      radial-gradient(ellipse 42% 108% at 84% 50%,#000 0%,rgba(0,0,0,.94) 40%,rgba(0,0,0,.48) 72%,transparent 100%);
+  }
+}
