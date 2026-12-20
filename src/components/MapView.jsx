@@ -154,13 +154,14 @@ function makeCurrentLocationMarker(location) {
 }
 
 export default function MapView({
-  restaurants, visibleRestaurants, visits, ratings, members, currentUserId,
+  restaurants, visits, ratings, members, currentUserId, collectionId,
   selectedId, onSelect, pickMode, onPick, onAddPlace
 }) {
   const containerRef = useRef(null);
   const shellRef = useRef(null);
   const mapRef = useRef(null);
   const placeMarkersRef = useRef([]);
+  const fittedCollectionRef = useRef(null);
   const candidateByKeyRef = useRef(new Map());
   const onCandidateSelectRef = useRef(null);
   const userLocationMarkerRef = useRef(null);
@@ -584,18 +585,51 @@ export default function MapView({
     placeMarkersRef.current.forEach(marker => marker.remove());
     placeMarkersRef.current = [];
 
-    const visible = (visibleRestaurants || restaurants).filter(place =>
-      place.lat != null && place.lng != null
+    // The map is the archive view: sidebar/search/rating filters must not hide saved points.
+    const located = (restaurants || []).filter(place =>
+      Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng))
     );
-    visible.forEach(place => {
+    located.forEach(place => {
       const status = statusForPlace(place, visits, currentUserId);
       const marker = makePlaceMarker(place, status, selectedId === place.id,
         id => onSelectRef.current(id), members, visits, ratings || [], currentUserId, map);
+      const element = marker.getElement();
+      element.style.display = 'grid';
+      element.style.visibility = 'visible';
+      element.style.opacity = '1';
+      element.style.pointerEvents = 'auto';
+      element.style.zIndex = selectedId === place.id ? '20' : '5';
       marker.addTo(map);
       placeMarkersRef.current.push(marker);
     });
     return undefined;
-  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, members, currentUserId, selectedId, zoom]);
+  }, [mapReady, restaurants, visits, ratings, members, currentUserId, selectedId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !collectionId || fittedCollectionRef.current === collectionId) return;
+    const points = (restaurants || []).filter(place =>
+      Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng))
+    );
+    if (!points.length) return;
+
+    fittedCollectionRef.current = collectionId;
+    const longitudes = points.map(place => Number(place.lng));
+    const latitudes = points.map(place => Number(place.lat));
+    const west = Math.min(...longitudes);
+    const east = Math.max(...longitudes);
+    const south = Math.min(...latitudes);
+    const north = Math.max(...latitudes);
+    if (points.length === 1 || (west === east && south === north)) {
+      map.flyTo({ center: [longitudes[0], latitudes[0]], zoom: 12, duration: 650 });
+    } else {
+      map.fitBounds([[west, south], [east, north]], {
+        padding: { top: 85, right: 85, bottom: 85, left: 85 },
+        maxZoom: 12,
+        duration: 650
+      });
+    }
+  }, [mapReady, collectionId, restaurants]);
 
   useEffect(() => {
     onCandidateSelectRef.current = focusOsmPlace;

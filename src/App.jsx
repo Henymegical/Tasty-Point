@@ -771,10 +771,18 @@ function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
 }
 
 
-function SettingsModal({ user, member, avatarSchemaReady, isDemo, onSaveAvatar, onRemoveAvatar, onSignOut, onClose }) {
+function SettingsModal({
+  user, member, avatarSchemaReady, colorSchemaReady, isDemo,
+  notificationPermission, onEnableNotifications,
+  onSaveAvatar, onRemoveAvatar, onSaveColor, onSignOut, onClose
+}) {
   const [avatarDraft, setAvatarDraft] = useState('');
+  const [colorDraft, setColorDraft] = useState(member?.color_hex || getMemberColor(member?.user_id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const currentColor = member?.color_hex || getMemberColor(member?.user_id);
+  useEffect(() => setColorDraft(currentColor), [currentColor]);
 
   async function chooseAvatar(event) {
     const file = event.target.files?.[0];
@@ -796,8 +804,23 @@ function SettingsModal({ user, member, avatarSchemaReady, isDemo, onSaveAvatar, 
     catch (removeError) { setError(removeError.message || 'Не удалось удалить фото.'); }
     finally { setBusy(false); }
   }
+  async function saveColor() {
+    if (!colorDraft || colorDraft === currentColor) return;
+    setBusy(true); setError('');
+    try { await onSaveColor(colorDraft); }
+    catch (saveError) { setError(saveError.message || 'Не удалось изменить цвет профиля.'); }
+    finally { setBusy(false); }
+  }
 
-  return <Modal title="Настройки" subtitle="Профиль и отображение в ваших группах." onClose={onClose}>
+  const notificationCopy = notificationPermission === 'granted'
+    ? 'Разрешение выдано. Новые сообщения будут показываться, пока приложение подключено к сети.'
+    : notificationPermission === 'denied'
+      ? 'Уведомления заблокированы браузером. Разреши их в настройках сайта.'
+      : notificationPermission === 'unsupported'
+        ? 'Этот браузер не поддерживает уведомления.'
+        : 'Разреши показывать уведомления о новых сообщениях на этом устройстве.';
+
+  return <Modal title="Аккаунт" subtitle="Профиль и отображение в твоих группах." onClose={onClose}>
     <div className="settings-profile">
       <span className="settings-avatar-wrap">
         {avatarDraft ? <span className="profile-avatar settings-avatar"><img src={avatarDraft} alt="Предпросмотр" /></span>
@@ -806,14 +829,52 @@ function SettingsModal({ user, member, avatarSchemaReady, isDemo, onSaveAvatar, 
       <div className="settings-profile-copy">
         <b>{member?.display_name || user?.email?.split('@')[0] || 'Мой профиль'}</b>
         <small>{user?.email || 'Локальный предпросмотр'}</small>
-        <span>Фото будет видно участникам общих групп.</span>
+        <span>Фото и цвет видны участникам твоих групп.</span>
       </div>
     </div>
-    {isDemo && <div className="demo-note"><Info size={15} /> В демо-режиме фото профиля не синхронизируется. Войди через аккаунт Supabase.</div>}
+
+    <section className="settings-color-section">
+      <div className="settings-section-heading">
+        <div><b>Цвет профиля</b><small>Он обновится во всех группах. Цвет каждой группы пересчитается по участникам.</small></div>
+        <span className="settings-color-preview" style={{ backgroundColor: colorDraft }} />
+      </div>
+      <div className="settings-color-palette" role="group" aria-label="Выбор цвета профиля">
+        {MEMBER_COLORS.map(color => <button
+          type="button" key={color}
+          className={colorDraft === color ? 'active' : ''}
+          style={{ '--swatch-color': color }}
+          title={color}
+          aria-label={'Выбрать цвет ' + color}
+          aria-pressed={colorDraft === color}
+          disabled={!colorSchemaReady || busy}
+          onClick={() => setColorDraft(color)}
+        >{colorDraft === color && <Check size={13}/>}</button>)}
+      </div>
+      {!colorSchemaReady && !isDemo && <p className="settings-avatar-hint">Для персональных цветов выполни supabase/migrate-v11.sql в SQL Editor Supabase.</p>}
+      <div className="settings-color-actions">
+        <button type="button" className="button secondary compact" onClick={() => setColorDraft(currentColor)} disabled={busy || colorDraft === currentColor}>Сбросить</button>
+        <button type="button" className="button primary compact" onClick={saveColor}
+          disabled={busy || !colorSchemaReady || colorDraft === currentColor}>
+          {busy ? 'Сохраняю…' : 'Сохранить цвет'}
+        </button>
+      </div>
+    </section>
+
+    <div className="settings-notification-row">
+      <div><b>Уведомления</b><small>{notificationCopy}</small></div>
+      {notificationPermission === 'granted'
+        ? <span className="settings-notification-status"><Bell size={13}/> Включены</span>
+        : <button type="button" className="button secondary compact" onClick={onEnableNotifications}
+            disabled={notificationPermission === 'unsupported' || notificationPermission === 'denied' || isDemo}>
+            <Bell size={13}/> Включить
+          </button>}
+    </div>
+
+    {isDemo && <div className="demo-note"><Info size={15}/> В демо-режиме изменения цвета сохраняются только в этом браузере. Войди через аккаунт Supabase для синхронизации между устройствами.</div>}
     {!isDemo && !avatarSchemaReady && <div className="form-error">Для аватаров сначала выполни supabase/migrate-v10.sql в Supabase SQL Editor.</div>}
     <div className="settings-avatar-actions">
-      <label className="button secondary"><UserRound size={15} /> {member?.avatar_path || avatarDraft ? 'Изменить фото' : 'Добавить фото'}
-        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} disabled={isDemo || !avatarSchemaReady || busy} />
+      <label className="button secondary"><UserRound size={15}/> {member?.avatar_path || avatarDraft ? 'Изменить фото' : 'Добавить фото'}
+        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} disabled={isDemo || !avatarSchemaReady || busy}/>
       </label>
       {member?.avatar_path && <button type="button" className="button ghost compact" onClick={removeAvatar} disabled={busy || isDemo || !avatarSchemaReady}>Убрать фото</button>}
       {avatarDraft && <button type="button" className="button primary compact" onClick={saveAvatar} disabled={busy}>{busy ? 'Сохраняю…' : 'Сохранить фото'}</button>}
@@ -822,7 +883,7 @@ function SettingsModal({ user, member, avatarSchemaReady, isDemo, onSaveAvatar, 
     {error && <div className="form-error">{error}</div>}
     <div className="settings-bottom">
       <button type="button" className="button ghost" onClick={onClose}>Закрыть</button>
-      <button type="button" className="button danger" onClick={onSignOut}><LogOut size={14} /> Выйти из аккаунта</button>
+      <button type="button" className="button danger" onClick={onSignOut}><LogOut size={14}/> Выйти из аккаунта</button>
     </div>
   </Modal>;
 }
@@ -1040,6 +1101,7 @@ function App() {
   const [sidebarPinned, setSidebarPinned] = useState(true);
   const [isMobileLayout, setIsMobileLayout] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches);
   const [avatarSchemaReady, setAvatarSchemaReady] = useState(true);
+  const [colorSchemaReady, setColorSchemaReady] = useState(true);
   const [members, setMembers] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
   const [visits, setVisits] = useState([]);
@@ -1060,7 +1122,7 @@ function App() {
   const [showChat, setShowChat] = useState(false);
   const [notificationPermission, setNotificationPermission] = useState(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
-  const chatOpenRef = useRef(false);
+  const notificationViewRef = useRef({ open: false, mode: 'group', targetUserId: null });
   const [showInsights, setShowInsights] = useState(false);
   const [insightsTab, setInsightsTab] = useState('stats');
   const [ratingFilter, setRatingFilter] = useState('all');
@@ -1205,21 +1267,27 @@ function App() {
     const allGroupMemberRows = allGroupMemberRowsData || [];
     const profileUserIds = [...new Set(allGroupMemberRows.map(member => member.user_id))];
     let profileRows = [];
+    let hasProfileColors = true;
     if (profileUserIds.length) {
       let profileResult = await supabase.from('user_profiles')
         .select('user_id, avatar_path, updated_at, color_hex').in('user_id', profileUserIds);
       // Keep older installs working until the v11 color migration is applied.
       if (profileResult.error && /color_hex/i.test(profileResult.error.message || '')) {
+        hasProfileColors = false;
         profileResult = await supabase.from('user_profiles')
           .select('user_id, avatar_path, updated_at').in('user_id', profileUserIds);
       }
       if (profileResult.error) {
         if (isMissingAvatarSchema(profileResult.error)) setAvatarSchemaReady(false);
-        else throw profileResult.error;
+        setColorSchemaReady(false);
+        if (!isMissingAvatarSchema(profileResult.error)) throw profileResult.error;
       } else {
         profileRows = profileResult.data || [];
         setAvatarSchemaReady(true);
+        setColorSchemaReady(hasProfileColors);
       }
+    } else {
+      setColorSchemaReady(true);
     }
     const profileByUser = new Map(profileRows.map(profile => [profile.user_id, profile]));
     const nextGroupColors = Object.fromEntries(groups.map(group => [
@@ -1409,9 +1477,9 @@ function App() {
   }, [isDemo, activeUser?.id, currentUser?.id, activitySchemaReady, notify]);
 
   useEffect(() => {
-    chatOpenRef.current = showChat;
+    notificationViewRef.current = { open: showChat, mode: chatMode, targetUserId: chatTargetUserId };
     if (showChat) setChatUnreadCount(0);
-  }, [showChat, collection?.id]);
+  }, [showChat, chatMode, chatTargetUserId, collection?.id]);
 
   useEffect(() => {
     if (!showChat || isDemo || !supabase || !currentUser?.id || !collection?.id) {
@@ -1446,15 +1514,6 @@ function App() {
         if (!alive || !message || ![message.sender_id, message.recipient_id].includes(currentUser.id)
           || ![message.sender_id, message.recipient_id].includes(chatTargetUserId)) return;
         setChatMessages(old => old.some(item => item.id === message.id) ? old : [...old, message].slice(-150));
-        if (message.sender_id !== currentUser.id && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          const sender = chatDirectoryMembers.find(member => member.user_id === message.sender_id);
-          const title = (sender?.display_name || 'Новое сообщение') + ' · МЗС';
-          const body = String(message.body || '').slice(0, 140);
-          if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(reg => reg.showNotification(title, {
-            body, icon:'/mzs-logo.png?v=8', badge:'/mzs-logo.png?v=8', tag:'mzs-dm-' + message.id, data:{url:'/'}
-          })).catch(() => {});
-          else try { new Notification(title, { body, tag:'mzs-dm-' + message.id }); } catch {}
-        }
       });
     } else {
       channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages', filter: 'collection_id=eq.' + collection.id }, payload => {
@@ -1462,21 +1521,66 @@ function App() {
         const message = payload.new;
         setChatMessages(old => old.some(item => item.id === message.id) ? old : [...old, message].slice(-150));
         if (message.sender_id === currentUser.id) return;
-        if (!chatOpenRef.current) setChatUnreadCount(old => old + 1);
-        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          const sender = chatDirectoryMembers.find(member => member.user_id === message.sender_id);
-          const title = sender?.display_name ? sender.display_name + ' · МЗС' : 'Новое сообщение · МЗС';
-          const body = String(message.body || '').slice(0, 140);
-          if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(reg => reg.showNotification(title, {
-            body, icon:'/mzs-logo.png?v=8', badge:'/mzs-logo.png?v=8', tag:'mzs-message-' + message.id, data:{url:'/'}
-          })).catch(() => {});
-          else try { new Notification(title, { body, tag:'mzs-message-' + message.id }); } catch {}
-        }
       });
     }
     channel.subscribe();
     return () => { alive = false; supabase.removeChannel(channel); };
-  }, [showChat, isDemo, currentUser?.id, collection?.id, chatMode, chatTargetUserId, chatDirectoryMembers, notify]);
+  }, [showChat, isDemo, currentUser?.id, collection?.id, chatMode, chatTargetUserId, notify]);
+
+  // Keep the inbox connected even when the Messages modal is closed.
+  useEffect(() => {
+    if (isDemo || !supabase || !currentUser?.id) return undefined;
+    const groupIds = [...new Set([...(availableGroups || []).map(group => group.id), collection?.id].filter(Boolean))];
+    if (!groupIds.length) return undefined;
+    let alive = true;
+    const channel = supabase.channel('mzs-inbox-' + currentUser.id);
+
+    const notifyIncoming = (message, kind, groupId = null) => {
+      if (!alive || !message || message.sender_id === currentUser.id) return;
+      if (kind === 'direct' && message.recipient_id !== currentUser.id) return;
+
+      const view = notificationViewRef.current;
+      const isViewing = view.open && (
+        (kind === 'group' && view.mode === 'group' && groupId === collection?.id) ||
+        (kind === 'direct' && view.mode === 'people' && view.targetUserId === message.sender_id)
+      );
+      if (isViewing) return;
+
+      setChatUnreadCount(old => Math.min(99, old + 1));
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const title = kind === 'direct' ? 'Личное сообщение · МЗС' : 'Новое сообщение · МЗС';
+      const body = String(message.body || '').trim().slice(0, 140) || 'Открой МЗС, чтобы посмотреть сообщение.';
+      const options = {
+        body, icon: '/mzs-logo.png?v=8', badge: '/mzs-logo.png?v=8',
+        tag: 'mzs-' + kind + '-' + message.id, data: { url: '/' }, renotify: true
+      };
+      const show = async () => {
+        try {
+          if ('serviceWorker' in navigator) {
+            const registration = await navigator.serviceWorker.ready;
+            await registration.showNotification(title, options);
+          } else {
+            new Notification(title, options);
+          }
+        } catch {
+          try { new Notification(title, options); } catch {}
+        }
+      };
+      show();
+    };
+
+    groupIds.forEach(groupId => {
+      channel.on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'group_messages',
+        filter: 'collection_id=eq.' + groupId
+      }, payload => notifyIncoming(payload?.new, 'group', groupId));
+    });
+    channel.on('postgres_changes', {
+      event: 'INSERT', schema: 'public', table: 'direct_messages'
+    }, payload => notifyIncoming(payload?.new, 'direct'));
+    channel.subscribe();
+    return () => { alive = false; supabase.removeChannel(channel); };
+  }, [isDemo, currentUser?.id, collection?.id, availableGroups]);
 
   useEffect(() => {
     if (!showChat || isDemo || !supabase || !availableGroups.length) return undefined;
@@ -1599,6 +1703,26 @@ function App() {
       throw error;
     }
   }, [currentUser, collection?.id, loadGroup, notify]);
+
+  const saveProfileColor = useCallback(async value => {
+    const color = String(value || '').toUpperCase();
+    if (!/^#[0-9A-F]{6}$/.test(color)) throw new Error('Выбери цвет из палитры.');
+    if (!activeUser?.id) throw new Error('Не удалось определить аккаунт.');
+    if (isDemo) {
+      setMembers(old => old.map(member => member.user_id === activeUser.id
+        ? { ...member, color_hex: color }
+        : member));
+      notify('Цвет профиля обновлён в демо-режиме');
+      return;
+    }
+    if (!colorSchemaReady) throw new Error('Сначала выполни supabase/migrate-v11.sql в SQL Editor Supabase.');
+    const { error } = await supabase.from('user_profiles').upsert({
+      user_id: currentUser.id, color_hex: color, updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+    if (error) throw error;
+    await loadGroup(currentUser, collection?.id);
+    notify('Цвет профиля обновлён во всех группах');
+  }, [activeUser?.id, isDemo, colorSchemaReady, currentUser, collection?.id, loadGroup, notify]);
 
   const saveProfileAvatar = useCallback(async (dataUrl) => {
     if (!currentUser?.id || isDemo) throw new Error('Для сохранения фото нужен аккаунт.');
@@ -2078,9 +2202,10 @@ function App() {
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
       <div className="brand-wordmark"><b>Мака за строчество</b></div>
-      <button className="avatar account-avatar topbar-account" type="button" title="Настройки профиля" aria-label="Настройки профиля"
+      <button className="avatar account-avatar topbar-account" type="button" title="Аккаунт" aria-label="Аккаунт"
         onClick={() => setShowSettings(true)}>
-        {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <Settings2 size={17}/>}
+        {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
+        <span className="account-label">Аккаунт</span>
       </button>
     </header>
     <div className="app-body">
@@ -2143,6 +2268,9 @@ function App() {
             <span className="pair-person-avatar waiting">+</span><span><b>Пригласить друга</b><small>В группе пока только ты</small></span><ChevronRight size={16} />
           </button>}
         </div>
+        {friendMember && <button type="button" className="pair-share-action" onClick={() => setShowShare(true)}>
+          <Share2 size={13}/> Поделиться группой
+        </button>}
 
         <div className="map-filter-row">
           <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Все <span>{restaurants.length}</span></button>
@@ -2182,8 +2310,8 @@ function App() {
       <section className="workspace">
         <div className={cx('map-view', selectedPlace && !pickMode && 'has-selected-place')} style={{ '--detail-ui-height': `${detailPanelHeight}px` }}>
           {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}
-          <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings} members={members}
-            currentUserId={activeUser?.id} selectedId={selectedId} onSelect={setSelectedId}
+          <MapView restaurants={restaurants} visits={visits} ratings={ratings} members={members}
+            currentUserId={activeUser?.id} collectionId={collection?.id} selectedId={selectedId} onSelect={setSelectedId}
             pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
@@ -2223,8 +2351,10 @@ function App() {
       events={activityEvents} activityReady={activitySchemaReady}
       allGroupInsights={allGroupInsights} allGroupInsightsLoading={allGroupInsightsLoading}
       onLoadAllGroupInsights={loadAllGroupInsights} onClose={() => setShowInsights(false)} />}
-    {showSettings && <SettingsModal user={currentUser} member={activeMember} avatarSchemaReady={avatarSchemaReady} isDemo={isDemo}
-      onSaveAvatar={saveProfileAvatar} onRemoveAvatar={removeProfileAvatar}
+    {showSettings && <SettingsModal user={currentUser} member={activeMember}
+      avatarSchemaReady={avatarSchemaReady} colorSchemaReady={colorSchemaReady} isDemo={isDemo}
+      notificationPermission={notificationPermission} onEnableNotifications={enableBrowserNotifications}
+      onSaveColor={saveProfileColor} onSaveAvatar={saveProfileAvatar} onRemoveAvatar={removeProfileAvatar}
       onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)} />}
     {deletePlace && <ConfirmDelete place={deletePlace} onCancel={() => setDeletePlace(null)} onConfirm={deleteRestaurant} busy={busy} />}
     {isDemo && <div className="demo-switcher"><span>Предпросмотр:</span><button className={demoActiveUser === 'demo-me' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-me')}>Я</button><button className={demoActiveUser === 'demo-friend' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-friend')}>Друг</button></div>}

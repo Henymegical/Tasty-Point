@@ -4304,3 +4304,190 @@ body { color-scheme: dark; background: #0b0d12; }
     font-size: 9px;
   }
 }
+
+
+/* Account button keeps a clear label next to the photo or fallback icon. */
+.redesigned-app .topbar .topbar-account {
+  width: auto;
+  min-width: 42px;
+  height: 38px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+}
+.redesigned-app .topbar .topbar-account .account-label {
+  color: #e8e9ed;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* Loading wordmark floats without the unwanted red rounded tile. */
+.redesigned-app.loading-screen .loading-mark {
+  width: 58px !important;
+  height: 58px !important;
+  display: grid;
+  place-items: center;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+.redesigned-app.loading-screen .loading-mark .fries-mark,
+.redesigned-app.loading-screen .loading-mark .fries-mark img {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Mobile sign-in title uses the warm brand accent. */
+.mobile-auth-logo > b { color: #d87836 !important; }
+
+/* Full groups keep a direct share action below both participant cards. */
+.redesigned-app .pair-share-action {
+  width: 100%;
+  min-height: 29px;
+  margin: 0 0 11px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 9px;
+  background: rgba(255,255,255,.025);
+  color: #aab3c1;
+  font-size: 9px;
+  font-weight: 700;
+  transition: background .18s,border-color .18s,color .18s;
+}
+.redesigned-app .pair-share-action:hover {
+  border-color: rgba(230,105,91,.3);
+  background: rgba(230,105,91,.09);
+  color: #f0a096;
+}
+
+/* The member separator is a true vertical divider. */
+.redesigned-app .pair-panel {
+  grid-template-columns: minmax(0,1fr) 1px minmax(0,1fr) !important;
+  gap: 10px;
+}
+.redesigned-app .pair-panel-divider {
+  width: 1px;
+  height: 34px;
+  justify-self: center;
+  align-self: center;
+}
+.redesigned-app .pair-panel:has(.pair-invite-empty) {
+  grid-template-columns: minmax(0,1fr) !important;
+}
+.redesigned-app .pair-panel:has(.pair-invite-empty) .pair-panel-divider { display: none; }
+@media (max-width:760px) {
+  .redesigned-app .pair-panel {
+    grid-template-columns: minmax(0,1fr) 1px minmax(0,1fr) !important;
+    gap: 6px;
+  }
+  .redesigned-app .pair-panel-divider { width: 1px; height: 25px; }
+  .redesigned-app .pair-panel:has(.pair-invite-empty) { grid-template-columns: minmax(0,1fr) !important; }
+}
+
+/* Visitor card outlines use each account's persistent profile color. */
+.redesigned-app .rating-person-card.mine {
+  border-color: color-mix(in srgb, var(--member-mine) 42%, #303846) !important;
+  border-left-color: var(--member-mine) !important;
+}
+.redesigned-app .rating-person-card.friend {
+  border-color: color-mix(in srgb, var(--member-friend) 42%, #303846) !important;
+  border-left-color: var(--member-friend) !important;
+}
+.redesigned-app .visit-person-card.mine {
+  border-color: color-mix(in srgb, var(--member-mine) 42%, #303846) !important;
+  border-left-color: var(--member-mine) !important;
+}
+.redesigned-app .visit-person-card.friend {
+  border-color: color-mix(in srgb, var(--member-friend) 42%, #303846) !important;
+  border-left-color: var(--member-friend) !important;
+}
+
+/* Profile color and notification controls inside the Account panel. */
+.settings-color-section {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #343c49;
+  border-radius: 12px;
+  background: rgba(255,255,255,.025);
+}
+.settings-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.settings-section-heading > div { min-width: 0; display: grid; gap: 4px; }
+.settings-section-heading b,
+.settings-notification-row b { color: #f0efed; font-size: 11px; }
+.settings-section-heading small,
+.settings-notification-row small { color: #929baa; font-size: 8px; line-height: 1.45; }
+.settings-color-preview {
+  width: 22px; height: 22px; flex: 0 0 22px;
+  border: 2px solid rgba(255,255,255,.78); border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(255,255,255,.05);
+}
+.settings-color-palette {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0,1fr));
+  gap: 7px;
+  margin-top: 13px;
+}
+.settings-color-palette button {
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--swatch-color);
+  color: white;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.12);
+  transition: transform .16s,border-color .16s,box-shadow .16s;
+}
+.settings-color-palette button:hover { transform: scale(1.08); }
+.settings-color-palette button.active {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--swatch-color),inset 0 0 0 1px rgba(0,0,0,.18);
+}
+.settings-color-palette button:disabled { opacity: .55; cursor: not-allowed; }
+.settings-color-actions {
+  display: flex; justify-content: flex-end; gap: 7px; margin-top: 12px;
+}
+.settings-notification-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 11px; padding: 11px 12px;
+  border: 1px solid #343c49; border-radius: 11px;
+  background: rgba(255,255,255,.02);
+}
+.settings-notification-row > div { min-width: 0; display: grid; gap: 4px; }
+.settings-notification-status {
+  display: inline-flex; align-items: center; gap: 5px;
+  color: #90c9a2; font-size: 9px; font-weight: 700; white-space: nowrap;
+}
+
+/* Explicitly keep each saved DOM marker above the map canvas. */
+.maplibregl-marker.mzs-map-marker {
+  display: grid !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  z-index: 5;
+}
+@media (max-width:560px) {
+  .redesigned-app .topbar .topbar-account { padding: 0 8px; gap: 5px; }
+  .redesigned-app .topbar .topbar-account .account-label { font-size: 9px; }
+  .settings-color-palette { grid-template-columns: repeat(5,minmax(0,1fr)); }
+}

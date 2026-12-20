@@ -1,4 +1,4 @@
-const CACHE_NAME = 'our-macs-shell-v6';
+const CACHE_NAME = 'our-macs-shell-v7';
 const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=8', '/manifest.webmanifest'];
 
 self.addEventListener('install', event => {
@@ -43,4 +43,21 @@ self.addEventListener('notificationclick', event => {
     }
     if (self.clients.openWindow) await self.clients.openWindow(target);
   }));
+});
+
+
+self.addEventListener('push', event => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; }
+  catch { payload = { body: event.data?.text?.() || '' }; }
+  const title = payload.title || 'Новое сообщение · МЗС';
+  const options = {
+    body: payload.body || 'Открой МЗС, чтобы посмотреть сообщение.',
+    icon: '/mzs-logo.png?v=8',
+    badge: '/mzs-logo.png?v=8',
+    tag: payload.tag || 'mzs-web-push',
+    data: { url: payload.url || '/' },
+    renotify: true
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
 });
