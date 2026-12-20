@@ -1077,6 +1077,7 @@ function SettingsModal({
   const currentColor = member?.color_hex || getMemberColor(member?.user_id);
   const currentStatus = member?.status_text || '';
   const currentStatusEmoji = member?.status_emoji || '💬';
+  const profileCardBackground = avatarDraft || member?.avatar_url || '';
   useEffect(() => setNameDraft(currentName), [currentName]);
   useEffect(() => setColorDraft(currentColor), [currentColor]);
   useEffect(() => setStatusDraft(currentStatus), [currentStatus]);
@@ -1151,7 +1152,11 @@ function SettingsModal({
 
   return <Modal title="Аккаунт" subtitle="Твой профиль и настройки" onClose={onClose}
     className="account-settings-modal" fixedHeader>
-    <div className="settings-profile">
+    <div className={cx('settings-profile', profileCardBackground && 'has-background')}>
+      {profileCardBackground && <div className="settings-profile-backdrop" aria-hidden="true">
+        <img src={profileCardBackground} alt="" draggable="false"/>
+      </div>}
+      {profileCardBackground && <span className="settings-profile-shade" aria-hidden="true"/>}
       <span className="settings-avatar-wrap">
         {avatarDraft ? <span className="profile-avatar settings-avatar"><img src={avatarDraft} alt="Предпросмотр" /></span>
           : <ProfileAvatar member={member} className="settings-avatar" role="mine" fallback="Я" />}
@@ -1174,7 +1179,7 @@ function SettingsModal({
         {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
       </button>}
     </div>
-    {!isDemo && member?.avatar_path && <p className="settings-avatar-hint">Аватар и фон профиля — разные фотографии. При замене старый файл аватара удаляется из хранилища.</p>}
+    {!isDemo && member?.avatar_path && <p className="settings-avatar-hint">Фото используется в аватаре и как мягкий размытый фон этой карточки. При замене предыдущий файл удаляется из хранилища.</p>}
 
     <section className="settings-cover-section">
       <div className="settings-section-heading">
