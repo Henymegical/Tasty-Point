@@ -11,6 +11,7 @@ export default async function handler(req, res) {
     const body = readJsonBody(req);
     const subscription = body.subscription;
     const preferences = body.preferences || {};
+    const active = body.active === true;
     const endpoint = String(subscription?.endpoint || '');
     if (!endpoint.startsWith('https://') || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
       return res.status(400).json({ error: 'Некорректная push-подписка устройства.' });
@@ -19,7 +20,8 @@ export default async function handler(req, res) {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify({
-        user_id: userId, endpoint, subscription,
+        user_id: userId, endpoint,
+        subscription: { ...subscription, _mzs_presence: { active, updatedAt: new Date().toISOString() } },
         messages_enabled: preferences.messagesEnabled !== false,
         activity_enabled: preferences.activityEnabled === true
       })

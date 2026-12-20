@@ -5034,3 +5034,110 @@ body { color-scheme: dark; background: #0b0d12; }
   display: inline-flex;
   grid-column: 2;
 }
+
+
+/* Precise account controls and place-card hierarchy follow-up. */
+.redesigned-app .settings-name-section { gap: 8px; }
+.redesigned-app .settings-name-section > label {
+  display: block;
+  margin: 0;
+  color: #e3e6eb;
+  font-size: 12px;
+}
+.redesigned-app .settings-name-input-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 40px;
+  align-items: center;
+  gap: 8px;
+}
+.redesigned-app .settings-name-input-row input {
+  min-height: 40px;
+  font-size: 13px;
+}
+.redesigned-app .settings-icon-action {
+  width: 38px; min-width: 38px; height: 38px; min-height: 38px;
+  padding: 0 !important;
+  display: inline-grid; place-items: center;
+  border-radius: 10px;
+}
+.redesigned-app .settings-icon-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.redesigned-app .settings-profile-copy span,
+.redesigned-app .settings-name-actions small,
+.redesigned-app .settings-avatar-hint { display: none !important; }
+.redesigned-app .settings-notification-option input {
+  width: 36px !important;
+  height: 20px !important;
+  flex-basis: 36px !important;
+  margin: 0 !important;
+  border-radius: 99px;
+}
+.redesigned-app .settings-notification-option input::before {
+  width: 14px !important;
+  height: 14px !important;
+  top: 50% !important;
+  left: 2px !important;
+  transform: translateY(-50%) !important;
+}
+.redesigned-app .settings-notification-option input:checked::before {
+  transform: translate(16px, -50%) !important;
+}
+
+/* Place card header now shares the list panel's measured top inset and close affordance. */
+.redesigned-app .detail-topline {
+  min-height: 32px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.redesigned-app .detail-topline .icon-button {
+  width: 32px; height: 32px;
+  border: 1px solid rgba(213,226,246,.13);
+  border-radius: 10px;
+  color: #b7c1cf;
+  background: rgba(255,255,255,.035);
+}
+.redesigned-app .detail-topline .icon-button:hover {
+  border-color: rgba(230,93,80,.34);
+  color: #fff;
+  background: rgba(230,93,80,.14);
+}
+.redesigned-app .rating-person-card { padding: 10px 11px; }
+.redesigned-app .rating-person-head { gap: 9px; }
+.redesigned-app .rating-person-title b { font-size: 11px !important; }
+.redesigned-app .rating-person-title b i { font-size: 8px; }
+.redesigned-app .rating-person-title small { font-size: 9px !important; line-height: 1.4; }
+.redesigned-app .rating-person-average { font-size: 16px; }
+.redesigned-app .rating-criteria-values { gap: 6px; margin-top: 9px; }
+.redesigned-app .rating-criteria-values small { font-size: 9px !important; }
+.redesigned-app .rating-criteria-values b { font-size: 10px !important; }
+.redesigned-app .rating-not-set { font-size: 9px; }
+.redesigned-app .impression-note { font-size: 10px !important; line-height: 1.5; }
+.redesigned-app .impression-summary > div b { font-size: 12px; }
+.redesigned-app .impression-summary > div small { font-size: 10px; }
+.redesigned-app .detail-section-title { font-size: 12px; }
+
+@media (max-width: 760px) {
+  .redesigned-app .detail-overlay {
+    max-height: min(56dvh, 500px) !important;
+    overflow-y: auto;
+  }
+  .redesigned-app .detail-sheet-handle {
+    position: absolute !important;
+    top: 7px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    margin: 0 !important;
+    z-index: 3;
+  }
+  .redesigned-app .detail-overlay .place-detail {
+    padding: 17px 16px 14px !important;
+  }
+  .redesigned-app .detail-topline { margin-bottom: 9px; }
+  .redesigned-app .rating-person-card { padding: 9px 10px; }
+  .redesigned-app .rating-person-title b { font-size: 10px !important; }
+  .redesigned-app .rating-person-title small { font-size: 8.5px !important; }
+  .redesigned-app .rating-criteria-values small { font-size: 8px !important; }
+  .redesigned-app .rating-criteria-values b { font-size: 9px !important; }
+  .redesigned-app .impression-note { font-size: 9px !important; }
+  .redesigned-app .impression-summary > div b { font-size: 11px; }
+  .redesigned-app .impression-summary > div small { font-size: 9px; }
+}

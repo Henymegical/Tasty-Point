@@ -129,6 +129,17 @@ export default async function handler(req, res) {
       recipientIds.join(',') + ')'
     ));
     if (!subscriptions.length) return res.status(200).json({ sent: 0, failed: 0 });
+    const now = Date.now();
+    const activeWindowMs = 75000;
+    const sendableSubscriptions = subscriptions.filter(row => {
+      const presence = row.subscription?._mzs_presence;
+      const lastActive = Date.parse(presence?.updatedAt || '');
+      return !(presence?.active === true && Number.isFinite(lastActive) && now - lastActive < activeWindowMs);
+    });
+    const skippedActive = subscriptions.length - sendableSubscriptions.length;
+    if (!sendableSubscriptions.length) {
+      return res.status(200).json({ sent: 0, failed: 0, skippedActive });
+    }
 
     setVapidDetails(
       process.env.VAPID_SUBJECT || 'https://tasty-point-stroch-corp.vercel.app',
@@ -138,9 +149,10 @@ export default async function handler(req, res) {
     const payload = JSON.stringify({ title, body: notificationBody, url: '/', tag: eventTag });
     let sent = 0;
     let failed = 0;
-    await Promise.all(subscriptions.map(async row => {
+    await Promise.all(sendableSubscriptions.map(async row => {
       try {
-        await sendNotification(row.subscription, payload, { TTL: 120, urgency: 'high' });
+        const { _mzs_presence, ...webPushSubscription } = row.subscription || {};
+        await sendNotification(webPushSubscription, payload, { TTL: 120, urgency: 'high' });
         sent += 1;
       } catch (error) {
         failed += 1;
@@ -154,7 +166,7 @@ export default async function handler(req, res) {
         }
       }
     }));
-    return res.status(200).json({ sent, failed });
+    return res.status(200).json({ sent, failed, skippedActive });
   } catch (error) {
     console.error('Push send error:', error);
     return res.status(502).json({ error: 'Не удалось отправить push-уведомления.' });

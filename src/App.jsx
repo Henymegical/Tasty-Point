@@ -4,7 +4,7 @@ import {
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink, Star,
   Filter, Flame, Heart, Info, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
   MessageCircle, MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Search, Send, Settings2, Share2,
-  ShieldCheck, SlidersHorizontal, Pencil, Sparkles, Store, Trash2, TrendingUp, User, UserRound,
+  ShieldCheck, SlidersHorizontal, Pencil, RotateCcw, Sparkles, Store, Trash2, TrendingUp, User, UserRound,
   Users, X, LoaderCircle, Maximize2, Minimize2
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
@@ -866,17 +866,7 @@ function SettingsModal({
     finally { setBusy(false); }
   }
 
-  const notificationCopy = notificationPermission === 'granted'
-    ? notificationPushReady
-      ? 'Настройки применяются только к этому устройству. Push может приходить, даже когда сайт закрыт.'
-      : 'Сохрани настройки доставки на этом устройстве кнопкой ниже.'
-    : notificationPermission === 'denied'
-      ? 'Уведомления заблокированы браузером. Разреши их в настройках сайта.'
-      : notificationPermission === 'unsupported'
-        ? 'Этот браузер или режим не поддерживает push-уведомления.'
-        : 'Выбери типы уведомлений и подключи их на этом устройстве.';
-
-  return <Modal title="Аккаунт" subtitle="Профиль и отображение в твоих группах." onClose={onClose}>
+  return <Modal title="Аккаунт" subtitle="Твой профиль и настройки" onClose={onClose}>
     <div className="settings-profile">
       <span className="settings-avatar-wrap">
         {avatarDraft ? <span className="profile-avatar settings-avatar"><img src={avatarDraft} alt="Предпросмотр" /></span>
@@ -885,27 +875,25 @@ function SettingsModal({
       <div className="settings-profile-copy">
         <b>{member?.display_name || user?.email?.split('@')[0] || 'Мой профиль'}</b>
         <small>{user?.email || 'Локальный предпросмотр'}</small>
-        <span>Фото и цвет видны участникам твоих групп.</span>
       </div>
     </div>
 
     <section className="settings-name-section">
-      <label>Имя в группах
-        <input type="text" maxLength={24} value={nameDraft}
+      <label htmlFor="settings-display-name">Имя в группах</label>
+      <div className="settings-name-input-row">
+        <input id="settings-display-name" type="text" maxLength={24} value={nameDraft}
           onChange={event => setNameDraft(event.target.value)} placeholder="Как тебя называть" />
-      </label>
-      <div className="settings-name-actions">
-        <small>Изменится во всех твоих группах.</small>
-        <button type="button" className="button primary compact" onClick={saveName}
-          disabled={busy || !nameDraft.trim() || nameDraft.trim().replace(/\s+/g, ' ').slice(0, 24) === currentName}>
-          {busy ? 'Сохраняю…' : 'Сохранить имя'}
+        <button type="button" className="button primary compact settings-icon-action" onClick={saveName}
+          disabled={busy || !nameDraft.trim() || nameDraft.trim().replace(/\s+/g, ' ').slice(0, 24) === currentName}
+          title="Сохранить имя" aria-label="Сохранить имя">
+          {busy ? <LoaderCircle size={16} className="spin"/> : <Check size={17}/>}
         </button>
       </div>
     </section>
 
     <section className="settings-color-section">
       <div className="settings-section-heading">
-        <div><b>Цвет профиля</b><small>Он обновится во всех группах. Цвет каждой группы пересчитается по участникам.</small></div>
+        <div><b>Цвет профиля</b></div>
         <span className="settings-color-preview" style={{ backgroundColor: colorDraft }} />
       </div>
       <div className="settings-color-palette" role="group" aria-label="Выбор цвета профиля">
@@ -921,18 +909,21 @@ function SettingsModal({
         >{colorDraft === color && <Check size={13}/>}</button>)}
       </div>
       {!colorSchemaReady && !isDemo && <p className="settings-avatar-hint">Для персональных цветов выполни supabase/migrate-v11.sql в SQL Editor Supabase.</p>}
-      <div className="settings-color-actions">
-        <button type="button" className="button secondary compact" onClick={() => setColorDraft(currentColor)} disabled={busy || colorDraft === currentColor}>Сбросить</button>
-        <button type="button" className="button primary compact" onClick={saveColor}
-          disabled={busy || !colorSchemaReady || colorDraft === currentColor}>
-          {busy ? 'Сохраняю…' : 'Сохранить цвет'}
+      <div className="settings-color-actions settings-icon-actions">
+        <button type="button" className="button secondary compact settings-icon-action"
+          onClick={() => setColorDraft(currentColor)} disabled={busy || colorDraft === currentColor}
+          title="Сбросить цвет" aria-label="Сбросить цвет"><RotateCcw size={15}/></button>
+        <button type="button" className="button primary compact settings-icon-action" onClick={saveColor}
+          disabled={busy || !colorSchemaReady || colorDraft === currentColor}
+          title="Сохранить цвет" aria-label="Сохранить цвет">
+          {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
         </button>
       </div>
     </section>
 
     <section className="settings-notifications-section">
       <div className="settings-section-heading">
-        <div><b>Уведомления</b><small>{notificationCopy}</small></div>
+        <div><b>Уведомления</b></div>
         {notificationPermission === 'denied' || notificationPermission === 'unsupported'
           ? <span className="settings-notification-status muted"><Bell size={13}/> Недоступны</span>
           : notificationPermission === 'granted' && notificationPushReady
@@ -961,10 +952,14 @@ function SettingsModal({
       <label className="button secondary"><UserRound size={15}/> {member?.avatar_path || avatarDraft ? 'Изменить фото' : 'Добавить фото'}
         <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} disabled={isDemo || !avatarSchemaReady || busy}/>
       </label>
-      {member?.avatar_path && <button type="button" className="button ghost compact" onClick={removeAvatar} disabled={busy || isDemo || !avatarSchemaReady}>Убрать фото</button>}
-      {avatarDraft && <button type="button" className="button primary compact" onClick={saveAvatar} disabled={busy}>{busy ? 'Сохраняю…' : 'Сохранить фото'}</button>}
+      {member?.avatar_path && <button type="button" className="button ghost compact settings-icon-action"
+        onClick={removeAvatar} disabled={busy || isDemo || !avatarSchemaReady}
+        title="Убрать фото" aria-label="Убрать фото"><Trash2 size={15}/></button>}
+      {avatarDraft && <button type="button" className="button primary compact settings-icon-action" onClick={saveAvatar}
+        disabled={busy} title="Сохранить фото" aria-label="Сохранить фото">
+        {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
+      </button>}
     </div>
-    <p className="settings-avatar-hint">Изображение автоматически обрезается по центру и уменьшается до 320 × 320 пикселей.</p>
     {error && <div className="form-error">{error}</div>}
     <div className="settings-bottom">
       <button type="button" className="button ghost" onClick={onClose}>Закрыть</button>
@@ -1431,6 +1426,7 @@ function App() {
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
       body: JSON.stringify({
         subscription: subscription.toJSON(),
+        active: document.visibilityState === 'visible' && document.hasFocus(),
         preferences: {
           messagesEnabled: Boolean(preferences.messages),
           activityEnabled: Boolean(preferences.activity)
@@ -1441,6 +1437,56 @@ function App() {
     if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить подписку устройства');
     return true;
   }, [notificationPreferences]);
+
+  // Keep the push endpoint marked as active while this tab is visible and focused.
+  // The server expires the marker automatically if the browser is closed abruptly.
+  useEffect(() => {
+    if (isDemo || notificationPermission !== 'granted' || !notificationPushReady ||
+      !currentUser?.id || !('serviceWorker' in navigator)) return undefined;
+
+    let alive = true;
+    let sending = false;
+    let lastKnownActive = null;
+    const syncActivity = async () => {
+      if (!alive || sending) return;
+      sending = true;
+      const active = document.visibilityState === 'visible' && document.hasFocus();
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager?.getSubscription();
+        if (!subscription) return;
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        if (!accessToken) return;
+        const response = await fetch('/api/push/activity', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+          body: JSON.stringify({ endpoint: subscription.endpoint, active }),
+          keepalive: !active
+        });
+        if (response.ok) lastKnownActive = active;
+      } catch {
+        // The heartbeat is opportunistic; push delivery uses its expiry as a fallback.
+      } finally {
+        sending = false;
+      }
+    };
+    syncActivity();
+    const interval = window.setInterval(syncActivity, 20000);
+    const onFocusChange = () => syncActivity();
+    document.addEventListener('visibilitychange', onFocusChange);
+    window.addEventListener('focus', onFocusChange);
+    window.addEventListener('blur', onFocusChange);
+    return () => {
+      alive = false;
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onFocusChange);
+      window.removeEventListener('focus', onFocusChange);
+      window.removeEventListener('blur', onFocusChange);
+      // A missed unload/cleanup is handled by the 75-second server expiry.
+      void lastKnownActive;
+    };
+  }, [isDemo, notificationPermission, notificationPushReady, currentUser?.id]);
 
   const updateNotificationPreference = useCallback(async (key, enabled) => {
     if (!['messages', 'activity'].includes(key)) return;
@@ -1926,6 +1972,7 @@ function App() {
 
       setChatUnreadCount(old => Math.min(99, old + 1));
       if (!notificationPreferences.messages) return;
+      if (document.visibilityState === 'visible' && document.hasFocus()) return;
       if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
       const title = kind === 'direct' ? 'Личное сообщение · МЗС' : 'Новое сообщение · МЗС';
       const body = String(message.body || '').trim().slice(0, 140) || 'Открой МЗС, чтобы посмотреть сообщение.';
