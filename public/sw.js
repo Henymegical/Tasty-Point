@@ -1,5 +1,5 @@
-const CACHE_NAME = 'our-macs-shell-v12';
-const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=12', '/manifest.webmanifest'];
+const CACHE_NAME = 'our-macs-shell-v13';
+const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=13', '/manifest.webmanifest'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
@@ -50,11 +50,17 @@ self.addEventListener('push', event => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; }
   catch { payload = { body: event.data?.text?.() || '' }; }
+  if (payload.clear && payload.tag && self.registration.getNotifications) {
+    event.waitUntil(self.registration.getNotifications({ tag: payload.tag }).then(notifications => {
+      notifications.forEach(notification => notification.close());
+    }));
+    return;
+  }
   const title = payload.title || 'Новое сообщение · МЗС';
   const options = {
     body: payload.body || 'Открой МЗС, чтобы посмотреть сообщение.',
-    icon: '/mzs-logo.png?v=12',
-    badge: '/mzs-logo.png?v=12',
+    icon: '/mzs-logo.png?v=13',
+    badge: '/mzs-logo.png?v=13',
     tag: payload.tag || 'mzs-web-push',
     timestamp: Number(payload.timestamp) || Date.now(),
     data: {

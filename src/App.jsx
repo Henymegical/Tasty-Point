@@ -1592,6 +1592,7 @@ function App() {
   const [onlineMemberIds, setOnlineMemberIds] = useState([]);
   const [presenceReady, setPresenceReady] = useState(false);
   const [chatSchemaReady, setChatSchemaReady] = useState(false);
+  const [chatReadSchemaReady, setChatReadSchemaReady] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const [showChat, setShowChat] = useState(false);
@@ -2175,6 +2176,26 @@ function App() {
     loadAllGroupInsights();
   }, [showInsights, isDemo, allGroupInsights, allGroupInsightsLoading, availableGroups.length, loadAllGroupInsights]);
 
+  const markConversationRead = useCallback(async conversationKey => {
+    if (!conversationKey || !currentUser?.id || isDemo || !chatReadSchemaReady) return;
+    try {
+      const { error } = await supabase.rpc('mark_chat_read', { p_conversation_key: conversationKey });
+      if (error) throw error;
+      const notificationTag = conversationKey.startsWith('group:')
+        ? 'mzs-chat-group-' + conversationKey.slice(6)
+        : 'mzs-chat-direct-' + [currentUser.id, conversationKey.slice(7)].sort().join('-');
+      if ('serviceWorker' in navigator) {
+        const registration = await navigator.serviceWorker.ready;
+        const existing = await registration.getNotifications({ tag: notificationTag });
+        existing.forEach(notification => notification.close());
+      }
+    } catch (error) {
+      if (/mark_chat_read|chat_read_states|schema cache|does not exist/i.test(error?.message || '')) {
+        setChatReadSchemaReady(false);
+      }
+    }
+  }, [currentUser?.id, isDemo, chatReadSchemaReady]);
+
   const sendChatPush = useCallback(async (messageId, direct, action = 'new') => {
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -2335,6 +2356,15 @@ function App() {
     if (showChat) setChatUnreadCount(0);
   }, [showChat, chatMode, chatTargetUserId, collection?.id]);
 
+  const activeConversationKey = chatMode === 'people'
+    ? (chatTargetUserId ? 'direct:' + chatTargetUserId : '')
+    : (collection?.id ? 'group:' + collection.id : '');
+
+  useEffect(() => {
+    if (!showChat || !chatSchemaReady || !chatReadSchemaReady || !activeConversationKey) return;
+    void markConversationRead(activeConversationKey);
+  }, [showChat, chatSchemaReady, chatReadSchemaReady, activeConversationKey, markConversationRead]);
+
   useEffect(() => {
     if (!currentUser?.id || !availableGroups.length || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
@@ -2388,11 +2418,17 @@ function App() {
 
   useEffect(() => {
     if (!showChat || isDemo || !supabase || !currentUser?.id || !collection?.id) {
-      if (!showChat || isDemo) { setChatMessages([]); setChatSchemaReady(false); }
+      if (!showChat || isDemo) {
+        setChatMessages([]);
+        setChatSchemaReady(false);
+        setChatReadSchemaReady(false);
+      }
       return undefined;
     }
     let alive = true;
-    setChatMessages([]); setChatSchemaReady(false);
+    setChatMessages([]);
+    setChatSchemaReady(false);
+    setChatReadSchemaReady(false);
     const direct = chatMode === 'people' && Boolean(chatTargetUserId);
     if (chatMode === 'people' && !chatTargetUserId) { setChatSchemaReady(true); return undefined; }
     const loadMessages = async () => {
@@ -2404,6 +2440,10 @@ function App() {
         setChatSchemaReady(false);
         return;
       }
+      const { error: readStateError } = await supabase.from('chat_read_states')
+        .select('conversation_key').eq('user_id', currentUser.id).limit(1);
+      if (!alive) return;
+      setChatReadSchemaReady(!readStateError);
       const query = direct
         ? supabase.from('direct_messages').select('*')
             .or(`and(sender_id.eq.${currentUser.id},recipient_id.eq.${chatTargetUserId}),and(sender_id.eq.${chatTargetUserId},recipient_id.eq.${currentUser.id})`)
@@ -2460,31 +2500,69 @@ function App() {
       if (kind === 'direct' && message.recipient_id !== currentUser.id) return;
 
       const view = notificationViewRef.current;
-      const isViewing = view.open && (
+      const isViewing = document.visibilityState === 'visible' && document.hasFocus() && view.open && (
         (kind === 'group' && view.mode === 'group' && groupId === collection?.id) ||
         (kind === 'direct' && view.mode === 'people' && view.targetUserId === message.sender_id)
       );
-      if (isViewing) return;
+      if (isViewing) {
+        void markConversationRead(kind === 'group' ? 'group:' + groupId : 'direct:' + message.sender_id);
+        return;
+      }
 
       if (eventType === 'INSERT') setChatUnreadCount(old => Math.min(99, old + 1));
       if (!notificationPreferences.messages) return;
       if (document.visibilityState === 'visible' && document.hasFocus()) return;
       if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-      const title = kind === 'direct' ? 'Личное сообщение · МЗС' : 'Новое сообщение · МЗС';
-      const body = message.deleted_at ? 'Сообщение удалено'
-        : eventType === 'UPDATE' ? 'Изменено: ' + String(message.body || '').trim().slice(0, 120)
-        : message.message_type === 'place' ? 'Поделился маком: ' + String(message.shared_place_name || message.body || 'Мак').slice(0, 110)
-        : String(message.body || '').trim().slice(0, 140) || 'Открой МЗС, чтобы посмотреть сообщение.';
+      const conversationKey = kind === 'group' ? 'group:' + groupId : 'direct:' + message.sender_id;
       const notificationTag = kind === 'group'
         ? 'mzs-chat-group-' + groupId
         : 'mzs-chat-direct-' + [message.sender_id, message.recipient_id].sort().join('-');
-      const options = {
-        body, icon: '/mzs-logo.png?v=11', badge: '/mzs-logo.png?v=11',
-        tag: notificationTag, data: { url: '/' }, renotify: true
-      };
       const show = async () => {
         try {
-          if (notificationPushReady) return; // The registered server-side subscription receives this via Web Push.
+          if (notificationPushReady) return; // Server-side Web Push creates the unread digest.
+          let unreadRows = [];
+          const { data: readState, error: readStateError } = await supabase.from('chat_read_states')
+            .select('last_read_at').eq('user_id', currentUser.id).eq('conversation_key', conversationKey).maybeSingle();
+          let query = kind === 'group'
+            ? supabase.from('group_messages').select('*').eq('collection_id', groupId)
+                .neq('sender_id', currentUser.id).order('created_at', { ascending: true }).limit(100)
+            : supabase.from('direct_messages').select('*').eq('sender_id', message.sender_id)
+                .eq('recipient_id', currentUser.id).order('created_at', { ascending: true }).limit(100);
+          if (!readStateError && readState?.last_read_at) query = query.gt('created_at', readState.last_read_at);
+          const { data: rows, error: messageError } = await query;
+          if (!messageError) unreadRows = (rows || []).filter(row => !row.deleted_at);
+          if (messageError || readStateError) unreadRows = message.deleted_at ? [] : [message];
+
+          if (!unreadRows.length) {
+            if ('serviceWorker' in navigator) {
+              const registration = await navigator.serviceWorker.ready;
+              const existing = await registration.getNotifications({ tag: notificationTag });
+              existing.forEach(notification => notification.close());
+            }
+            return;
+          }
+
+          const names = new Map((profileDirectoryMembers || members || []).map(member =>
+            [member.user_id, member.display_name || 'Участник']));
+          const lines = unreadRows.map(row => {
+            const author = kind === 'direct' ? (names.get(message.sender_id) || 'Участник')
+              : (names.get(row.sender_id) || 'Участник');
+            const content = row.message_type === 'place'
+              ? '📍 Мак: ' + (row.shared_place_name || row.body || 'Мак')
+              : (row.body || '').replace(/\\s+/g, ' ').trim();
+            return author + ': ' + content;
+          });
+          const visibleLines = lines.slice(-20);
+          const titleBase = kind === 'direct'
+            ? 'Диалог · ' + (names.get(message.sender_id) || 'Участник')
+            : (collection?.id === groupId ? collection?.name : availableGroups.find(group => group.id === groupId)?.name) || 'Группа';
+          const title = titleBase + ' · ' + unreadRows.length + ' непрочит.';
+          const body = unreadRows.length + ' непрочитанных сообщений:\n' + visibleLines.join('\n');
+          const options = {
+            body, icon: '/mzs-logo.png?v=13', badge: '/mzs-logo.png?v=13',
+            tag: notificationTag, data: { url: kind === 'group' ? '/?mzsChat=' + groupId : '/?mzsDirect=' + message.sender_id },
+            renotify: true
+          };
           if ('serviceWorker' in navigator) {
             const registration = await navigator.serviceWorker.ready;
             await registration.showNotification(title, options);
@@ -2492,7 +2570,7 @@ function App() {
             new Notification(title, options);
           }
         } catch {
-          try { new Notification(title, options); } catch {}
+          try { new Notification('Новое сообщение · МЗС', { body: String(message.body || '').slice(0, 140), tag: notificationTag }); } catch {}
         }
       };
       show();
@@ -2509,7 +2587,7 @@ function App() {
     }, payload => notifyIncoming(payload?.new, 'direct', null, payload?.eventType));
     channel.subscribe();
     return () => { alive = false; supabase.removeChannel(channel); };
-  }, [isDemo, currentUser?.id, collection?.id, availableGroups, notificationPushReady, notificationPreferences]);
+  }, [isDemo, currentUser?.id, collection?.id, availableGroups, notificationPushReady, notificationPreferences, profileDirectoryMembers, members, markConversationRead]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) { applyDemo(readDemoState()); return; }

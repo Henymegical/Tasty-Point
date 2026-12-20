@@ -108,6 +108,79 @@ function formatActivity(event, actorName, groupName) {
   };
 }
 
+
+function messageCountLabel(count) {
+  if (count === 1) return 'новое сообщение';
+  if (count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14)) return 'новых сообщения';
+  return 'новых сообщений';
+}
+
+function formatUnreadMessages(messages, displayNameFor) {
+  const lines = messages.map(message => {
+    const author = cleanText(displayNameFor(message.sender_id), 36) || 'Участник';
+    let content = cleanText(message.body, 180);
+    if (message.message_type === 'place') {
+      content = '📍 Мак: ' + cleanText(message.shared_place_name || message.body || 'Мак', 120);
+    }
+    return author + ': ' + (content || 'Отправил сообщение.');
+  });
+  const header = messages.length + ' ' + messageCountLabel(messages.length) + ':';
+  let visible = lines.slice(-20);
+  let omitted = lines.length - visible.length;
+  let result = header + '\n' + (omitted ? 'Ещё ' + omitted + ' более ранних\n' : '') + visible.join('\n');
+  while (result.length > 1100 && visible.length > 1) {
+    visible.shift();
+    omitted += 1;
+    result = header + '\n' + 'Ещё ' + omitted + ' более ранних\n' + visible.join('\n');
+  }
+  return result.slice(0, 1200);
+}
+
+async function getUnreadMessages({ table, recipientId, conversationKey, filters, fallbackMessage }) {
+  try {
+    const stateRows = await asRows(await adminRequest(
+      'chat_read_states?select=last_read_at&user_id=eq.' + encodeURIComponent(recipientId) +
+      '&conversation_key=eq.' + encodeURIComponent(conversationKey) + '&limit=1'
+    ));
+    let lastReadAt = stateRows[0]?.last_read_at || null;
+
+    // A brand-new conversation has no read cursor yet. Start at its first incoming
+    // message, then persist that baseline so subsequent pushes accumulate unread items.
+    if (!lastReadAt) {
+      const oldestRows = await asRows(await adminRequest(
+        table + '?select=created_at&' + filters + '&order=created_at.asc&limit=1'
+      ));
+      const oldestAt = oldestRows[0]?.created_at || fallbackMessage?.created_at;
+      const oldestTime = Date.parse(oldestAt || '');
+      if (!Number.isFinite(oldestTime)) {
+        return { tracked: true, messages: fallbackMessage?.deleted_at ? [] : [fallbackMessage].filter(Boolean) };
+      }
+      lastReadAt = new Date(Math.max(0, oldestTime - 1)).toISOString();
+      await adminRequest('chat_read_states', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          user_id: recipientId,
+          conversation_key: conversationKey,
+          last_read_at: lastReadAt
+        })
+      }).catch(() => null);
+    }
+
+    const rows = await asRows(await adminRequest(
+      table + '?select=id,sender_id,recipient_id,collection_id,body,message_type,shared_place_name,created_at,edited_at,deleted_at&' +
+      filters + '&created_at=gt.' + encodeURIComponent(lastReadAt) + '&order=created_at.asc&limit=100'
+    ));
+    return { tracked: true, messages: rows.filter(message => !message.deleted_at) };
+  } catch {
+    // Until migration v21 is applied, keep legacy delivery working without failing sends.
+    return {
+      tracked: false,
+      messages: fallbackMessage?.deleted_at ? [] : [fallbackMessage].filter(Boolean)
+    };
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -135,12 +208,12 @@ export default async function handler(req, res) {
       let rows;
       try {
         rows = await asRows(await adminRequest(
-          'group_messages?select=id,sender_id,collection_id,body,message_type,shared_place_name,shared_place_location,reply_to_id,edited_at,deleted_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
+          'group_messages?select=id,sender_id,collection_id,body,message_type,shared_place_name,shared_place_location,reply_to_id,edited_at,deleted_at,created_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
         ));
       } catch (error) {
         if (body.action && body.action !== 'new') throw error;
         rows = await asRows(await adminRequest(
-          'group_messages?select=id,sender_id,collection_id,body&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
+          'group_messages?select=id,sender_id,collection_id,body,created_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
         ));
       }
       const message = rows[0];
@@ -149,37 +222,49 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: 'Нет доступа к этому сообщению.' });
       }
       const memberRows = await asRows(await adminRequest(
-        'members?select=user_id,display_name&collection_id=eq.' + encodeURIComponent(message.collection_id) +
-        '&user_id=neq.' + encodeURIComponent(senderId)
+        'members?select=user_id,display_name&collection_id=eq.' + encodeURIComponent(message.collection_id)
       ));
-      recipientIds = memberRows.map(member => member.user_id).filter(Boolean);
+      recipientIds = memberRows.map(member => member.user_id).filter(id => id && id !== senderId);
       const context = await getGroupContext(message.collection_id, senderId);
+      const nameByUser = new Map(memberRows.map(member => [member.user_id, cleanText(member.display_name || 'Участник', 40)]));
       title = context.groupName.slice(0, 120);
-      const action = body.action === 'edit' || body.action === 'delete' ? body.action : 'new';
-      notificationBody = message.deleted_at || action === 'delete'
-        ? `${context.senderName}: Сообщение удалено`
-        : action === 'edit'
-          ? `${context.senderName}: Изменил сообщение: ${cleanText(message.body, 300)}`
-          : message.message_type === 'place'
-            ? `${context.senderName}: Поделился маком «${cleanText(message.shared_place_name || message.body, 100)}»`
-            : `${context.senderName}: ${cleanText(message.body, 320) || 'Отправил сообщение.'}`;
       eventTag = 'mzs-chat-group-' + message.collection_id;
       body.url = '/?mzsChat=' + encodeURIComponent(message.collection_id);
       body.conversationId = 'group:' + message.collection_id;
       body.conversationName = context.groupName;
-      notificationVariants.push({ recipientIds, title, body: notificationBody, tag: eventTag, url: body.url, conversationId: body.conversationId });
+
+      for (const recipientId of recipientIds) {
+        const unread = await getUnreadMessages({
+          table: 'group_messages',
+          recipientId,
+          conversationKey: 'group:' + message.collection_id,
+          filters: 'collection_id=eq.' + encodeURIComponent(message.collection_id) +
+            '&sender_id=neq.' + encodeURIComponent(recipientId),
+          fallbackMessage: message
+        });
+        const count = unread.messages.length;
+        notificationVariants.push({
+          recipientIds: [recipientId],
+          title: count ? context.groupName + ' · ' + count + ' ' + messageCountLabel(count) : context.groupName,
+          body: count ? formatUnreadMessages(unread.messages, userId => nameByUser.get(userId) || 'Участник') : '',
+          clear: count === 0,
+          tag: eventTag,
+          url: body.url,
+          conversationId: body.conversationId
+        });
+      }
     } else if (kind === 'direct') {
       const messageId = String(body.messageId || '');
       if (!messageId) return res.status(400).json({ error: 'Не указано сообщение.' });
       let rows;
       try {
         rows = await asRows(await adminRequest(
-          'direct_messages?select=id,sender_id,recipient_id,body,message_type,shared_place_name,shared_place_location,reply_to_id,edited_at,deleted_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
+          'direct_messages?select=id,sender_id,recipient_id,body,message_type,shared_place_name,shared_place_location,reply_to_id,edited_at,deleted_at,created_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
         ));
       } catch (error) {
         if (body.action && body.action !== 'new') throw error;
         rows = await asRows(await adminRequest(
-          'direct_messages?select=id,sender_id,recipient_id,body&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
+          'direct_messages?select=id,sender_id,recipient_id,body,created_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
         ));
       }
       const message = rows[0];
@@ -188,20 +273,32 @@ export default async function handler(req, res) {
       }
       recipientIds = [message.recipient_id];
       const senderName = await getSenderName(senderId);
-      title = `Диалог · ${senderName}`.slice(0, 120);
-      const action = body.action === 'edit' || body.action === 'delete' ? body.action : 'new';
-      notificationBody = message.deleted_at || action === 'delete'
-        ? `${senderName}: Сообщение удалено`
-        : action === 'edit'
-          ? `${senderName}: Изменил сообщение: ${cleanText(message.body, 300)}`
-          : message.message_type === 'place'
-            ? `${senderName}: Поделился маком «${cleanText(message.shared_place_name || message.body, 100)}»`
-            : `${senderName}: ${cleanText(message.body, 320) || 'Отправил сообщение.'}`;
+      const conversationKey = 'direct:' + senderId;
+      const unread = await getUnreadMessages({
+        table: 'direct_messages',
+        recipientId: message.recipient_id,
+        conversationKey,
+        filters: 'sender_id=eq.' + encodeURIComponent(senderId) +
+          '&recipient_id=eq.' + encodeURIComponent(message.recipient_id),
+        fallbackMessage: message
+      });
+      const count = unread.messages.length;
+      title = count ? 'Диалог · ' + senderName + ' · ' + count + ' ' + messageCountLabel(count)
+        : 'Диалог · ' + senderName;
+      notificationBody = count ? formatUnreadMessages(unread.messages, () => senderName) : '';
       eventTag = 'mzs-chat-direct-' + [senderId, message.recipient_id].sort().join('-');
       body.url = '/?mzsDirect=' + encodeURIComponent(senderId);
       body.conversationId = 'direct:' + [senderId, message.recipient_id].sort().join(':');
       body.conversationName = senderName;
-      notificationVariants.push({ recipientIds, title, body: notificationBody, tag: eventTag, url: body.url, conversationId: body.conversationId });
+      notificationVariants.push({
+        recipientIds,
+        title,
+        body: notificationBody,
+        clear: count === 0,
+        tag: eventTag,
+        url: body.url,
+        conversationId: body.conversationId
+      });
     } else if (kind === 'activity') {
       const activityIds = [...new Set((Array.isArray(body.activityIds) ? body.activityIds : []).filter(id =>
         typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)
@@ -306,6 +403,7 @@ export default async function handler(req, res) {
           url: variant.url || '/',
           tag: variant.tag,
           conversationId: variant.conversationId || '',
+          clear: Boolean(variant.clear),
           timestamp: Date.now()
         });
         await sendNotification(webPushSubscription, payload, { TTL: 120, urgency: 'high' });
