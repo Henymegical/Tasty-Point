@@ -9,6 +9,30 @@ const asRows = async response => {
   return response.json();
 };
 
+
+async function getGroupContext(collectionId, senderId) {
+  const [memberRows, groupRows] = await Promise.all([
+    asRows(await adminRequest(
+      'members?select=display_name&collection_id=eq.' + encodeURIComponent(collectionId) +
+      '&user_id=eq.' + encodeURIComponent(senderId) + '&limit=1'
+    )),
+    asRows(await adminRequest(
+      'collections?select=name&id=eq.' + encodeURIComponent(collectionId) + '&limit=1'
+    ))
+  ]);
+  return {
+    senderName: String(memberRows[0]?.display_name || 'Участник').trim().slice(0, 40),
+    groupName: String(groupRows[0]?.name || 'Группа').trim().slice(0, 48)
+  };
+}
+
+async function getSenderName(senderId) {
+  const rows = await asRows(await adminRequest(
+    'members?select=display_name&user_id=eq.' + encodeURIComponent(senderId) + '&limit=1'
+  ));
+  return String(rows[0]?.display_name || 'Участник').trim().slice(0, 40);
+}
+
 const activityCopy = {
   place_added: 'добавил новый мак',
   place_removed: 'убрал мак',
@@ -52,7 +76,8 @@ export default async function handler(req, res) {
         '&user_id=neq.' + encodeURIComponent(senderId)
       ));
       recipientIds = memberRows.map(member => member.user_id).filter(Boolean);
-      title = 'Новое сообщение · МЗС';
+      const context = await getGroupContext(message.collection_id, senderId);
+      title = `${context.senderName} · ${context.groupName}`.slice(0, 120);
       notificationBody = String(message.body || '').trim().slice(0, 140) || 'Открой МЗС, чтобы посмотреть сообщение.';
       eventTag = 'mzs-group-' + message.id;
     } else if (kind === 'direct') {
@@ -66,7 +91,8 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: 'Нет доступа к этому сообщению.' });
       }
       recipientIds = [message.recipient_id];
-      title = 'Личное сообщение · МЗС';
+      const senderName = await getSenderName(senderId);
+      title = `Личное сообщение от ${senderName}`.slice(0, 120);
       notificationBody = String(message.body || '').trim().slice(0, 140) || 'Открой МЗС, чтобы посмотреть сообщение.';
       eventTag = 'mzs-direct-' + message.id;
     } else if (kind === 'activity') {
@@ -87,7 +113,8 @@ export default async function handler(req, res) {
       )) : [];
       recipientIds = members.map(member => member.user_id).filter(Boolean);
       const event = events[0];
-      title = 'История активности · МЗС';
+      const context = await getGroupContext(event.collection_id, senderId);
+      title = `${context.senderName} · ${context.groupName}`.slice(0, 120);
       notificationBody = `${activityCopy[event.event_type] || 'изменил данные'}: ${event.place_name || 'Мак'}`.slice(0, 140);
       eventTag = 'mzs-activity-' + event.id;
     } else {

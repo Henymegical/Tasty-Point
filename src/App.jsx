@@ -458,14 +458,14 @@ function GroupManager({ groups, current, groupColors = {}, displayName, onSwitch
   </Modal>;
 }
 
-function Modal({ title, subtitle, onClose, children, wide = false }) {
+function Modal({ title, subtitle, onClose, children, wide = false, className = '' }) {
   useEffect(() => {
     const onKey = event => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className={cx('modal-card', wide && 'wide')}>
+    <div className={cx('modal-card', wide && 'wide', className)}>
       <div className="modal-head"><div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}</div><button className="icon-button" onClick={onClose}><X size={19} /></button></div>
       {children}
     </div>
@@ -984,17 +984,25 @@ function ConfirmDelete({ place, onCancel, onConfirm, busy }) {
 function GroupChatModal({
   collection, currentUserId, messages, ready, busy, isDemo,
   notificationPermission, notificationPushReady, notificationPreferences, onSend, onEnableNotifications, onClose,
-  mode, onModeChange, groups, groupMembers, targetUserId, onSelectUser
+  mode, onModeChange, groups, groupMembers, targetUserId, onSelectUser, onlineMemberIds, presenceReady
 }) {
   const [draft, setDraft] = useState('');
   const messageListRef = useRef(null);
   const people = [...new Map(groupMembers.filter(member => member.user_id !== currentUserId).map(member => [member.user_id, member])).values()];
   const selectedPerson = people.find(member => member.user_id === targetUserId);
+  const onlineSet = new Set(onlineMemberIds || []);
+  const activeGroupUserIds = new Set(groupMembers
+    .filter(member => !collection?.id || member.collection_id === collection.id)
+    .map(member => member.user_id));
+  const activeGroupOnlineCount = [...activeGroupUserIds].filter(id => onlineSet.has(id)).length;
   const canCompose = mode !== 'people' || Boolean(targetUserId);
+  const personPresence = id => !presenceReady ? 'Статус не определён' : onlineSet.has(id) ? 'В сети' : 'Не в сети';
+
   useEffect(() => {
     const node = messageListRef.current;
     if (node) node.scrollTop = node.scrollHeight;
   }, [messages.length, mode, targetUserId]);
+
   async function submit(event) {
     event.preventDefault();
     const value = draft.trim();
@@ -1002,39 +1010,75 @@ function GroupChatModal({
     const sent = await onSend(value);
     if (sent) setDraft('');
   }
+
+  function handleComposerKeyDown(event) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent?.isComposing) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  }
+
   return <Modal title="Сообщения"
     subtitle={mode === 'people' ? (selectedPerson?.display_name || 'Личные диалоги') : (collection?.name || 'Эта группа')}
-    onClose={onClose} wide>
+    onClose={onClose} wide className="chat-modal">
     <div className="group-chat">
       <div className="chat-section-tabs" role="group" aria-label="Раздел сообщений">
         <button type="button" className={mode === 'group' ? 'active' : ''} onClick={() => onModeChange('group')}>Эта группа</button>
-        <button type="button" className={mode === 'people' ? 'active' : ''} onClick={() => onModeChange('people')}>Другие пользователи</button>
+        <button type="button" className={mode === 'people' ? 'active' : ''} onClick={() => onModeChange('people')}>Личные диалоги</button>
       </div>
+
       {mode === 'people' && <div className="chat-target-list chat-people-list">
-        {people.length ? people.map(person => <button key={person.user_id} type="button"
-          className={targetUserId === person.user_id ? 'active' : ''} onClick={() => onSelectUser(person.user_id)}>
-          <ProfileAvatar member={person} className="chat-directory-avatar" fallback="?"/>
-          <span><b>{person.display_name || 'Участник'}</b><small>{groups.filter(group => groupMembers.some(row => row.collection_id === group.id && row.user_id === person.user_id)).map(group => group.name).filter(Boolean).join(' · ')}</small></span>
-        </button>) : <div className="chat-list-empty">В твоих группах пока нет других участников.</div>}
+        {people.length ? people.map(person => {
+          const sharedGroups = groups.filter(group =>
+            groupMembers.some(row => row.collection_id === group.id && row.user_id === person.user_id)
+          ).map(group => group.name).filter(Boolean).join(' · ');
+          const online = onlineSet.has(person.user_id);
+          return <button key={person.user_id} type="button"
+            className={targetUserId === person.user_id ? 'active' : ''} onClick={() => onSelectUser(person.user_id)}>
+            <ProfileAvatar member={person} className="chat-directory-avatar" fallback="?"/>
+            <span className="chat-person-info">
+              <b>{person.display_name || 'Участник'}</b>
+              <small>{sharedGroups || 'Участник твоей сети'}</small>
+            </span>
+            <span className="chat-person-status">
+              <i className={cx('chat-presence-dot', presenceReady && online && 'online')}/>
+              {personPresence(person.user_id)}
+            </span>
+          </button>;
+        }) : <div className="chat-list-empty">В твоих группах пока нет других участников.</div>}
       </div>}
-      {!canCompose ? <div className="chat-first-message"><Users size={22}/><b>Выбери собеседника</b><span>Можно написать участнику любой из твоих групп.</span></div> : <>
+
+      {!canCompose ? <div className="chat-first-message chat-no-dialog">
+        <div className="chat-empty-icon"><Users size={23}/></div>
+        <b>Выбери собеседника</b>
+        <span>Все участники твоих групп собраны здесь. Статусы онлайн обновляются автоматически.</span>
+      </div> : <>
         {!ready ? <div className="chat-unavailable">
           <div className="chat-empty-icon"><MessageCircle size={25}/></div>
           <b>{isDemo ? 'Чат работает в аккаунте' : 'Нужно подключить чат'}</b>
           <p>{isDemo ? 'Переписка синхронизируется через Supabase и доступна после входа в аккаунт.' : 'Для чата групп выполни migrate-v13.sql, для личных сообщений — migrate-v14.sql в SQL Editor Supabase.'}</p>
         </div> : <>
           <div className="chat-toolbar">
-            <span><span className="chat-online-dot"/> Сообщения синхронизируются между устройствами</span>
+            <div className="chat-context">
+              <span className={cx('chat-presence-dot', presenceReady && (mode === 'people' ? onlineSet.has(targetUserId) : activeGroupOnlineCount > 0) && 'online')}/>
+              <span className="chat-context-copy">
+                <b>{mode === 'people' ? (selectedPerson?.display_name || 'Личные сообщения') : (collection?.name || 'Эта группа')}</b>
+                <small>{mode === 'people'
+                  ? (targetUserId ? personPresence(targetUserId) : 'Выбери собеседника')
+                  : presenceReady ? `${activeGroupOnlineCount} из ${activeGroupUserIds.size} участников в сети` : 'Подключаем статусы участников…'}</small>
+              </span>
+            </div>
             {!notificationPreferences.messages
-              ? <span className="chat-notification-muted">Уведомления о сообщениях выключены</span>
+              ? <span className="chat-notification-muted">Уведомления выключены</span>
               : notificationPermission === 'denied' || notificationPermission === 'unsupported'
                 ? <span className="chat-notification-muted">Push недоступен</span>
                 : notificationPermission === 'granted' && notificationPushReady
-                  ? <span className="chat-notification-enabled"><Bell size={13}/> Сообщения подключены</span>
+                  ? <span className="chat-notification-enabled"><Bell size={13}/> Push подключён</span>
                   : <button type="button" className="chat-notification-button" onClick={onEnableNotifications}>
-                      <Bell size={13}/> {notificationPermission === 'granted' ? 'Подключить доставку' : 'Включить уведомления'}
+                      <Bell size={13}/> {notificationPermission === 'granted' ? 'Подключить' : 'Уведомления'}
                     </button>}
           </div>
+
           <div className="chat-message-list" ref={messageListRef}>
             {messages.length ? messages.map(message => {
               const own = message.sender_id === currentUserId;
@@ -1045,15 +1089,29 @@ function GroupChatModal({
               return <div className={`chat-message-row ${own ? 'own' : 'incoming'}`} key={message.id}>
                 {!own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="?"/>}
                 <div className="chat-message-bubble" style={{ '--chat-user-color': personColor(sender) }}>
-                  <b>{own ? 'Ты' : (sender.display_name || 'Участник')}</b><p>{message.body}</p><time>{timestamp}</time>
+                  <b>{own ? 'Ты' : (sender.display_name || 'Участник')}</b>
+                  <p>{message.body}</p>
+                  <time>{timestamp}</time>
                 </div>
                 {own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="Я"/>}
               </div>;
-            }) : <div className="chat-first-message"><MessageCircle size={22}/><b>Пока тихо</b><span>Начни разговор — например, договоритесь, куда пойдёте за следующим маком.</span></div>}
+            }) : <div className="chat-first-message">
+              <div className="chat-empty-icon"><MessageCircle size={24}/></div>
+              <b>Пока тихо</b>
+              <span>Напиши первым. Возможно, именно здесь начнётся план следующей поездки за маком.</span>
+            </div>}
           </div>
+
           <form className="chat-composer" onSubmit={submit}>
-            <textarea value={draft} onChange={event => setDraft(event.target.value)} rows={2} maxLength={2000} placeholder="Написать сообщение…"/>
-            <button type="submit" className="button primary" disabled={!draft.trim() || busy}>{busy ? <LoaderCircle size={16} className="spin"/> : <Send size={16}/>} Отправить</button>
+            <textarea value={draft} onChange={event => setDraft(event.target.value)}
+              onKeyDown={handleComposerKeyDown} rows={1} maxLength={2000}
+              placeholder="Написать сообщение…" aria-label="Текст сообщения"/>
+            <button type="submit" className="button primary"
+              disabled={!draft.trim() || busy || !ready} title="Отправить сообщение">
+              {busy ? <LoaderCircle size={17} className="spin"/> : <Send size={17}/>}
+              <span>{busy ? 'Отправка…' : 'Отправить'}</span>
+            </button>
+            <small className="chat-composer-hint">Enter — отправить <span>·</span> Shift + Enter — новая строка</small>
           </form>
         </>}
       </>}
@@ -1212,6 +1270,8 @@ function App() {
   const [chatMode, setChatMode] = useState('group');
   const [chatTargetUserId, setChatTargetUserId] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
+  const [onlineMemberIds, setOnlineMemberIds] = useState([]);
+  const [presenceReady, setPresenceReady] = useState(false);
   const [chatSchemaReady, setChatSchemaReady] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
@@ -1244,6 +1304,77 @@ function App() {
 
   const activeUser = isDemo ? { id: demoActiveUser } : currentUser;
   const activeMember = members.find(m => m.user_id === activeUser?.id);
+
+  const presenceGroupIds = [...new Set([...(availableGroups || []).map(group => group.id), collection?.id].filter(Boolean))];
+  const presenceGroupKey = presenceGroupIds.sort().join('|');
+
+  useEffect(() => {
+    if (isDemo || !supabase || !currentUser?.id || !presenceGroupKey) {
+      setOnlineMemberIds([]);
+      setPresenceReady(false);
+      return undefined;
+    }
+
+    let alive = true;
+    const channels = [];
+    const syncPresence = () => {
+      if (!alive) return;
+      const online = new Set();
+      channels.forEach(entry => {
+        if (!entry.ready) return;
+        const state = entry.channel.presenceState();
+        Object.entries(state || {}).forEach(([userId, presences]) => {
+          if (Array.isArray(presences) && presences.some(presence => presence?.online !== false)) online.add(userId);
+        });
+      });
+      setOnlineMemberIds([...online]);
+      setPresenceReady(channels.some(entry => entry.ready));
+    };
+
+    const groupIds = presenceGroupKey.split('|').filter(Boolean);
+    groupIds.forEach(groupId => {
+      const channel = supabase.channel('mzs-presence-' + groupId, {
+        config: { presence: { key: currentUser.id } }
+      });
+      const entry = { channel, ready: false };
+      channels.push(entry);
+      channel
+        .on('presence', { event: 'sync' }, syncPresence)
+        .on('presence', { event: 'join' }, syncPresence)
+        .on('presence', { event: 'leave' }, syncPresence)
+        .subscribe(async status => {
+          if (!alive) return;
+          if (status === 'SUBSCRIBED') {
+            entry.ready = true;
+            try {
+              await channel.track({ user_id: currentUser.id, online: document.visibilityState === 'visible' });
+            } catch { /* Presence is best-effort; chat messages continue to work. */ }
+            syncPresence();
+          } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            entry.ready = false;
+            syncPresence();
+          }
+        });
+    });
+
+    const onVisibilityChange = () => {
+      const visible = document.visibilityState === 'visible';
+      Promise.all(channels.filter(entry => entry.ready).map(entry =>
+        visible
+          ? entry.channel.track({ user_id: currentUser.id, online: true })
+          : entry.channel.untrack()
+      )).then(syncPresence).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      channels.forEach(entry => { entry.ready = false; supabase.removeChannel(entry.channel); });
+      setOnlineMemberIds([]);
+      setPresenceReady(false);
+    };
+  }, [isDemo, currentUser?.id, presenceGroupKey]);
 
   const notify = useCallback(message => {
     setNotice(message);
@@ -2616,7 +2747,8 @@ function App() {
       onEnableNotifications={enableBrowserNotifications} onClose={() => setShowChat(false)}
       mode={chatMode} onModeChange={mode => { setChatMode(mode); setChatTargetUserId(null); }}
       groups={availableGroups} groupMembers={profileDirectoryMembers.length ? profileDirectoryMembers : members.map(member => ({ ...member, collection_id: collection?.id }))}
-      targetUserId={chatTargetUserId} onSelectUser={id => setChatTargetUserId(id)} />}
+      targetUserId={chatTargetUserId} onSelectUser={id => setChatTargetUserId(id)}
+      onlineMemberIds={onlineMemberIds} presenceReady={presenceReady} />}
     {showKeyboardHelp && <KeyboardShortcutsModal onClose={() => setShowKeyboardHelp(false)} />}
     {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => setShowAdd(false)}
       onPick={startMapPick} onSave={handleAddPlace} />}

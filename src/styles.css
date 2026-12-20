@@ -4710,3 +4710,320 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 .settings-notification-option input:disabled { opacity: .48; cursor: not-allowed; }
 .settings-notification-option:has(input:disabled) { cursor: default; }
+
+
+/* MЗС 2026: chat refresh, presence, glass detail sheet and red controls. */
+.redesigned-app .chat-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 760px);
+  max-height: min(90dvh, 820px);
+  padding: 19px;
+  overflow: hidden;
+  border-color: rgba(203,216,237,.16);
+  background:
+    radial-gradient(125% 95% at 100% 0%, rgba(230,93,80,.095), transparent 55%),
+    linear-gradient(145deg, rgba(28,34,46,.97), rgba(14,18,27,.98));
+}
+.redesigned-app .chat-modal .modal-head { flex: 0 0 auto; margin-bottom: 15px; }
+.redesigned-app .chat-modal .modal-head h3 { font-size: 20px; letter-spacing: -.045em; }
+.redesigned-app .chat-modal .modal-head p { color: #a7b0bf; font-size: 12px; }
+.redesigned-app .group-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: min(67dvh, 640px);
+  min-height: 390px;
+  overflow: hidden;
+}
+.redesigned-app .chat-section-tabs {
+  flex: 0 0 auto;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid rgba(211,223,242,.1);
+  border-radius: 13px;
+  background: rgba(255,255,255,.035);
+}
+.redesigned-app .chat-section-tabs button {
+  min-height: 38px;
+  border-radius: 10px;
+  color: #a3adbd;
+  font-size: 12px;
+  transition: color .18s, background .18s, box-shadow .18s, transform .18s;
+}
+.redesigned-app .chat-section-tabs button:hover { color: #f5d0cb; background: rgba(255,255,255,.045); }
+.redesigned-app .chat-section-tabs button.active {
+  color: #fff0ed;
+  background: linear-gradient(135deg, rgba(230,93,80,.25), rgba(181,72,69,.13));
+  box-shadow: inset 0 0 0 1px rgba(230,93,80,.27), 0 3px 14px rgba(0,0,0,.12);
+}
+.redesigned-app .chat-target-list.chat-people-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: 7px;
+  max-height: 132px;
+  overflow: auto;
+  padding: 1px 2px 4px;
+  scrollbar-width: thin;
+}
+.redesigned-app .chat-people-list > button {
+  display: grid;
+  grid-template-columns: 34px minmax(0,1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 9px;
+  row-gap: 1px;
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(214,225,242,.1);
+  border-radius: 12px;
+  background: rgba(255,255,255,.035);
+  transition: transform .18s, border-color .18s, background .18s;
+}
+.redesigned-app .chat-people-list > button:hover { transform: translateY(-1px); background: rgba(255,255,255,.06); }
+.redesigned-app .chat-people-list > button.active {
+  border-color: rgba(230,93,80,.42);
+  background: rgba(230,93,80,.12);
+  box-shadow: inset 0 0 0 1px rgba(230,93,80,.08);
+}
+.redesigned-app .chat-directory-avatar { grid-row: 1 / span 2; width: 34px; height: 34px; }
+.redesigned-app .chat-person-info { min-width: 0; display: grid; gap: 2px; text-align: left; }
+.redesigned-app .chat-person-info b {
+  overflow: hidden; color: #f0f2f5; font-size: 12px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap;
+}
+.redesigned-app .chat-person-info small {
+  overflow: hidden; color: #8d99aa; font-size: 9px; text-overflow: ellipsis; white-space: nowrap;
+}
+.redesigned-app .chat-person-status {
+  grid-column: 2;
+  display: inline-flex; align-items: center; gap: 5px;
+  color: #8f9aaa; font-size: 9px; text-align: left;
+}
+.redesigned-app .chat-presence-dot {
+  display: inline-block;
+  width: 7px; height: 7px; flex: 0 0 7px;
+  border-radius: 50%;
+  background: #687385;
+  box-shadow: 0 0 0 3px rgba(104,115,133,.1);
+}
+.redesigned-app .chat-presence-dot.online {
+  background: #76d6a0;
+  box-shadow: 0 0 0 3px rgba(118,214,160,.12);
+  animation: mzs-presence-pulse 2.2s ease-in-out infinite;
+}
+.redesigned-app .chat-toolbar {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 2px 9px;
+  border-bottom-color: rgba(210,224,245,.1);
+  font-size: 11px;
+}
+.redesigned-app .chat-context { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.redesigned-app .chat-context .chat-presence-dot { width: 9px; height: 9px; flex-basis: 9px; }
+.redesigned-app .chat-context-copy { min-width: 0; display: grid; gap: 3px; }
+.redesigned-app .chat-context-copy b {
+  overflow: hidden; color: #edf0f5; font-size: 12px; text-overflow: ellipsis; white-space: nowrap;
+}
+.redesigned-app .chat-context-copy small { color: #8f9bad; font-size: 10px; }
+.redesigned-app .chat-message-list {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  gap: 12px;
+  padding: 8px 4px 10px;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+.redesigned-app .chat-message-row { max-width: min(84%, 590px); gap: 9px; }
+.redesigned-app .chat-message-avatar { width: 31px; height: 31px; flex-basis: 31px; }
+.redesigned-app .chat-message-bubble {
+  gap: 5px;
+  padding: 10px 13px 8px;
+  border-radius: 16px 16px 16px 5px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--chat-user-color, #929eaf) 13%, #202837), rgba(25,32,44,.94));
+  box-shadow: 0 5px 18px rgba(0,0,0,.12);
+}
+.redesigned-app .chat-message-row.own .chat-message-bubble {
+  border-color: rgba(230,93,80,.34);
+  border-radius: 16px 16px 5px 16px;
+  background: linear-gradient(145deg, rgba(120,54,57,.52), rgba(57,37,47,.86));
+}
+.redesigned-app .chat-message-bubble b { font-size: 10px; }
+.redesigned-app .chat-message-bubble p { font-size: 13px; line-height: 1.5; }
+.redesigned-app .chat-message-bubble time { font-size: 9px; }
+.redesigned-app .chat-message-row { animation: mzs-message-appear .2s ease both; }
+.redesigned-app .chat-message-row:nth-last-child(1) { animation-duration: .26s; }
+.redesigned-app .chat-first-message { gap: 10px; color: #a0acbd; }
+.redesigned-app .chat-first-message b { color: #eff1f5; font-size: 14px; }
+.redesigned-app .chat-first-message span { max-width: 350px; font-size: 11px; line-height: 1.6; }
+.redesigned-app .chat-no-dialog { flex: 1; align-content: center; }
+.redesigned-app .chat-empty-icon { width: 54px; height: 54px; border-radius: 18px; }
+.redesigned-app .chat-list-empty { grid-column: 1 / -1; padding: 14px; color: #9ba7b8; font-size: 11px; }
+.redesigned-app .chat-notification-button {
+  min-height: 31px; padding: 0 11px; border-radius: 10px;
+  background: rgba(230,93,80,.13); color: #ffb2a8; font-size: 10px;
+}
+.redesigned-app .chat-notification-enabled,
+.redesigned-app .chat-notification-muted { font-size: 10px; }
+.redesigned-app .chat-composer {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 6px 9px;
+  padding: 9px;
+  border: 1px solid rgba(215,226,244,.13);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(43,50,65,.58), rgba(21,26,37,.78));
+  box-shadow: inset 0 1px rgba(255,255,255,.045), 0 8px 22px rgba(0,0,0,.15);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.redesigned-app .chat-composer textarea {
+  grid-column: 1; grid-row: 1;
+  width: 100%; min-width: 0; min-height: 46px; max-height: 126px;
+  padding: 12px 13px;
+  resize: none;
+  border: 1px solid rgba(190,204,226,.13);
+  border-radius: 12px;
+  background: rgba(10,14,21,.52);
+  color: #f1f2f5;
+  font-size: 13px; line-height: 1.45;
+}
+.redesigned-app .chat-composer textarea:focus {
+  border-color: rgba(230,93,80,.58);
+  box-shadow: 0 0 0 3px rgba(230,93,80,.13);
+}
+.redesigned-app .chat-composer textarea::placeholder { color: #8591a3; }
+.redesigned-app .chat-composer .button {
+  grid-column: 2; grid-row: 1;
+  align-self: stretch;
+  min-width: 112px; min-height: 46px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 11px; font-weight: 750;
+  box-shadow: 0 6px 18px rgba(230,93,80,.19);
+}
+.redesigned-app .chat-composer-hint {
+  grid-column: 1 / -1;
+  color: #8290a2; font-size: 9px; line-height: 1.3;
+  padding: 0 4px;
+}
+.redesigned-app .chat-composer-hint span { color: #e88b80; padding: 0 3px; }
+.redesigned-app .chat-modal .chat-unavailable { flex: 1; min-height: 0; }
+.redesigned-app .settings-notification-option input {
+  width: 46px; height: 26px; flex-basis: 46px;
+  border-color: rgba(190,202,220,.2);
+  background: #343a47;
+}
+.redesigned-app .settings-notification-option input::before {
+  width: 18px; height: 18px; top: 3px; left: 3px;
+  background: #cbd0d9;
+}
+.redesigned-app .settings-notification-option input:checked {
+  border-color: rgba(230,93,80,.88);
+  background: rgba(230,93,80,.48);
+}
+.redesigned-app .settings-notification-option input:checked::before {
+  transform: translateX(20px);
+  background: #ffb6ae;
+  box-shadow: 0 1px 8px rgba(230,93,80,.32);
+}
+.redesigned-app .settings-notification-option input:focus-visible {
+  outline: 2px solid #ed7468; outline-offset: 3px;
+}
+.redesigned-app .settings-section-heading b { font-size: 13px; }
+.redesigned-app .settings-section-heading small { color: #a7b0be; font-size: 10px; line-height: 1.55; }
+.redesigned-app .settings-notification-option b { font-size: 13px; }
+.redesigned-app .settings-notification-option small { color: #a0aaba; font-size: 11px; line-height: 1.5; }
+.redesigned-app .settings-profile-copy small,
+.redesigned-app .settings-profile-copy span,
+.redesigned-app .settings-name-actions small,
+.redesigned-app .settings-avatar-hint { color: #a0aaba; font-size: 11px; line-height: 1.5; }
+.redesigned-app .settings-name-section label { font-size: 12px; }
+.redesigned-app .settings-name-section input { min-height: 42px; font-size: 13px; }
+.redesigned-app .place-details-edit label,
+.redesigned-app .place-address-field { font-size: 11px; }
+.redesigned-app .place-details-edit input,
+.redesigned-app .place-address-field input { min-height: 40px; font-size: 12px; }
+.redesigned-app .place-details-edit > small,
+.redesigned-app .place-address-field > small,
+.redesigned-app .optional-field-note { font-size: 10px; line-height: 1.5; }
+.redesigned-app .detail-address { color: #b7c1cf !important; font-size: 12px; line-height: 1.5; }
+.redesigned-app .detail-yandex { color: #e89a86 !important; font-size: 10px; }
+.redesigned-app .detail-section-title { color: #e0e6ee !important; font-size: 11px; }
+.redesigned-app .visitor-info b { color: #e8edf3 !important; font-size: 11px; }
+.redesigned-app .visitor-info small { color: #a3adbc !important; font-size: 10px; }
+.redesigned-app .visitor-status { color: #9ca9b9 !important; font-size: 9px; }
+.redesigned-app .detail-divider { border-color: rgba(213,225,243,.13) !important; }
+
+/* Glass sheet is deliberately translucent like the nav rail, not a solid panel. */
+.redesigned-app .detail-overlay {
+  background:
+    radial-gradient(150% 125% at 100% 0%, rgba(230,93,80,.14), transparent 57%),
+    linear-gradient(135deg, rgba(38,45,59,.76), rgba(14,18,27,.79)) !important;
+  border: 1px solid rgba(213,226,246,.16) !important;
+  box-shadow: 0 18px 52px rgba(0,0,0,.32), inset 0 1px rgba(255,255,255,.09) !important;
+  backdrop-filter: blur(25px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(25px) saturate(155%) !important;
+}
+.redesigned-app .place-detail { color: #edf1f6 !important; }
+.redesigned-app .place-detail h3 { color: #f3f5f8 !important; }
+.redesigned-app .detail-tag { color: #f1a097 !important; }
+
+@keyframes mzs-message-appear {
+  from { opacity: 0; transform: translateY(7px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mzs-presence-pulse {
+  0%,100% { box-shadow: 0 0 0 3px rgba(118,214,160,.1); }
+  50% { box-shadow: 0 0 0 5px rgba(118,214,160,.18); }
+}
+@media (max-width: 760px) {
+  .redesigned-app .detail-overlay {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    border-radius: 18px 18px 0 0 !important;
+    border-bottom: 0 !important;
+  }
+}
+@media (max-width: 560px) {
+  .redesigned-app .chat-modal {
+    width: 100%;
+    max-height: calc(100dvh - 20px);
+    padding: 14px;
+    border-radius: 20px;
+  }
+  .redesigned-app .chat-modal .modal-head { margin-bottom: 11px; }
+  .redesigned-app .group-chat { height: min(70dvh, 650px); min-height: 320px; gap: 9px; }
+  .redesigned-app .chat-target-list.chat-people-list {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    max-height: 116px;
+    gap: 5px;
+  }
+  .redesigned-app .chat-people-list > button { grid-template-columns: 29px minmax(0,1fr); padding: 7px; column-gap: 7px; }
+  .redesigned-app .chat-directory-avatar { width: 29px; height: 29px; }
+  .redesigned-app .chat-person-info b { font-size: 10px; }
+  .redesigned-app .chat-person-info small { font-size: 8px; }
+  .redesigned-app .chat-person-status { font-size: 8px; }
+  .redesigned-app .chat-toolbar { gap: 7px; min-height: 39px; }
+  .redesigned-app .chat-context-copy b { font-size: 11px; }
+  .redesigned-app .chat-context-copy small { font-size: 9px; }
+  .redesigned-app .chat-message-row { max-width: 94%; }
+  .redesigned-app .chat-message-bubble p { font-size: 12px; }
+  .redesigned-app .chat-composer { grid-template-columns: minmax(0,1fr) 48px; padding: 7px; gap: 5px; }
+  .redesigned-app .chat-composer textarea { min-height: 44px; padding: 10px 11px; font-size: 12px; }
+  .redesigned-app .chat-composer .button { min-width: 48px; width: 48px; min-height: 44px; padding: 0; border-radius: 12px; }
+  .redesigned-app .chat-composer .button span { display: none; }
+  .redesigned-app .chat-composer-hint { font-size: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .redesigned-app .chat-message-row,
+  .redesigned-app .chat-presence-dot.online { animation: none !important; }
+}
