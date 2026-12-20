@@ -72,13 +72,32 @@ function makeCandidateMarker(place, onSelect) {
   element.className = 'mzs-candidate-marker';
   element.setAttribute('aria-label', displayCandidateName(place.name));
   element.title = displayCandidateName(place.name);
-  element.textContent = '🍟';
+  const dot = document.createElement('span');
+  dot.className = 'mzs-candidate-marker-dot';
+  element.appendChild(dot);
   element.addEventListener('click', event => {
     event.stopPropagation();
     onSelect(place);
   });
   return new MapLibreMarker({ element, anchor: 'center' })
     .setLngLat([Number(place.lng), Number(place.lat)]);
+}
+
+function makeCurrentLocationMarker(location) {
+  const element = document.createElement('div');
+  element.className = 'mzs-user-location-marker';
+  element.setAttribute('role', 'img');
+  element.setAttribute('aria-label', 'Твоё местоположение');
+  element.title = 'Ты здесь';
+
+  const pulse = document.createElement('span');
+  pulse.className = 'mzs-user-location-pulse';
+  const dot = document.createElement('span');
+  dot.className = 'mzs-user-location-dot';
+  element.append(pulse, dot);
+
+  return new MapLibreMarker({ element, anchor: 'center' })
+    .setLngLat([Number(location.lng), Number(location.lat)]);
 }
 
 export default function MapView({
@@ -89,6 +108,7 @@ export default function MapView({
   const mapRef = useRef(null);
   const placeMarkersRef = useRef([]);
   const candidateMarkersRef = useRef([]);
+  const userLocationMarkerRef = useRef(null);
   const pickModeRef = useRef(pickMode);
   const onPickRef = useRef(onPick);
   const onSelectRef = useRef(onSelect);
@@ -101,6 +121,8 @@ export default function MapView({
   const [osmCandidates, setOsmCandidates] = useState([]);
   const [osmLoading, setOsmLoading] = useState(false);
   const [reverseLoading, setReverseLoading] = useState(false);
+  const [locatingMe, setLocatingMe] = useState(false);
+  const [currentLocation, setCurrentLocation] = useState(null);
   const [searchMessage, setSearchMessage] = useState('');
   const [flyCenter, setFlyCenter] = useState(null);
 
@@ -187,6 +209,8 @@ export default function MapView({
       window.visualViewport?.removeEventListener('resize', resizeMap);
       placeMarkersRef.current.forEach(marker => marker.remove());
       candidateMarkersRef.current.forEach(marker => marker.remove());
+      userLocationMarkerRef.current?.remove();
+      userLocationMarkerRef.current = null;
       placeMarkersRef.current = [];
       candidateMarkersRef.current = [];
       map.remove();
@@ -209,6 +233,20 @@ export default function MapView({
     map.on('click', handleClick);
     return () => map.off('click', handleClick);
   }, [mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !currentLocation) return undefined;
+
+    const marker = makeCurrentLocationMarker(currentLocation);
+    marker.addTo(map);
+    userLocationMarkerRef.current = marker;
+
+    return () => {
+      marker.remove();
+      if (userLocationMarkerRef.current === marker) userLocationMarkerRef.current = null;
+    };
+  }, [mapReady, currentLocation]);
 
   const selectedPlace = restaurants.find(item => item.id === selectedId);
 
@@ -344,13 +382,102 @@ export default function MapView({
       setSearchMessage('Этот браузер не поддерживает определение местоположения.');
       return;
     }
+    if (!window.isSecureContext && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+      setSearchMessage('Для геолокации открой сайт по защищённому адресу HTTPS.');
+      return;
+    }
+
+    setLocatingMe(true);
+    setSearchMessage('Запрашиваем точное местоположение…');
+
+    const searchAroundPosition = async position => {
+      const latitude = Number(position.coords.latitude.toFixed(6));
+      const longitude = Number(position.coords.longitude.toFixed(6));
+      const accuracy = Math.round(position.coords.accuracy || 0);
+      setCurrentLocation({ lat: latitude, lng: longitude, accuracy });
+
+      const map = mapRef.current;
+      if (map) {
+        map.flyTo({
+          center: [longitude, latitude],
+          zoom: 17,
+          duration: 900
+        });
+      }
+
+      // Search a compact area around the GPS fix, rather than relying on
+      // whichever part of the map happened to be visible before locating.
+      const latitudeRadius = 0.009;
+      const longitudeRadius = latitudeRadius / Math.max(Math.cos(latitude * Math.PI / 180), 0.2);
+      const nearbyBounds = {
+        south: Math.max(-89.999, latitude - latitudeRadius),
+        west: Math.max(-179.999, longitude - longitudeRadius),
+        north: Math.min(89.999, latitude + latitudeRadius),
+        east: Math.min(179.999, longitude + longitudeRadius)
+      };
+
+      setOsmLoading(true);
+      setQuery('');
+      setOsmCandidates([]);
+      setSearchMessage('Нашёл твоё местоположение. Ищем маки рядом…');
+
+      try {
+        const params = new URLSearchParams({
+          south: nearbyBounds.south.toFixed(5),
+          west: nearbyBounds.west.toFixed(5),
+          north: nearbyBounds.north.toFixed(5),
+          east: nearbyBounds.east.toFixed(5)
+        });
+        const response = await fetch(`/api/places?${params.toString()}`);
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Поиск рядом временно недоступен');
+
+        const places = Array.isArray(payload.places) ? payload.places : [];
+        setOsmCandidates(places);
+        const accuracyHint = accuracy > 1200
+          ? ` Координаты приблизительные (погрешность около ${accuracy.toLocaleString('ru-RU')} м).`
+          : '';
+        setSearchMessage(places.length
+          ? `Рядом найдено точек: ${places.length}. Выбери нужный мак из списка или на карте.${accuracyHint}`
+          : `В ближайшем районе не нашлось отмеченных в OpenStreetMap ресторанов сети. Можно приблизить карту и расширить поиск.${accuracyHint}`);
+      } catch (error) {
+        setSearchMessage(error.message || 'Не удалось найти маки рядом. Попробуй поиск по карте.');
+      } finally {
+        setOsmLoading(false);
+        setLocatingMe(false);
+      }
+    };
+
+    const handleFinalError = error => {
+      setLocatingMe(false);
+      if (error?.code === 1) {
+        setSearchMessage('Доступ к геолокации запрещён. Разреши сайту использовать местоположение в настройках браузера и попробуй снова.');
+      } else if (error?.code === 3) {
+        setSearchMessage('GPS не ответил вовремя. Попробуй ещё раз или включи точную геолокацию на устройстве.');
+      } else {
+        setSearchMessage('Не получилось определить координаты. Проверь, включена ли геолокация на устройстве.');
+      }
+    };
+
+    const tryApproximateFix = error => {
+      // If GPS is unavailable or slow, make one fallback attempt using the
+      // network-based location provider. Permission denials are not retried.
+      if (error?.code === 2 || error?.code === 3) {
+        setSearchMessage('GPS пока не отвечает. Пробуем определить местоположение по сети…');
+        navigator.geolocation.getCurrentPosition(
+          searchAroundPosition,
+          handleFinalError,
+          { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
+        );
+      } else {
+        handleFinalError(error);
+      }
+    };
+
     navigator.geolocation.getCurrentPosition(
-      position => {
-        setFlyCenter([position.coords.latitude, position.coords.longitude]);
-        setSearchMessage('Переместил карту к тебе. Приблизь район и нажми «Найти маки здесь».');
-      },
-      () => setSearchMessage('Разреши доступ к местоположению в настройках браузера.'),
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+      searchAroundPosition,
+      tryApproximateFix,
+      { enableHighAccuracy: true, timeout: 18000, maximumAge: 0 }
     );
   }, []);
 
@@ -425,7 +552,10 @@ export default function MapView({
       </div>
       {searchMessage && <div className="map-picker-message">{searchMessage}</div>}
       <div className="map-picker-bottom">
-        <button className="map-picker-secondary" onClick={locateMe} type="button"><MapPinned size={14} /> Моё местоположение</button>
+        <button className="map-picker-secondary" onClick={locateMe} type="button" disabled={locatingMe || osmLoading}>
+          {locatingMe ? <LoaderCircle size={14} className="spin" /> : <MapPinned size={14} />}
+          {locatingMe ? 'Ищу рядом…' : 'Моё местоположение'}
+        </button>
         <button className="map-picker-secondary" onClick={findOsmRestaurants} type="button" disabled={osmLoading || zoom < 11}>
           {osmLoading ? <LoaderCircle size={14} className="spin" /> : <Search size={14} />}
           Найти маки здесь

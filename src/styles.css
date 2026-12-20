@@ -2948,3 +2948,117 @@ body { color-scheme: dark; background: #0b0d12; }
     height: 35px !important;
   }
 }
+
+
+/* Map-picking controls begin below the translucent header on every screen. */
+.redesigned-app .map-picker-panel {
+  top: 80px !important;
+  z-index: 490 !important;
+  max-height: calc(100dvh - 96px);
+}
+@media (max-width: 760px) {
+  .redesigned-app .map-picker-panel {
+    top: 68px !important;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: calc(100dvh - 84px);
+    padding: 10px;
+  }
+}
+
+/* OpenStreetMap candidates are simple glowing coral points, not food icons. */
+.redesigned-app .mzs-candidate-marker {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid rgba(255,255,255,.92);
+  border-radius: 50%;
+  background: rgba(230,93,80,.18);
+  box-shadow: 0 0 0 3px rgba(230,93,80,.14), 0 0 15px 5px rgba(230,93,80,.52);
+  cursor: pointer;
+}
+.redesigned-app .mzs-candidate-marker::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 1px solid rgba(255,112,105,.55);
+  border-radius: 50%;
+  animation: mzs-candidate-pulse 2s ease-out infinite;
+  pointer-events: none;
+}
+.redesigned-app .mzs-candidate-marker-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff5964;
+  box-shadow: 0 0 9px 3px rgba(255,73,87,.9);
+}
+@keyframes mzs-candidate-pulse {
+  0% { opacity: .8; transform: scale(.65); }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+
+/* The user's live GPS fix has a separate blue marker with a soft accuracy pulse. */
+.redesigned-app .mzs-user-location-marker {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.redesigned-app .mzs-user-location-pulse {
+  position: absolute;
+  inset: 3px;
+  border: 1.5px solid rgba(87,166,255,.75);
+  border-radius: 50%;
+  background: rgba(87,166,255,.12);
+  box-shadow: 0 0 16px rgba(87,166,255,.28);
+}
+.redesigned-app .mzs-user-location-dot {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  background: #3994ff;
+  box-shadow: 0 0 0 2px rgba(57,148,255,.22), 0 0 12px rgba(57,148,255,.85);
+}
+
+/* Keep the pencil glyph optically centered inside its square on touch screens. */
+.rating-edit-button {
+  box-sizing: border-box;
+  padding: 0 !important;
+  line-height: 0;
+  align-self: center;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.rating-edit-button svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .redesigned-app .rating-edit-button {
+    width: 24px !important;
+    height: 24px !important;
+    flex: 0 0 24px !important;
+    padding: 0 !important;
+    line-height: 0;
+    display: grid;
+    place-items: center;
+  }
+  .redesigned-app .rating-edit-button svg {
+    width: 13px;
+    height: 13px;
+    transform: none;
+  }
+}
