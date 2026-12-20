@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, Bell, CalendarDays, Check,
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink, Star,
@@ -1155,6 +1156,24 @@ function GroupChatModal({
     }
   }
 
+  // Use the native capture phase for desktop context menus. This runs before
+  // nested components or browser defaults can consume the right-click event.
+  useEffect(() => {
+    const handleNativeContextMenu = event => {
+      const list = messageListRef.current;
+      const target = event.target instanceof Element ? event.target : null;
+      const row = target?.closest('[data-message-id]');
+      if (!list || !row || !list.contains(row)) return;
+      const message = messages.find(item => item.id === row.getAttribute('data-message-id'));
+      if (!message || message.deleted_at) return;
+      event.preventDefault();
+      event.stopPropagation();
+      openMessageMenu(message, event.clientX, event.clientY);
+    };
+    document.addEventListener('contextmenu', handleNativeContextMenu, true);
+    return () => document.removeEventListener('contextmenu', handleNativeContextMenu, true);
+  }, [messages]);
+
   useEffect(() => {
     if (!contextMenu) return undefined;
     const closeMenu = event => {
@@ -1279,10 +1298,7 @@ function GroupChatModal({
               const timestamp = message.created_at ? new Date(message.created_at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
               const isDeleted = Boolean(message.deleted_at);
               return <div className={'chat-message-row ' + (own ? 'own' : 'incoming')} key={message.id}
-                onContextMenu={event => {
-                  event.preventDefault();
-                  if (!message.deleted_at) openMessageMenu(message, event.clientX, event.clientY);
-                }}
+                data-message-id={message.id}
                 onTouchStart={event => startMessageTouch(event, message)}
                 onTouchMove={moveMessageTouch}
                 onTouchEnd={event => endMessageTouch(event, message)}
@@ -1323,24 +1339,29 @@ function GroupChatModal({
             </div>}
           </div>
 
-          {contextMenu && <div className="chat-message-context-menu" role="menu"
-            style={{ left: contextMenu.x, top: contextMenu.y }}>
-            <button type="button" role="menuitem" onClick={() => beginReply(contextMenu.message)}>
-              <Reply size={15}/><span>Ответить</span>
-            </button>
-            {contextMenu.message.sender_id === currentUserId && contextMenu.message.message_type !== 'place' && <>
-              <button type="button" role="menuitem" onClick={() => beginEdit(contextMenu.message)}>
-                <Pencil size={14}/><span>Редактировать</span>
-              </button>
-              <button type="button" role="menuitem" className="danger" onClick={() => {
-                const id = contextMenu.message.id;
-                setContextMenu(null);
-                if (window.confirm('Удалить это сообщение?')) onDeleteMessage(id);
-              }}>
-                <Trash2 size={14}/><span>Удалить</span>
-              </button>
-            </>}
-          </div>}
+          {contextMenu && typeof document !== 'undefined' && createPortal(
+            <div className="chat-message-menu-portal">
+              <div className="chat-message-context-menu" role="menu"
+                style={{ left: contextMenu.x, top: contextMenu.y }}>
+                <button type="button" role="menuitem" onClick={() => beginReply(contextMenu.message)}>
+                  <Reply size={15}/><span>Ответить</span>
+                </button>
+                {contextMenu.message.sender_id === currentUserId && contextMenu.message.message_type !== 'place' && <>
+                  <button type="button" role="menuitem" onClick={() => beginEdit(contextMenu.message)}>
+                    <Pencil size={14}/><span>Редактировать</span>
+                  </button>
+                  <button type="button" role="menuitem" className="danger" onClick={() => {
+                    const id = contextMenu.message.id;
+                    setContextMenu(null);
+                    if (window.confirm('Удалить это сообщение?')) onDeleteMessage(id);
+                  }}>
+                    <Trash2 size={14}/><span>Удалить</span>
+                  </button>
+                </>}
+              </div>
+            </div>,
+            document.body
+          )}
 
           {showPlacePicker && <div className="chat-place-picker">
             <div className="chat-place-picker-head"><b>Поделиться маком</b><button type="button" onClick={() => setShowPlacePicker(false)} aria-label="Закрыть"><X size={15}/></button></div>
@@ -1389,8 +1410,9 @@ function KeyboardShortcutsModal({ onClose }) {
   </Modal>;
 }
 
-function StatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
-  const visitedCount = new Set(visits.map(visit => visit.restaurant_id)).size;
+function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
+  const visitedIds = new Set(visits.map(visit => visit.restaurant_id).filter(Boolean));
+  const visitedCount = visitedIds.size;
   const progress = totalPlaces ? Math.min(1, visitedCount / totalPlaces) : 0;
   const circumference = 2 * Math.PI * 37;
   const months = Array.from({ length: 6 }, (_, index) => {
@@ -1414,22 +1436,28 @@ function StatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
   const maxRating = Math.max(1, ...ratingCounts);
   const average = getGroupRatingSummary(ratings).average;
 
-  return <section className="stats-charts">
+  return <section className="stats-personal-charts">
     <div className="stats-chart-card stats-progress-card">
-      <div className="stats-chart-heading"><b>Карта посещений</b><small>Маки, в которых побывали</small></div>
+      <div className="stats-chart-heading">
+        <b>Твой прогресс на карте</b>
+        <small>Доля мест этой группы, которые ты уже посетил</small>
+      </div>
       <div className="stats-progress-layout">
         <svg viewBox="0 0 100 100" role="img" aria-label={'Посещено ' + visitedCount + ' из ' + totalPlaces + ' маков'}>
           <circle cx="50" cy="50" r="37" fill="none" stroke="rgba(255,255,255,.09)" strokeWidth="9"/>
           <circle cx="50" cy="50" r="37" fill="none" stroke="#e9786c" strokeWidth="9" strokeLinecap="round"
             strokeDasharray={String(circumference * progress) + ' ' + circumference} transform="rotate(-90 50 50)"/>
           <text x="50" y="47" textAnchor="middle" className="stats-ring-value">{Math.round(progress * 100)}%</text>
-          <text x="50" y="60" textAnchor="middle" className="stats-ring-caption">посещено</text>
+          <text x="50" y="60" textAnchor="middle" className="stats-ring-caption">твой путь</text>
         </svg>
-        <div><strong>{visitedCount} <small>из {totalPlaces}</small></strong><span>мест уже с отметкой о посещении</span></div>
+        <div>
+          <strong>{visitedCount} <small>из {totalPlaces}</small></strong>
+          <span>{totalPlaces ? 'мест в этой группе уже отмечено тобой' : 'В группе пока нет маков'}</span>
+        </div>
       </div>
     </div>
     <div className="stats-chart-card">
-      <div className="stats-chart-heading"><b>Посещения по месяцам</b><small>Последние полгода</small></div>
+      <div className="stats-chart-heading"><b>Ритм посещений</b><small>За последние шесть месяцев</small></div>
       <div className="stats-month-bars">
         {months.map((month, index) => <div className="stats-month-column" key={month.key}>
           <span>{monthlyCounts[index] || ''}</span>
@@ -1439,13 +1467,13 @@ function StatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
       </div>
     </div>
     <div className="stats-chart-card">
-      <div className="stats-chart-heading"><b>Распределение оценок</b><small>Средняя по маку</small></div>
+      <div className="stats-chart-heading"><b>Твои оценки</b><small>Распределение средней оценки по каждому маку</small></div>
       <div className="stats-rating-bars">
         {ratingCounts.map((count, index) => <div className="stats-rating-row" key={index}>
           <b>{index + 1}</b><div><i style={{ width: count / maxRating * 100 + '%' }}/></div><small>{count}</small>
         </div>)}
       </div>
-      <div className="stats-chart-foot"><span>Средняя оценка</span><strong>{average === null ? '—' : average.toFixed(1) + ' / 5'}</strong></div>
+      <div className="stats-chart-foot"><span>Твоя средняя оценка</span><strong>{average === null ? '—' : average.toFixed(1) + ' / 5'}</strong></div>
     </div>
   </section>;
 }
@@ -1457,30 +1485,29 @@ function InsightsModal({
 }) {
   const tab = initialTab === 'activity' ? 'activity' : 'stats';
   const [scope, setScope] = useState('group');
-  const [selectedStatsUserId, setSelectedStatsUserId] = useState(null);
+  const [statsView, setStatsView] = useState('personal');
+  const [selectedStatsUserId, setSelectedStatsUserId] = useState(currentUserId || null);
   const showingAll = scope === 'all';
-  const data = showingAll && allGroupInsights ? allGroupInsights : { restaurants, visits, ratings, members, events, collectionNames: {} };
+  const data = showingAll && allGroupInsights ? allGroupInsights : {
+    restaurants, visits, ratings, members, events, collectionNames: {}
+  };
   const viewRestaurants = data.restaurants || [];
   const viewVisits = data.visits || [];
   const viewRatings = data.ratings || [];
   const viewMembers = data.members || [];
   const viewEvents = data.events || [];
-  const selectedMember = viewMembers.find(member => member.user_id === selectedStatsUserId) || null;
-  const friend = viewMembers.find(member => member.user_id !== currentUserId);
-  const placesWithPeople = new Map();
-  viewVisits.forEach(visit => placesWithPeople.set(visit.restaurant_id, (placesWithPeople.get(visit.restaurant_id) || new Set()).add(visit.user_id)));
-  const bothVisited = showingAll
-    ? [...placesWithPeople.values()].filter(ids => ids.size > 1).length
-    : viewRestaurants.filter(place => {
-        const ids = placesWithPeople.get(place.id) || new Set();
-        return ids.has(currentUserId) && friend && ids.has(friend.user_id);
-      }).length;
-  const groupAverage = getGroupRatingSummary(viewRatings).average;
+  const activeStatsUserId = viewMembers.some(member => member.user_id === selectedStatsUserId)
+    ? selectedStatsUserId
+    : (viewMembers.find(member => member.user_id === currentUserId)?.user_id || viewMembers[0]?.user_id || null);
+  const selectedMember = viewMembers.find(member => member.user_id === activeStatsUserId) || null;
   const personalVisits = selectedMember ? viewVisits.filter(visit => visit.user_id === selectedMember.user_id) : [];
   const personalRatings = selectedMember ? viewRatings.filter(rating => rating.user_id === selectedMember.user_id) : [];
+  const personalVisitedCount = new Set(personalVisits.map(visit => visit.restaurant_id)).size;
+  const personalRatedCount = new Set(personalRatings.map(rating => rating.restaurant_id)).size;
   const personalAverage = getGroupRatingSummary(personalRatings).average;
   const bestPersonal = personalRatings.map(rating => ({
-    place: viewRestaurants.find(place => place.id === rating.restaurant_id), score: getRatingAverage(rating)
+    place: viewRestaurants.find(place => place.id === rating.restaurant_id),
+    score: getRatingAverage(rating)
   })).filter(item => item.place && item.score !== null).sort((a, b) => b.score - a.score)[0];
   const cityCounts = new Map();
   personalVisits.forEach(visit => {
@@ -1488,12 +1515,46 @@ function InsightsModal({
     if (place?.city) cityCounts.set(place.city, (cityCounts.get(place.city) || 0) + 1);
   });
   const topCity = [...cityCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
-  const eventCopy = { place_added: 'добавил мак в коллекцию', place_removed: 'убрал мак из своей коллекции', impression_saved: 'обновил посещение и оценку', place_updated: 'изменил данные мака' };
+  const placesWithPeople = new Map();
+  viewVisits.forEach(visit => {
+    if (!visit.restaurant_id || !visit.user_id) return;
+    if (!placesWithPeople.has(visit.restaurant_id)) placesWithPeople.set(visit.restaurant_id, new Set());
+    placesWithPeople.get(visit.restaurant_id).add(visit.user_id);
+  });
+  const uniqueVisitPairs = new Set(viewVisits
+    .filter(visit => visit.restaurant_id && visit.user_id)
+    .map(visit => visit.user_id + ':' + visit.restaurant_id));
+  const visitedByTwoOrMore = [...placesWithPeople.values()].filter(userIds => userIds.size >= 2).length;
+  const groupAverage = getGroupRatingSummary(viewRatings).average;
+  const memberStats = viewMembers.map(member => {
+    const memberVisits = viewVisits.filter(visit => visit.user_id === member.user_id);
+    const memberRatings = viewRatings.filter(rating => rating.user_id === member.user_id);
+    const visitCount = new Set(memberVisits.map(visit => visit.restaurant_id)).size;
+    return {
+      member,
+      visitCount,
+      ratingCount: new Set(memberRatings.map(rating => rating.restaurant_id)).size,
+      average: getGroupRatingSummary(memberRatings).average
+    };
+  }).sort((a, b) => b.visitCount - a.visitCount || (b.average || 0) - (a.average || 0));
+  const maxMemberVisits = Math.max(1, ...memberStats.map(item => item.visitCount));
+  const popularPlaces = [...placesWithPeople.entries()].map(([placeId, userIds]) => ({
+    place: viewRestaurants.find(item => item.id === placeId),
+    peopleCount: userIds.size
+  })).filter(item => item.place).sort((a, b) => b.peopleCount - a.peopleCount).slice(0, 4);
+  const eventCopy = {
+    place_added: 'добавил мак в коллекцию',
+    place_removed: 'убрал мак из своей коллекции',
+    impression_saved: 'обновил посещение и оценку',
+    place_updated: 'изменил данные мака'
+  };
   const score = value => value === null || value === undefined ? '—' : value.toFixed(1);
   const changeScope = next => {
-    setScope(next); setSelectedStatsUserId(null);
+    setScope(next);
+    setSelectedStatsUserId(currentUserId || null);
     if (next === 'all' && !allGroupInsights && !allGroupInsightsLoading) onLoadAllGroupInsights?.();
   };
+
   return <Modal title={tab === 'stats' ? 'Статистика' : 'История'}
     subtitle={showingAll ? 'Все группы' : (collection?.name || 'Эта группа')} onClose={onClose} wide>
     <div className="insights-scope-switch" role="group" aria-label="Область статистики и истории">
@@ -1502,61 +1563,116 @@ function InsightsModal({
     </div>
     {showingAll && !allGroupInsights && allGroupInsightsLoading
       ? <div className="insight-empty"><LoaderCircle size={20} className="spin"/><b>Собираю данные групп…</b></div>
-      : tab === 'stats' ? <div className="insights-content">
-      <div className="insight-section-title">{showingAll ? 'Общая статистика всех групп' : 'Общая статистика группы'}</div>
-      <div className="insight-stat-grid group">
-        <div className="insight-stat-card"><small>Маков на карте</small><b>{viewRestaurants.length}</b><span>в коллекции</span></div>
-        <div className="insight-stat-card"><small>Посещений</small><b>{viewVisits.length}</b><span>всех участников</span></div>
-        <div className="insight-stat-card"><small>Общие посещения</small><b>{bothVisited}</b><span>посетили вместе</span></div>
-        <div className="insight-stat-card"><small>Средняя оценка</small><b>{score(groupAverage)}</b><span>{viewRatings.length} оценок</span></div>
-      </div>
-      <StatsCharts totalPlaces={viewRestaurants.length}
-        visits={selectedMember ? personalVisits : viewVisits}
-        ratings={selectedMember ? personalRatings : viewRatings}/>
-      <div className="insight-section-title stats-people-title">Личная статистика</div>
-      <div className="stats-member-picker">
-        {viewMembers.map(member => <button type="button" className={`stats-member-choice ${selectedStatsUserId === member.user_id ? 'active' : ''}`}
-          key={member.user_id} onClick={() => setSelectedStatsUserId(member.user_id)} aria-pressed={selectedStatsUserId === member.user_id}>
-          <ProfileAvatar member={member} className="insight-member-avatar" role={member.user_id === currentUserId ? 'mine' : 'friend'} />
-          <span>{member.user_id === currentUserId ? 'Ты' : (member.display_name || 'Друг')}</span>
-        </button>)}
-      </div>
-      {selectedMember ? <>
-        <div className="stats-selected-heading">
-          <ProfileAvatar member={selectedMember} className="stats-selected-avatar"/>
-          <div><b>{selectedMember.display_name || (selectedMember.user_id === currentUserId ? 'Ты' : 'Участник')}</b><small>Личные посещения и оценки</small></div>
-          <button className="text-button" onClick={() => setSelectedStatsUserId(null)}>Общая</button>
+      : tab === 'stats' ? <div className="insights-content stats-dashboard">
+        <div className="stats-view-switch" role="group" aria-label="Раздел статистики">
+          <button type="button" className={statsView === 'personal' ? 'active' : ''} onClick={() => setStatsView('personal')}>
+            <UserRound size={14}/> Личное
+          </button>
+          <button type="button" className={statsView === 'group' ? 'active' : ''} onClick={() => setStatsView('group')}>
+            <Users size={14}/> Участники
+          </button>
         </div>
-        <div className="insight-stat-grid">
-          <div className="insight-stat-card"><small>Посещено</small><b>{personalVisits.length}</b><span>из {viewRestaurants.length} маков</span></div>
-          <div className="insight-stat-card"><small>Оценено</small><b>{personalRatings.length}</b><span>средняя {score(personalAverage)}</span></div>
-          <div className="insight-stat-card"><small>Любимый город</small><b className="insight-stat-text">{topCity}</b><span>по числу посещений</span></div>
-          <div className="insight-stat-card"><small>Лучший мак</small><b className="insight-stat-text">{bestPersonal?.place?.custom_name || bestPersonal?.place?.name || '—'}</b><span>{bestPersonal ? score(bestPersonal.score) + ' / 5' : 'пока без оценок'}</span></div>
-        </div>
-      </> : null}
-    </div> : <div className="insights-content activity-content">
-      {!activityReady ? <div className="insight-empty"><Activity size={22}/><b>История пока не подключена</b>
-        <p>Чтобы сохранять события, один раз выполни файл <code>supabase/migrate-v12.sql</code> в SQL Editor Supabase. Существующие посещения и оценки сохранятся.</p>
-      </div> : viewEvents.length ? <div className="activity-list">
-        {viewEvents.map(event => {
-          const actor = viewMembers.find(member => member.user_id === event.actor_id);
-          const when = event.created_at ? new Date(event.created_at).toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
-          const groupLabel = showingAll ? data.collectionNames?.[event.collection_id] : '';
-          return <div className="activity-event" key={event.id}>
-            <ProfileAvatar member={actor} className="activity-event-avatar" role={event.actor_id === currentUserId ? 'mine' : 'friend'} fallback="?"/>
-            <div className="activity-event-copy">
-              <p><b>{actor?.display_name || (event.actor_id === currentUserId ? 'Ты' : 'Участник')}</b> {eventCopy[event.event_type] || 'изменил данные'} <strong>{event.place_name || 'Мак'}</strong></p>
-              {groupLabel && <small className="activity-group-label">{groupLabel}</small>}
-              {event.location_snapshot && <small>{event.location_snapshot}</small>}
-              <time>{when}</time>
+
+        {statsView === 'personal' ? <>
+          {selectedMember ? <>
+            <div className="stats-profile-heading">
+              <ProfileAvatar member={selectedMember} className="stats-profile-avatar" role={selectedMember.user_id === currentUserId ? 'mine' : 'friend'}/>
+              <div><b>{selectedMember.user_id === currentUserId ? 'Твоя статистика' : (selectedMember.display_name || 'Участник')}</b>
+                <small>{showingAll ? 'Личные результаты во всех твоих группах' : 'Личные результаты в этой группе'}</small>
+              </div>
+              <span className="stats-profile-chip">{selectedMember.user_id === currentUserId ? 'Ты' : 'Участник'}</span>
             </div>
-          </div>;
-        })}
-      </div> : <div className="insight-empty"><Activity size={22}/><b>Пока тихо</b><p>Здесь будут появляться новые маки, посещения, оценки и изменения.</p></div>}
-    </div>}
+
+            {viewMembers.length > 1 && <div className="stats-member-picker" aria-label="Выбрать участника">
+              {viewMembers.map(member => <button type="button"
+                className={'stats-member-choice ' + (activeStatsUserId === member.user_id ? 'active' : '')}
+                key={member.user_id} onClick={() => setSelectedStatsUserId(member.user_id)}
+                aria-pressed={activeStatsUserId === member.user_id}>
+                <ProfileAvatar member={member} className="insight-member-avatar"
+                  role={member.user_id === currentUserId ? 'mine' : 'friend'} fallback="?"/>
+                <span>{member.user_id === currentUserId ? 'Ты' : (member.display_name || 'Друг')}</span>
+              </button>)}
+            </div>}
+
+            <div className="stats-personal-kpis">
+              <div className="stats-kpi-primary"><small>Посещено маков</small><strong>{personalVisitedCount}</strong><span>из {viewRestaurants.length} в карте</span></div>
+              <div><small>Оценено</small><strong>{personalRatedCount}</strong><span>мест</span></div>
+              <div><small>Средняя оценка</small><strong>{score(personalAverage)}<em>/ 5</em></strong><span>по твоим оценкам</span></div>
+            </div>
+
+            <PersonalStatsCharts totalPlaces={viewRestaurants.length}
+              visits={personalVisits} ratings={personalRatings}/>
+
+            <div className="stats-highlights">
+              <div className="stats-highlight-card">
+                <span><MapPin size={14}/> Чаще всего бывал(а)</span>
+                <b>{topCity}</b>
+                <small>Город с наибольшим числом посещений</small>
+              </div>
+              <div className="stats-highlight-card">
+                <span><Star size={14}/> Самая высокая оценка</span>
+                <b>{bestPersonal?.place?.custom_name || bestPersonal?.place?.name || 'Пока нет'}</b>
+                <small>{bestPersonal ? score(bestPersonal.score) + ' / 5' : 'Появится после первой оценки'}</small>
+              </div>
+            </div>
+          </> : <div className="insight-empty"><Users size={22}/><b>Пока нет участников</b><p>Здесь появится личная статистика участников группы.</p></div>}
+        </> : <>
+          <div className="stats-section-intro">
+            <div><b>Активность участников</b><small>Личные посещения и оценки — без общих процентов группы</small></div>
+            <span>{viewMembers.length} чел.</span>
+          </div>
+          <div className="stats-group-kpis">
+            <div><small>Маков в карте</small><b>{viewRestaurants.length}</b></div>
+            <div><small>Отметок посещения</small><b>{uniqueVisitPairs.size}</b></div>
+            <div><small>Бывали вместе</small><b>{visitedByTwoOrMore}</b></div>
+            <div><small>Средняя оценка</small><b>{score(groupAverage)}<em>/ 5</em></b></div>
+          </div>
+          <div className="stats-member-ranking">
+            {memberStats.map((item, index) => <button type="button" className="stats-ranking-row" key={item.member.user_id}
+              onClick={() => { setSelectedStatsUserId(item.member.user_id); setStatsView('personal'); }}>
+              <span className="stats-ranking-place">{index + 1}</span>
+              <ProfileAvatar member={item.member} className="stats-ranking-avatar"
+                role={item.member.user_id === currentUserId ? 'mine' : 'friend'} fallback="?"/>
+              <span className="stats-ranking-copy">
+                <b>{item.member.user_id === currentUserId ? 'Ты' : (item.member.display_name || 'Участник')}</b>
+                <small>{item.visitCount} маков · {item.ratingCount} оценок</small>
+                <i><span style={{ width: (item.visitCount / maxMemberVisits * 100) + '%' }}/></i>
+              </span>
+              <strong>{score(item.average)}<small>/ 5</small></strong>
+              <ArrowRight size={14}/>
+            </button>)}
+          </div>
+          {popularPlaces.length > 0 && <div className="stats-popular-section">
+            <div className="stats-section-intro"><div><b>Места, которые объединяют</b><small>Сколько участников уже побывало</small></div></div>
+            {popularPlaces.map(item => <div className="stats-popular-row" key={item.place.id}>
+              <span><Store size={13}/></span>
+              <b>{item.place.custom_name || item.place.name || 'Мак'}</b>
+              <small>{item.peopleCount} {item.peopleCount === 1 ? 'участник' : item.peopleCount < 5 ? 'участника' : 'участников'}</small>
+            </div>)}
+          </div>}
+        </>}
+      </div> : <div className="insights-content activity-content">
+        {!activityReady ? <div className="insight-empty"><Activity size={22}/><b>История пока не подключена</b>
+          <p>Чтобы сохранять события, один раз выполни файл <code>supabase/migrate-v12.sql</code> в SQL Editor Supabase. Существующие посещения и оценки сохранятся.</p>
+        </div> : viewEvents.length ? <div className="activity-list">
+          {viewEvents.map(event => {
+            const actor = viewMembers.find(member => member.user_id === event.actor_id);
+            const when = event.created_at ? new Date(event.created_at).toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
+            const groupLabel = showingAll ? data.collectionNames?.[event.collection_id] : '';
+            return <div className="activity-event" key={event.id}>
+              <ProfileAvatar member={actor} className="activity-event-avatar" role={event.actor_id === currentUserId ? 'mine' : 'friend'} fallback="?"/>
+              <div className="activity-event-copy">
+                <p><b>{actor?.display_name || (event.actor_id === currentUserId ? 'Ты' : 'Участник')}</b> {eventCopy[event.event_type] || 'изменил данные'} <strong>{event.place_name || 'Мак'}</strong></p>
+                {groupLabel && <small className="activity-group-label">{groupLabel}</small>}
+                {event.location_snapshot && <small>{event.location_snapshot}</small>}
+                <time>{when}</time>
+              </div>
+            </div>;
+          })}
+        </div> : <div className="insight-empty"><Activity size={22}/><b>Пока тихо</b><p>Здесь будут появляться новые маки, посещения, оценки и изменения.</p></div>}
+      </div>}
   </Modal>;
 }
-
 
 function App() {
   const [booting, setBooting] = useState(true);

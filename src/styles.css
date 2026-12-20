@@ -5690,3 +5690,337 @@ body { color-scheme: dark; background: #0b0d12; }
   }
   .redesigned-app .chat-composer .button span { display:none; }
 }
+
+
+/* MЗС refinement: a reliable context-menu portal and calmer stats hierarchy. */
+.chat-message-menu-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  pointer-events: none;
+}
+.chat-message-menu-portal .chat-message-context-menu {
+  position: fixed;
+  z-index: 1;
+  width: 188px;
+  display: grid;
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid rgba(212,224,242,.16);
+  border-radius: 13px;
+  background: linear-gradient(145deg,rgba(34,41,55,.98),rgba(17,22,32,.99));
+  box-shadow: 0 16px 42px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.045);
+  backdrop-filter: blur(18px);
+  pointer-events: auto;
+}
+.chat-message-menu-portal .chat-message-context-menu button {
+  min-height: 37px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #e6eaf0;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: left;
+}
+.chat-message-menu-portal .chat-message-context-menu button svg { flex: 0 0 auto; color: #d7a29a; }
+.chat-message-menu-portal .chat-message-context-menu button:hover { background: rgba(255,255,255,.075); }
+.chat-message-menu-portal .chat-message-context-menu button.danger { color: #ffaaa1; }
+.chat-message-menu-portal .chat-message-context-menu button.danger svg { color: #ff8e83; }
+
+.redesigned-app .sidebar .rating-filter-row select {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+}
+.redesigned-app .sidebar .rating-filter-row select option { font-size: 10px; }
+@media (max-width:760px) {
+  .redesigned-app .sidebar .rating-filter-row select { font-size: 9px !important; }
+  .redesigned-app .sidebar .rating-filter-row select option { font-size: 9px; }
+}
+
+.redesigned-app .stats-dashboard {
+  max-height: min(66dvh, 620px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 3px 4px;
+  scrollbar-width: thin;
+}
+.redesigned-app .stats-view-switch {
+  display:flex;
+  gap:5px;
+  padding:4px;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:12px;
+  background:rgba(255,255,255,.025);
+}
+.redesigned-app .stats-view-switch button {
+  flex:1;
+  min-height:36px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  border:0;
+  border-radius:9px;
+  background:transparent;
+  color:#8994a4;
+  font-size:10px;
+  font-weight:750;
+}
+.redesigned-app .stats-view-switch button.active {
+  color:#f0a096;
+  background:rgba(230,105,91,.13);
+  box-shadow:inset 0 0 0 1px rgba(230,105,91,.2);
+}
+.redesigned-app .stats-profile-heading {
+  display:flex;
+  align-items:center;
+  gap:11px;
+  padding:11px 12px;
+  border:1px solid rgba(255,255,255,.075);
+  border-radius:13px;
+  background:linear-gradient(115deg,rgba(230,105,91,.08),rgba(255,255,255,.018));
+}
+.redesigned-app .stats-profile-avatar { width:42px; height:42px; flex:0 0 42px; }
+.redesigned-app .stats-profile-heading > div { display:grid; gap:4px; flex:1; min-width:0; }
+.redesigned-app .stats-profile-heading b { color:#f0f1f3; font-size:12px; font-weight:800; }
+.redesigned-app .stats-profile-heading small { color:#909bad; font-size:9px; }
+.redesigned-app .stats-profile-chip {
+  padding:5px 8px;
+  border:1px solid rgba(230,120,105,.18);
+  border-radius:99px;
+  color:#e7a198;
+  background:rgba(230,93,80,.07);
+  font-size:8px;
+  font-weight:750;
+}
+.redesigned-app .stats-dashboard .stats-member-picker {
+  overflow-x:auto;
+  padding:2px 1px 4px;
+  margin:0;
+  scrollbar-width:thin;
+}
+.redesigned-app .stats-dashboard .stats-member-choice {
+  flex:0 0 68px;
+  width:68px;
+  min-height:74px;
+}
+.redesigned-app .stats-personal-kpis {
+  display:grid;
+  grid-template-columns:1.15fr 1fr 1fr;
+  gap:8px;
+}
+.redesigned-app .stats-personal-kpis > div {
+  min-width:0;
+  display:grid;
+  align-content:start;
+  gap:5px;
+  padding:11px;
+  border:1px solid rgba(255,255,255,.075);
+  border-radius:12px;
+  background:#171c26;
+}
+.redesigned-app .stats-personal-kpis .stats-kpi-primary {
+  border-color:rgba(230,120,105,.22);
+  background:linear-gradient(145deg,rgba(230,93,80,.13),rgba(23,28,38,.96));
+}
+.redesigned-app .stats-personal-kpis small,
+.redesigned-app .stats-group-kpis small {
+  color:#9aa4b2;
+  font-size:9px;
+  font-weight:700;
+}
+.redesigned-app .stats-personal-kpis strong {
+  color:#f3f1ef;
+  font-size:22px;
+  line-height:1.1;
+  font-variant-numeric:tabular-nums;
+}
+.redesigned-app .stats-personal-kpis .stats-kpi-primary strong { color:#f0a096; font-size:25px; }
+.redesigned-app .stats-personal-kpis strong em,
+.redesigned-app .stats-group-kpis em {
+  margin-left:3px;
+  color:#8f9aaa;
+  font-size:10px;
+  font-style:normal;
+  font-weight:600;
+}
+.redesigned-app .stats-personal-kpis span {
+  color:#858f9e;
+  font-size:8px;
+  line-height:1.35;
+}
+.redesigned-app .stats-personal-charts {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:9px;
+}
+.redesigned-app .stats-personal-charts .stats-chart-card {
+  min-width:0;
+  padding:12px;
+}
+.redesigned-app .stats-personal-charts .stats-progress-card { grid-column:1/-1; }
+.redesigned-app .stats-personal-charts .stats-chart-card:last-child { grid-column:auto; }
+.redesigned-app .stats-personal-charts .stats-chart-heading b { font-size:10px; }
+.redesigned-app .stats-personal-charts .stats-chart-heading small { font-size:8px; line-height:1.4; }
+.redesigned-app .stats-personal-charts .stats-progress-layout { justify-content:flex-start; }
+.redesigned-app .stats-highlights {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:9px;
+}
+.redesigned-app .stats-highlight-card {
+  min-width:0;
+  display:grid;
+  gap:6px;
+  padding:12px;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:12px;
+  background:rgba(255,255,255,.025);
+}
+.redesigned-app .stats-highlight-card > span {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  color:#9ba5b4;
+  font-size:8px;
+  font-weight:750;
+}
+.redesigned-app .stats-highlight-card > span svg { color:#e69a8e; }
+.redesigned-app .stats-highlight-card > b {
+  overflow:hidden;
+  color:#f0f1f3;
+  font-size:12px;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.redesigned-app .stats-highlight-card > small { color:#8994a4; font-size:8px; line-height:1.4; }
+.redesigned-app .stats-section-intro {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.redesigned-app .stats-section-intro > div { display:grid; gap:3px; }
+.redesigned-app .stats-section-intro b { color:#edf0f3; font-size:11px; font-weight:800; }
+.redesigned-app .stats-section-intro small { color:#8994a4; font-size:8px; }
+.redesigned-app .stats-section-intro > span {
+  padding:5px 8px;
+  border-radius:99px;
+  background:rgba(255,255,255,.05);
+  color:#aeb7c5;
+  font-size:8px;
+}
+.redesigned-app .stats-group-kpis {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+.redesigned-app .stats-group-kpis > div {
+  display:grid;
+  gap:5px;
+  padding:11px;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:12px;
+  background:#171c26;
+}
+.redesigned-app .stats-group-kpis b {
+  color:#f1f1ef;
+  font-size:21px;
+  font-variant-numeric:tabular-nums;
+}
+.redesigned-app .stats-member-ranking { display:grid; gap:7px; }
+.redesigned-app .stats-ranking-row {
+  width:100%;
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:10px;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:12px;
+  background:rgba(255,255,255,.025);
+  color:inherit;
+  text-align:left;
+  transition:border-color .15s,background .15s,transform .15s;
+}
+.redesigned-app .stats-ranking-row:hover {
+  border-color:rgba(230,120,105,.25);
+  background:rgba(230,93,80,.06);
+  transform:translateY(-1px);
+}
+.redesigned-app .stats-ranking-place {
+  width:18px;
+  color:#8d98a8;
+  font-size:10px;
+  font-weight:800;
+  text-align:center;
+}
+.redesigned-app .stats-ranking-avatar { width:36px; height:36px; flex:0 0 36px; }
+.redesigned-app .stats-ranking-copy { display:grid; gap:4px; flex:1; min-width:0; }
+.redesigned-app .stats-ranking-copy b { color:#eef0f3; font-size:10px; }
+.redesigned-app .stats-ranking-copy small { color:#8e99a8; font-size:8px; }
+.redesigned-app .stats-ranking-copy i {
+  height:4px;
+  display:block;
+  overflow:hidden;
+  border-radius:99px;
+  background:rgba(255,255,255,.07);
+}
+.redesigned-app .stats-ranking-copy i span {
+  height:100%;
+  display:block;
+  border-radius:inherit;
+  background:linear-gradient(90deg,#c75d58,#eca092);
+}
+.redesigned-app .stats-ranking-row > strong {
+  color:#efb49f;
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+}
+.redesigned-app .stats-ranking-row > strong small { color:#8e99a8; font-size:8px; font-weight:600; }
+.redesigned-app .stats-ranking-row > svg { color:#778395; flex:0 0 auto; }
+.redesigned-app .stats-popular-section { display:grid; gap:7px; padding-top:5px; }
+.redesigned-app .stats-popular-row {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:8px 10px;
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+.redesigned-app .stats-popular-row > span {
+  width:27px;
+  height:27px;
+  display:grid;
+  place-items:center;
+  flex:0 0 27px;
+  border-radius:8px;
+  background:rgba(230,93,80,.1);
+  color:#e69a8e;
+}
+.redesigned-app .stats-popular-row b {
+  flex:1;
+  min-width:0;
+  overflow:hidden;
+  color:#e5e9ef;
+  font-size:9px;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.redesigned-app .stats-popular-row small { color:#9aa5b4; font-size:8px; white-space:nowrap; }
+@media (max-width:560px) {
+  .redesigned-app .stats-dashboard { max-height: min(66dvh,620px); }
+  .redesigned-app .stats-personal-kpis { gap:6px; }
+  .redesigned-app .stats-personal-kpis > div { padding:9px; }
+  .redesigned-app .stats-personal-kpis small { font-size:8px; }
+  .redesigned-app .stats-personal-kpis strong { font-size:19px; }
+  .redesigned-app .stats-personal-kpis .stats-kpi-primary strong { font-size:22px; }
+  .redesigned-app .stats-personal-charts { grid-template-columns:1fr; }
+  .redesigned-app .stats-personal-charts .stats-progress-card,
+  .redesigned-app .stats-personal-charts .stats-chart-card:last-child { grid-column:auto; }
+  .redesigned-app .stats-highlights { grid-template-columns:1fr 1fr; }
+}
