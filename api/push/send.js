@@ -115,7 +115,7 @@ function messageCountLabel(count) {
   return 'новых сообщений';
 }
 
-function formatUnreadMessages(messages, displayNameFor) {
+function formatUnreadMessages(messages, displayNameFor, tracked = true) {
   const lines = messages.map(message => {
     const author = cleanText(displayNameFor(message.sender_id), 36) || 'Участник';
     let content = cleanText(message.body, 180);
@@ -124,7 +124,9 @@ function formatUnreadMessages(messages, displayNameFor) {
     }
     return author + ': ' + (content || 'Отправил сообщение.');
   });
-  const header = messages.length + ' ' + messageCountLabel(messages.length) + ':';
+  const header = tracked
+    ? messages.length + ' ' + messageCountLabel(messages.length) + ':'
+    : 'Последние ' + messages.length + ' сообщений:';
   let visible = lines.slice(-20);
   let omitted = lines.length - visible.length;
   let result = header + '\n' + (omitted ? 'Ещё ' + omitted + ' более ранних\n' : '') + visible.join('\n');
@@ -173,12 +175,45 @@ async function getUnreadMessages({ table, recipientId, conversationKey, filters,
     ));
     return { tracked: true, messages: rows.filter(message => !message.deleted_at) };
   } catch {
-    // Until migration v21 is applied, keep legacy delivery working without failing sends.
-    return {
-      tracked: false,
-      messages: fallbackMessage?.deleted_at ? [] : [fallbackMessage].filter(Boolean)
-    };
+    // If the read-state table is unavailable, keep the previous multi-message
+    // behaviour for both group chats and direct conversations instead of
+    // collapsing the notification to only the triggering message.
+    try {
+      let previewRows;
+      try {
+        previewRows = await asRows(await adminRequest(
+          table + '?select=id,sender_id,body,message_type,shared_place_name,created_at,edited_at,deleted_at&' +
+          filters + '&order=created_at.desc&limit=4'
+        ));
+      } catch {
+        previewRows = await asRows(await adminRequest(
+          table + '?select=id,sender_id,body,created_at&' +
+          filters + '&order=created_at.desc&limit=4'
+        ));
+      }
+      const messages = previewRows.reverse().filter(row =>
+        !row.deleted_at && (row.id !== fallbackMessage?.id || !fallbackMessage?.deleted_at)
+      );
+      return {
+        tracked: false,
+        messages: messages.length ? messages : (fallbackMessage?.deleted_at ? [] : [fallbackMessage].filter(Boolean))
+      };
+    } catch {
+      return {
+        tracked: false,
+        messages: fallbackMessage?.deleted_at ? [] : [fallbackMessage].filter(Boolean)
+      };
+    }
   }
+}
+
+function getMessageVersionAt(messages, fallbackMessage) {
+  const values = [...messages, fallbackMessage].filter(Boolean).flatMap(message =>
+    [message.created_at, message.edited_at, message.deleted_at]
+      .map(value => Date.parse(value || ''))
+      .filter(Number.isFinite)
+  );
+  return values.length ? new Date(Math.max(...values)).toISOString() : new Date().toISOString();
 }
 
 export default async function handler(req, res) {
@@ -245,9 +280,18 @@ export default async function handler(req, res) {
         const count = unread.messages.length;
         notificationVariants.push({
           recipientIds: [recipientId],
-          title: count ? context.groupName + ' · ' + count + ' ' + messageCountLabel(count) : context.groupName,
-          body: count ? formatUnreadMessages(unread.messages, userId => nameByUser.get(userId) || 'Участник') : '',
+          title: count
+            ? context.groupName + (unread.tracked
+              ? ' · ' + count + ' непрочит.'
+              : ' · сообщения')
+            : context.groupName,
+          body: count ? formatUnreadMessages(
+            unread.messages,
+            userId => nameByUser.get(userId) || 'Участник',
+            unread.tracked
+          ) : '',
           clear: count === 0,
+          latestMessageAt: getMessageVersionAt(unread.messages, message),
           tag: eventTag,
           url: body.url,
           conversationId: body.conversationId
@@ -283,9 +327,10 @@ export default async function handler(req, res) {
         fallbackMessage: message
       });
       const count = unread.messages.length;
-      title = count ? 'Диалог · ' + senderName + ' · ' + count + ' ' + messageCountLabel(count)
+      title = count
+        ? 'Диалог · ' + senderName + (unread.tracked ? ' · ' + count + ' непрочит.' : ' · сообщения')
         : 'Диалог · ' + senderName;
-      notificationBody = count ? formatUnreadMessages(unread.messages, () => senderName) : '';
+      notificationBody = count ? formatUnreadMessages(unread.messages, () => senderName, unread.tracked) : '';
       eventTag = 'mzs-chat-direct-' + [senderId, message.recipient_id].sort().join('-');
       body.url = '/?mzsDirect=' + encodeURIComponent(senderId);
       body.conversationId = 'direct:' + [senderId, message.recipient_id].sort().join(':');
@@ -295,6 +340,7 @@ export default async function handler(req, res) {
         title,
         body: notificationBody,
         clear: count === 0,
+        latestMessageAt: getMessageVersionAt(unread.messages, message),
         tag: eventTag,
         url: body.url,
         conversationId: body.conversationId
@@ -404,7 +450,8 @@ export default async function handler(req, res) {
           tag: variant.tag,
           conversationId: variant.conversationId || '',
           clear: Boolean(variant.clear),
-          timestamp: Date.now()
+          latestMessageAt: variant.latestMessageAt || '',
+          timestamp: Date.parse(variant.latestMessageAt || '') || Date.now()
         });
         await sendNotification(webPushSubscription, payload, { TTL: 120, urgency: 'high' });
         sent += 1;

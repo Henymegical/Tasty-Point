@@ -1,5 +1,5 @@
-const CACHE_NAME = 'our-macs-shell-v13';
-const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=13', '/manifest.webmanifest'];
+const CACHE_NAME = 'our-macs-shell-v14';
+const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=14', '/manifest.webmanifest'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
@@ -50,25 +50,45 @@ self.addEventListener('push', event => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; }
   catch { payload = { body: event.data?.text?.() || '' }; }
-  if (payload.clear && payload.tag && self.registration.getNotifications) {
-    event.waitUntil(self.registration.getNotifications({ tag: payload.tag }).then(notifications => {
-      notifications.forEach(notification => notification.close());
-    }));
-    return;
-  }
-  const title = payload.title || 'Новое сообщение · МЗС';
-  const options = {
-    body: payload.body || 'Открой МЗС, чтобы посмотреть сообщение.',
-    icon: '/mzs-logo.png?v=13',
-    badge: '/mzs-logo.png?v=13',
-    tag: payload.tag || 'mzs-web-push',
-    timestamp: Number(payload.timestamp) || Date.now(),
-    data: {
-      url: payload.url || '/',
-      conversationId: payload.conversationId || '',
-      conversationName: payload.conversationName || ''
-    },
-    renotify: true
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
+
+  const tag = payload.tag || 'mzs-web-push';
+  const incomingVersion = Date.parse(payload.latestMessageAt || '') ||
+    Number(payload.timestamp) || Date.now();
+
+  event.waitUntil((async () => {
+    const existing = self.registration.getNotifications
+      ? await self.registration.getNotifications({ tag })
+      : [];
+    const newestExisting = existing.reduce((latest, notification) => Math.max(
+      latest,
+      Date.parse(notification.data?.latestMessageAt || '') ||
+        Number(notification.timestamp) || 0
+    ), 0);
+
+    // Web Push can arrive out of order. Never let an older snapshot or a
+    // stale "clear" event overwrite/close a newer conversation notification.
+    if (newestExisting > incomingVersion) return;
+
+    if (payload.clear) {
+      existing.forEach(notification => notification.close());
+      return;
+    }
+
+    const title = payload.title || 'Новое сообщение · МЗС';
+    const options = {
+      body: payload.body || 'Открой МЗС, чтобы посмотреть сообщение.',
+      icon: '/mzs-logo.png?v=14',
+      badge: '/mzs-logo.png?v=14',
+      tag,
+      timestamp: incomingVersion,
+      data: {
+        url: payload.url || '/',
+        conversationId: payload.conversationId || '',
+        conversationName: payload.conversationName || '',
+        latestMessageAt: payload.latestMessageAt || new Date(incomingVersion).toISOString()
+      },
+      renotify: true
+    };
+    await self.registration.showNotification(title, options);
+  })());
 });
