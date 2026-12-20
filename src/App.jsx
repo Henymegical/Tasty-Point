@@ -933,12 +933,13 @@ function SettingsModal({
     <section className="settings-notifications-section">
       <div className="settings-section-heading">
         <div><b>Уведомления</b><small>{notificationCopy}</small></div>
-        {notificationPermission === 'granted' && notificationPushReady
-          ? <span className="settings-notification-status"><Bell size={13}/> Подключены</span>
-          : <button type="button" className="button secondary compact" onClick={onEnableNotifications}
-              disabled={isDemo || notificationPermission === 'denied' || notificationPermission === 'unsupported'}>
-              <Bell size={13}/> {notificationPermission === 'granted' ? 'Подключить' : 'Включить'}
-            </button>}
+        {notificationPermission === 'denied' || notificationPermission === 'unsupported'
+          ? <span className="settings-notification-status muted"><Bell size={13}/> Недоступны</span>
+          : notificationPermission === 'granted' && notificationPushReady
+            ? <span className="settings-notification-status"><Bell size={13}/> Подключены</span>
+            : <button type="button" className="button secondary compact" onClick={onEnableNotifications} disabled={isDemo}>
+                <Bell size={13}/> {notificationPermission === 'granted' ? 'Подключить' : 'Включить'}
+              </button>}
       </div>
       <label className="settings-notification-option">
         <span><b>Сообщения</b><small>Групповые и личные сообщения</small></span>
@@ -1310,14 +1311,23 @@ function App() {
     return true;
   }, [notificationPreferences]);
 
-  const updateNotificationPreference = useCallback((key, enabled) => {
+  const updateNotificationPreference = useCallback(async (key, enabled) => {
     if (!['messages', 'activity'].includes(key)) return;
-    setNotificationPreferences(old => {
-      const next = { ...old, [key]: Boolean(enabled) };
-      try { localStorage.setItem('mzs-notification-preferences-v1', JSON.stringify(next)); } catch {}
-      return next;
-    });
-  }, []);
+    const next = { ...notificationPreferences, [key]: Boolean(enabled) };
+    setNotificationPreferences(next);
+    try { localStorage.setItem('mzs-notification-preferences-v1', JSON.stringify(next)); } catch {}
+    if (notificationPermission !== 'granted' || isDemo || !('serviceWorker' in navigator)) return;
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager?.getSubscription();
+      if (!subscription) { setNotificationPushReady(false); return; }
+      await persistPushSubscription(subscription, next);
+      setNotificationPushReady(true);
+    } catch (error) {
+      setNotificationPushReady(false);
+      notify(error.message || 'Не удалось сохранить настройки уведомлений');
+    }
+  }, [notificationPreferences, notificationPermission, isDemo, persistPushSubscription, notify]);
 
   const enableBrowserNotifications = useCallback(async () => {
     if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
