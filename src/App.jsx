@@ -961,6 +961,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [pickMode, setPickMode] = useState(false);
+  const [pickReturnToForm, setPickReturnToForm] = useState(false);
   const [pendingPlace, setPendingPlace] = useState(EMPTY_PLACE);
   const noticeTimer = useRef(null);
   const detailOverlayRef = useRef(null);
@@ -1725,10 +1726,29 @@ function App() {
       lat: String(place.lat),
       lng: String(place.lng)
     }));
-    setPickMode(false); setShowAdd(true);
-    notify(place.name ? 'Ресторан выбран — проверь данные и добавь его' : 'Точка выбрана на карте');
+    setPickReturnToForm(false);
+    setPickMode(false);
+    setShowAdd(true);
+    notify(place.name ? 'Место выбрано — проверь данные и добавь его' : 'Точка выбрана — заполни карточку мака');
   }, [notify]);
-  const startMapPick = useCallback(form => { setPendingPlace(form); setShowAdd(false); setShowMobilePlaces(false); setPickMode(true); notify('Нажми на карте в нужном месте'); }, [notify]);
+
+  // From the plus button we start with a clean draft and open the editor only after a map click.
+  // The PlaceForm's own "choose on map" action uses the default returnToForm=true behavior.
+  const startMapPick = useCallback((form = EMPTY_PLACE, returnToForm = true) => {
+    setPendingPlace(form || EMPTY_PLACE);
+    setPickReturnToForm(returnToForm);
+    if (!returnToForm) setEditingPlace(null);
+    setShowAdd(false);
+    setShowMobilePlaces(false);
+    setPickMode(true);
+    notify('Выбери точку на карте');
+  }, [notify]);
+
+  const cancelMapPick = useCallback(() => {
+    setPickMode(false);
+    if (pickReturnToForm) setShowAdd(true);
+    setPickReturnToForm(false);
+  }, [pickReturnToForm]);
 
   if (booting) return <div className="loading-screen redesigned-app"><div className="loading-mark brand-mark"><FriesMark small /></div><span>Собираем вашу карту…</span></div>;
   if (isSupabaseConfigured && !session?.user && !isDemo) return <AuthScreen />;
@@ -1766,7 +1786,7 @@ function App() {
           else { setSidebarHoverOpen(false); setSidebarPinned(value => !value); }
         }}><PanelLeft size={18}/></button>
       <button className="nav-rail-action nav-rail-add" type="button" title="Добавить мак" aria-label="Добавить мак"
-        onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }}><Plus size={20}/></button>
+        onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={20}/></button>
       <button className="nav-rail-action" type="button" title="История активности" aria-label="История активности"
         onClick={() => { setInsightsTab('activity'); setShowInsights(true); }}><Activity size={18}/></button>
       <button className="nav-rail-action" type="button" title="Статистика" aria-label="Статистика"
@@ -1839,7 +1859,7 @@ function App() {
             <div className="empty-list-icon"><MapPin size={20} /></div>
             <b>{restaurants.length ? 'Ничего не найдено' : 'Здесь пока пусто'}</b>
             <p>{restaurants.length ? 'Попробуй другой фильтр или адрес.' : 'Добавь первый ресторан — и он появится на общей карте.'}</p>
-            {!restaurants.length && <button className="button primary compact" onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }}><Plus size={14} /> Добавить мак</button>}
+            {!restaurants.length && <button className="button primary compact" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={14} /> Добавить мак</button>}
           </div>}
         </div>
       </aside>
@@ -1850,7 +1870,7 @@ function App() {
             currentUserId={activeUser?.id} selectedId={selectedId} onSelect={setSelectedId}
             pickMode={pickMode} onPick={onMapPick} />
           {!pickMode && <div className="map-floating-actions">
-            <button className="button primary" onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }}><Plus size={16} /><span>Добавить мак</span></button>
+            <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
           {selectedPlace && !pickMode && <div className="detail-overlay" ref={detailOverlayRef}>
             <PlaceDetails place={selectedPlace} visits={visits} ratings={ratings} ratingSchemaReady={ratingSchemaReady}
@@ -1861,7 +1881,7 @@ function App() {
                 setEditingPlace(selectedPlace); setShowAdd(true);
               }} />
           </div>}
-          {pickMode && <div className="pick-cancel"><span>Выбор места на карте</span><button onClick={() => setPickMode(false)}>Отмена <X size={14} /></button></div>}
+          {pickMode && <div className="pick-cancel"><span>Выбор места на карте</span><button onClick={cancelMapPick}>Отмена <X size={14} /></button></div>}
         </div>
       </section>
     </main>
