@@ -10,6 +10,10 @@ const asRows = async response => {
   return response.json();
 };
 
+function isMissingColumnError(error) {
+  return /PGRST204|42703|column .* does not exist|could not find the .* column|schema cache/i.test(error?.message || '');
+}
+
 
 async function getGroupContext(collectionId, senderId) {
   const [memberRows, groupRows] = await Promise.all([
@@ -79,7 +83,7 @@ function formatUnreadMessages(messages, displayNameFor, tracked = true) {
 
 async function getUnreadMessages({ table, recipientId, conversationKey, filters, fallbackMessage }) {
   const stateRows = await asRows(await adminRequest(
-    'chat_read_states?select=last_read_at,read_cursor_version&user_id=eq.' + encodeURIComponent(recipientId) +
+    'chat_read_states?select=last_read_at&user_id=eq.' + encodeURIComponent(recipientId) +
     '&conversation_key=eq.' + encodeURIComponent(conversationKey) + '&limit=1'
   ));
   let lastReadAt = stateRows[0]?.last_read_at || null;
@@ -101,8 +105,7 @@ async function getUnreadMessages({ table, recipientId, conversationKey, filters,
       body: JSON.stringify({
         user_id: recipientId,
         conversation_key: conversationKey,
-        last_read_at: lastReadAt,
-        read_cursor_version: 2
+        last_read_at: lastReadAt
       })
     });
   }
@@ -111,13 +114,27 @@ async function getUnreadMessages({ table, recipientId, conversationKey, filters,
   const messages = [];
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {
-    const rows = await asRows(await adminRequest(
-      table + '?select=id,sender_id,recipient_id,collection_id,body,message_type,shared_place_name,created_at,edited_at,deleted_at&' +
-      filters + '&created_at=gt.' + encodeURIComponent(lastReadAt) +
-      '&order=created_at.asc&limit=' + pageSize + '&offset=' + offset
-    ));
-    messages.push(...rows.filter(message => !message.deleted_at));
-    if (rows.length < pageSize) break;
+    const projectionVariants = [
+      'id,sender_id,body,message_type,shared_place_name,created_at,edited_at,deleted_at',
+      'id,sender_id,body,created_at,deleted_at',
+      'id,sender_id,body,created_at'
+    ];
+    let rows = null;
+    for (const projection of projectionVariants) {
+      try {
+        rows = await asRows(await adminRequest(
+          table + '?select=' + projection + '&' + filters +
+          '&created_at=gt.' + encodeURIComponent(lastReadAt) +
+          '&order=created_at.asc&limit=' + pageSize + '&offset=' + offset
+        ));
+        break;
+      } catch (error) {
+        if (!isMissingColumnError(error) || projection === projectionVariants[projectionVariants.length - 1]) throw error;
+      }
+    }
+    const currentRows = rows || [];
+    messages.push(...currentRows.filter(message => !message.deleted_at));
+    if (currentRows.length < pageSize) break;
     if (offset >= 10000) break;
   }
   return { tracked: true, messages };
@@ -327,10 +344,23 @@ export default async function handler(req, res) {
     const eligibleIds = [...new Set(notificationVariants.flatMap(variant => variant.recipientIds))];
     if (!eligibleIds.length) return res.status(200).json({ sent: 0, failed: 0 });
     const preferenceColumn = kind === 'activity' ? 'activity_enabled' : 'messages_enabled';
-    const subscriptions = await asRows(await adminRequest(
+    const subscriptionsUrl = 'push_subscriptions?select=id,user_id,endpoint,subscription&user_id=in.(' +
+      eligibleIds.join(',') + ')';
+    const preferenceResponse = await adminRequest(
       'push_subscriptions?select=id,user_id,endpoint,subscription&' + preferenceColumn + '=eq.true&user_id=in.(' +
       eligibleIds.join(',') + ')'
-    ));
+    );
+    let subscriptions;
+    if (preferenceResponse.ok) {
+      subscriptions = await preferenceResponse.json();
+    } else {
+      const detail = await preferenceResponse.text().catch(() => '');
+      const preferenceError = new Error('Supabase request failed (' + preferenceResponse.status + '): ' + detail.slice(0, 250));
+      if (!isMissingColumnError(preferenceError)) throw preferenceError;
+      // Old v18 installations have no preference columns. Messages default to on;
+      // activity remains opt-in and is skipped until that preference exists.
+      subscriptions = kind === 'activity' ? [] : await asRows(await adminRequest(subscriptionsUrl));
+    }
     if (!subscriptions.length) return res.status(200).json({ sent: 0, failed: 0 });
 
     const now = Date.now();

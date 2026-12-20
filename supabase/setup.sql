@@ -1228,6 +1228,7 @@ CREATE TABLE IF NOT EXISTS public.user_profiles (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   display_name text,
   avatar_path text,
+  cover_path text,
   status_text text NOT NULL DEFAULT '',
   status_emoji text NOT NULL DEFAULT '💬',
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -1235,6 +1236,7 @@ CREATE TABLE IF NOT EXISTS public.user_profiles (
 
 ALTER TABLE public.user_profiles
   ADD COLUMN IF NOT EXISTS display_name text,
+  ADD COLUMN IF NOT EXISTS cover_path text,
   ADD COLUMN IF NOT EXISTS status_text text NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS status_emoji text NOT NULL DEFAULT '💬';
 
@@ -1294,10 +1296,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_profiles TO authenticated;
 
 -- Private bucket: signed URLs are created only after group membership is checked.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('avatars', 'avatars', false, 2097152, ARRAY['image/jpeg', 'image/png', 'image/webp'])
+VALUES ('avatars', 'avatars', false, 4194304, ARRAY['image/jpeg', 'image/png', 'image/webp'])
 ON CONFLICT (id) DO UPDATE
 SET public = false,
-    file_size_limit = 2097152,
+    file_size_limit = 4194304,
     allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp'];
 
 DROP POLICY IF EXISTS "group members can read profile avatars" ON storage.objects;
@@ -1310,7 +1312,7 @@ CREATE POLICY "group members can read profile avatars"
     AND EXISTS (
       SELECT 1
       FROM public.user_profiles AS profile
-      WHERE profile.avatar_path = storage.objects.name
+      WHERE (profile.avatar_path = storage.objects.name OR profile.cover_path = storage.objects.name)
         AND public.can_view_user_avatar(profile.user_id)
     )
   );

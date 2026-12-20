@@ -7219,3 +7219,146 @@ body { color-scheme: dark; background: #0b0d12; }
     mask-composite:intersect;
   }
 }
+
+
+/* МЗС v25: places saved as suggestions, separate profile cover and sticky account header. */
+.redesigned-app .place-thumb.planned {
+  background:#edf0f3;
+  color:#8993a0;
+  border:1px solid #e1e5ea;
+}
+.redesigned-app .mzs-map-marker.planned {
+  color:#e7ebf0;
+  background:#858f9e;
+  border-color:#dbe1e9;
+}
+.redesigned-app .filter-dot.unvisited {
+  background:#8993a0;
+  border:1px solid #d5dbe2;
+}
+.redesigned-app .map-filter-row {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  flex-wrap:wrap;
+}
+.redesigned-app .map-filter-row button {
+  flex:1 1 auto;
+  min-width:0;
+  justify-content:center;
+}
+.redesigned-app .map-filter-row button.unvisited-filter.active {
+  background:#f0f2f5;
+  color:#596575;
+  border-color:#dfe4ea;
+}
+.redesigned-app .visit-mark-toggle {
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding:12px;
+  border:1px solid #e5e8ec;
+  border-radius:11px;
+  background:#f8f9fb;
+  cursor:pointer;
+}
+.redesigned-app .visit-mark-toggle input {
+  width:17px !important;
+  min-width:17px;
+  height:17px !important;
+  min-height:17px !important;
+  margin:2px 0 0 !important;
+  accent-color:#e98235;
+}
+.redesigned-app .visit-mark-toggle span,
+.redesigned-app .place-suggestion-hint span {
+  display:grid;
+  gap:4px;
+  min-width:0;
+}
+.redesigned-app .visit-mark-toggle b,
+.redesigned-app .place-suggestion-hint b {
+  color:#394451;
+  font-size:11px;
+}
+.redesigned-app .visit-mark-toggle small,
+.redesigned-app .place-suggestion-hint small {
+  color:#8893a1;
+  font-size:9px;
+  line-height:1.5;
+}
+.redesigned-app .place-suggestion-hint {
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding:12px;
+  border:1px solid #e1e6eb;
+  border-radius:11px;
+  background:#f0f3f6;
+  color:#84909e;
+}
+.redesigned-app .sticky-header-modal .modal-head-sticky {
+  position:sticky;
+  top:-1px;
+  z-index:30;
+  margin:-20px -20px 16px;
+  padding:18px 20px 13px;
+  border-bottom:1px solid #edf0f3;
+  border-radius:17px 17px 0 0;
+  background:#fff;
+  box-shadow:0 6px 12px rgba(27,39,52,.035);
+}
+.redesigned-app .sticky-header-modal .modal-head-sticky h3 { color:#252d37; }
+.redesigned-app .sticky-header-modal .modal-head-sticky p { color:#89929d; }
+.redesigned-app .settings-cover-section {
+  display:grid;
+  gap:10px;
+  padding:14px 0;
+  border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line);
+}
+.redesigned-app .settings-cover-preview {
+  width:100%;
+  aspect-ratio:16 / 6;
+  min-height:90px;
+  max-height:172px;
+  overflow:hidden;
+  border:1px solid #e0e5eb;
+  border-radius:12px;
+  background:#eef1f4;
+}
+.redesigned-app .settings-cover-preview img {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+.redesigned-app .settings-cover-placeholder {
+  width:100%;
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  color:#96a0ad;
+  font-size:10px;
+}
+.redesigned-app .settings-cover-actions {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.redesigned-app .settings-cover-actions label {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  cursor:pointer;
+}
+.redesigned-app .settings-cover-actions input[type=file] { display:none !important; }
+.redesigned-app .settings-cover-section .settings-avatar-hint { margin:0; }
+@media (max-width:760px) {
+  .redesigned-app .sticky-header-modal .modal-head-sticky {
+    margin:-16px -16px 14px;
+    padding:15px 16px 12px;
+  }
+}

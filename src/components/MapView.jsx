@@ -35,7 +35,7 @@ function statusForPlace(place, visits, currentUserId) {
   const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
   const mine = placeVisits.some(visit => visit.user_id === currentUserId);
   const friend = placeVisits.some(visit => visit.user_id !== currentUserId);
-  return mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'empty';
+  return mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'planned';
 }
 
 function markerFace(member, role) {
@@ -116,7 +116,7 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
     preview.className = 'mzs-place-preview-content';
     const eyebrow = document.createElement('span');
     eyebrow.className = 'mzs-place-preview-eyebrow';
-    eyebrow.textContent = status === 'both' ? 'БЫЛИ ВМЕСТЕ' : status === 'mine' ? 'ТВОЙ МАК' : status === 'friend' ? 'МАК ДРУГА' : 'НА КАРТЕ';
+    eyebrow.textContent = status === 'both' ? 'БЫЛИ ВМЕСТЕ' : status === 'mine' ? 'ТВОЙ МАК' : status === 'friend' ? 'МАК ДРУГА' : 'В СПИСКЕ · НЕ ПОСЕЩАЛИ';
     const title = document.createElement('b');
     title.textContent = place.custom_name || place.name || 'Мак';
     preview.append(eyebrow, title);

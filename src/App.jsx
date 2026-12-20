@@ -133,7 +133,7 @@ async function compressAvatar(file) {
   const canvas = document.createElement('canvas');
   canvas.width = 640; canvas.height = 640;
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('Браузер не смог обработать изображение.');
+  if (!context) { bitmap.close?.(); throw new Error('Браузер не смог обработать изображение.'); }
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
   context.drawImage(bitmap, sx, sy, side, side, 0, 0, 640, 640);
@@ -142,6 +142,42 @@ async function compressAvatar(file) {
   if (!dataUrl.startsWith('data:image/webp')) dataUrl = canvas.toDataURL('image/jpeg', 0.9);
   if (dataUrl.length > 2650000) throw new Error('Фото получилось слишком тяжёлым. Выбери другое изображение.');
   return dataUrl;
+}
+
+const PROFILE_COVER_LIMIT = 4 * 1024 * 1024;
+
+async function compressProfileCover(file) {
+  if (!file || !/^image\/(jpeg|png|webp|avif)$/.test(file.type || '')) {
+    throw new Error('Выбери изображение JPG, PNG, WebP или AVIF.');
+  }
+  if (file.size > 24 * 1024 * 1024) throw new Error('Исходное изображение должно быть меньше 24 МБ.');
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); }
+  catch { throw new Error('Не удалось открыть это изображение.'); }
+  try {
+    const scale = Math.min(1, 1800 / bitmap.width, 1200 / bitmap.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Браузер не смог обработать изображение.');
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.9, 0.86, 0.82, 0.78, 0.72]) {
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', quality));
+      if (!blob || blob.type !== 'image/webp' || blob.size > PROFILE_COVER_LIMIT) continue;
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Не удалось подготовить обложку.'));
+        reader.readAsDataURL(blob);
+      });
+    }
+    throw new Error('Не удалось сжать фон профиля до 4 МБ. Попробуй изображение попроще.');
+  } finally {
+    bitmap.close?.();
+  }
 }
 
 const PLACE_IMAGE_LIMIT = 12 * 1024;
@@ -222,6 +258,41 @@ async function persistAvatar(userId, dataUrl, previousPath = null) {
   if (previousPath && previousPath !== path) {
     const { error: cleanupError } = await supabase.storage.from('avatars').remove([previousPath]);
     if (cleanupError) cleanupWarning = cleanupError.message || 'Не удалось удалить прежний файл.';
+  }
+  return { path, cleanupWarning };
+}
+
+async function persistProfileCover(userId, dataUrl, previousPath = null) {
+  if (!supabase || !userId || !dataUrl) throw new Error('Не удалось определить аккаунт.');
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  if (blob.type !== 'image/webp' || blob.size > PROFILE_COVER_LIMIT) {
+    throw new Error('Обложка должна быть WebP размером не больше 4 МБ.');
+  }
+  const version = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  const path = userId + '/cover-' + version + '.webp';
+  const { error: uploadError } = await supabase.storage.from('avatars').upload(path, blob, {
+    contentType: 'image/webp', cacheControl: '31536000', upsert: false
+  });
+  if (uploadError) throw uploadError;
+  const profilePayload = { cover_path: path, updated_at: new Date().toISOString() };
+  const { data: existingProfile, error: lookupError } = await supabase.from('user_profiles')
+    .select('user_id').eq('user_id', userId).maybeSingle();
+  if (lookupError) {
+    await supabase.storage.from('avatars').remove([path]).catch(() => {});
+    throw new Error('Не удалось проверить профиль перед сохранением обложки: ' + lookupError.message);
+  }
+  const profileWrite = existingProfile
+    ? await supabase.from('user_profiles').update(profilePayload).eq('user_id', userId)
+    : await supabase.from('user_profiles').insert({ user_id: userId, ...profilePayload });
+  if (profileWrite.error) {
+    await supabase.storage.from('avatars').remove([path]).catch(() => {});
+    throw new Error('Обложка загружена, но профиль не разрешил сохранить её: ' + profileWrite.error.message);
+  }
+  let cleanupWarning = '';
+  if (previousPath && previousPath !== path) {
+    const { error: cleanupError } = await supabase.storage.from('avatars').remove([previousPath]);
+    if (cleanupError) cleanupWarning = cleanupError.message || 'Не удалось удалить прежнюю обложку.';
   }
   return { path, cleanupWarning };
 }
@@ -513,15 +584,18 @@ function GroupManager({ groups, current, groupColors = {}, displayName, onSwitch
   </Modal>;
 }
 
-function Modal({ title, subtitle, onClose, children, wide = false, className = '' }) {
+function Modal({ title, subtitle, onClose, children, wide = false, className = '', stickyHeader = false }) {
   useEffect(() => {
     const onKey = event => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className={cx('modal-card', wide && 'wide', className)}>
-      <div className="modal-head"><div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}</div><button className="icon-button" onClick={onClose}><X size={19} /></button></div>
+    <div className={cx('modal-card', wide && 'wide', className, stickyHeader && 'sticky-header-modal')}>
+      <div className={cx('modal-head', stickyHeader && 'modal-head-sticky')}>
+        <div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}</div>
+        <button type="button" className="icon-button" onClick={onClose} aria-label="Закрыть окно"><X size={19} /></button>
+      </div>
       {children}
     </div>
   </div>;
@@ -534,6 +608,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
     ...emptyRatingDraft(),
     ...(initial?.ratingDraft || {})
   }));
+  const [markVisited, setMarkVisited] = useState(initial?.markVisited !== false);
   const set = (key, value) => setForm(old => ({ ...old, [key]: value }));
   const hasSelectedPoint = form.lat !== '' && form.lat != null && form.lng !== '' && form.lng != null;
 
@@ -543,14 +618,14 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
       setFormError('Сначала выбери ресторан на карте или поставь точку вручную.');
       return;
     }
-    if (!initial?.id) {
+    if (!initial?.id && markVisited) {
       const selectedScores = RATING_CATEGORIES.filter(category => Number(ratingDraft[category.key]) > 0).length;
       if (selectedScores > 0 && selectedScores < RATING_CATEGORIES.length) {
         setFormError('Для оценки заполни все четыре критерия или оставь их пустыми.');
         return;
       }
     }
-    await onSave({ ...form, ratingDraft });
+    await onSave({ ...form, markVisited, ratingDraft });
   }
 
   return <Modal title={initial?.id ? 'Изменить место' : 'Добавить мак'}
@@ -568,7 +643,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
           <b>{hasSelectedPoint ? 'Точка выбрана' : 'Точка ещё не выбрана'}</b>
           <small>{hasSelectedPoint ? 'Координаты сохранены. Город и адрес определены автоматически — их можно исправить ниже.' : 'Сначала выбери ресторан в OpenStreetMap или поставь точку вручную.'}</small>
         </span></div>
-        <button type="button" className="button secondary compact" onClick={() => onPick(form)}>
+        <button type="button" className="button secondary compact" onClick={() => onPick({ ...form, markVisited })}>
           {form.lat && form.lng ? 'Изменить' : 'Выбрать на карте'}
         </button>
       </div>
@@ -585,35 +660,40 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
         <small>Заполняется по координатам. Всю строку можно сразу поправить вручную.</small>
       </label>}
 
-      {!initial?.id && <div className="impression-form-section">
+      {!initial?.id && <div className="impression-form-section place-add-mode-section">
         <div className="impression-form-heading">
-          <div><b>Твои впечатления</b><small>Дата, заметка и оценка в одной записи</small></div>
-          <span className="impression-required"><Check size={12}/> Посещение</span>
+          <div><b>{markVisited ? 'Твои впечатления' : 'В список на будущее'}</b>
+            <small>{markVisited ? 'Место появится в общей карте вместе с твоим посещением' : 'Добавь место как рекомендацию, не отмечая посещение'}</small></div>
         </div>
-        <label>Дата посещения
-          <input type="date" value={form.visitedOn || today()} max={today()} onChange={event => set('visitedOn', event.target.value)} />
+        <label className="visit-mark-toggle">
+          <input type="checkbox" checked={markVisited} onChange={event => setMarkVisited(event.target.checked)} />
+          <span><b>Я уже был(а) в этом месте</b><small>Если выключить, мак добавится во все твои группы без даты посещения, заметки и оценки.</small></span>
         </label>
-        <label>Впечатления
-          <textarea rows="3" value={form.note || ''} onChange={event => set('note', event.target.value)}
-            placeholder="Что запомнилось? Что брали? Как вам это место?" />
-        </label>
-        <div className="impression-rating-heading"><b>Оценка по критериям</b><small>Необязательно, можно заполнить позже</small></div>
-        <div className="rating-editor">
-          {RATING_CATEGORIES.map(category => <div className="rating-editor-row" key={category.key}>
-            <span>{category.label}</span>
-            <div className="rating-score-buttons" role="group" aria-label={category.label}>
-              {[1, 2, 3, 4, 5].map(score => <button key={score} type="button"
-                className={ratingDraft[category.key] >= score ? 'selected' : ''}
-                aria-label={score + ' из 5'} aria-pressed={ratingDraft[category.key] === score}
-                onClick={() => setRatingDraft(old => ({ ...old, [category.key]: score }))}>
-                <Star size={16} fill={ratingDraft[category.key] >= score ? 'currentColor' : 'none'}/>
-              </button>)}
-            </div>
-          </div>)}
-        </div>
-        {RATING_CATEGORIES.some(category => ratingDraft[category.key] > 0) && <button type="button"
-          className="text-button impression-clear-rating" onClick={() => setRatingDraft(emptyRatingDraft())}>Сбросить оценку</button>}
-        <p className="impression-form-note">Добавление мака автоматически отметит посещение и перенесёт его во все твои группы.</p>
+        {markVisited ? <>
+          <label>Дата посещения
+            <input type="date" value={form.visitedOn || today()} max={today()} onChange={event => set('visitedOn', event.target.value)} />
+          </label>
+          <label>Впечатления
+            <textarea rows="3" value={form.note || ''} onChange={event => set('note', event.target.value)}
+              placeholder="Что запомнилось? Что брали? Как вам это место?" />
+          </label>
+          <div className="impression-rating-heading"><b>Оценка по критериям</b><small>Необязательно, можно заполнить позже</small></div>
+          <div className="rating-editor">
+            {RATING_CATEGORIES.map(category => <div className="rating-editor-row" key={category.key}>
+              <span>{category.label}</span>
+              <div className="rating-score-buttons" role="group" aria-label={category.label}>
+                {[1, 2, 3, 4, 5].map(score => <button key={score} type="button"
+                  className={ratingDraft[category.key] >= score ? 'selected' : ''}
+                  aria-label={score + ' из 5'} aria-pressed={ratingDraft[category.key] === score}
+                  onClick={() => setRatingDraft(old => ({ ...old, [category.key]: score }))}>
+                  <Star size={16} fill={ratingDraft[category.key] >= score ? 'currentColor' : 'none'}/>
+                </button>)}
+              </div>
+            </div>)}
+          </div>
+          {RATING_CATEGORIES.some(category => category.key && ratingDraft[category.key] > 0) && <button type="button"
+            className="text-button impression-clear-rating" onClick={() => setRatingDraft(emptyRatingDraft())}>Сбросить оценку</button>}
+        </> : <div className="place-suggestion-hint"><MapPin size={16}/><span><b>Мак будет отмечен серым</b><small>Он появится у всех участников твоих групп, но никто автоматически не будет считаться посетившим его. Позже можно открыть карточку и добавить свои впечатления.</small></span></div>}
       </div>}
 
       {formError && <div className="form-error">{formError}</div>}
@@ -901,7 +981,7 @@ function RestaurantRow({
   const placeVisits = visits.filter(v => v.restaurant_id === place.id);
   const mine = placeVisits.some(v => v.user_id === currentUserId);
   const friend = placeVisits.some(v => v.user_id !== currentUserId);
-  const status = mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'empty';
+  const status = mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'planned';
   const placeRatings = ratings.filter(rating => rating.restaurant_id === place.id);
   const ratingAverage = getListRatingAverage(placeRatings, ratingMode, currentUserId, friendUserId);
   const mineRated = placeRatings.some(rating => rating.user_id === currentUserId && getRatingAverage(rating) !== null);
@@ -915,7 +995,7 @@ function RestaurantRow({
         : mineRated ? 'Ты оценил' : friendRated ? 'Друг оценил' : '';
   return <button className={cx('restaurant-row', active && 'active')} onClick={onClick}>
     <div className={cx('place-thumb', status)} title={
-      status === 'both' ? 'Были оба' : status === 'mine' ? 'Был(а) ты' : status === 'friend' ? 'Был(а) друг' : 'Ещё не были'
+      status === 'both' ? 'Были оба' : status === 'mine' ? 'Был(а) ты' : status === 'friend' ? 'Был(а) друг' : 'В списке · ты ещё не посещал(а)'
     }><Store size={17} /></div>
     <div className="restaurant-main">
       <b>{place.custom_name || 'Мак'}</b>
@@ -939,12 +1019,13 @@ function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
 
 
 function SettingsModal({
-  user, member, avatarSchemaReady, colorSchemaReady, profileCustomizationSchemaReady, isDemo,
+  user, member, avatarSchemaReady, coverSchemaReady, colorSchemaReady, profileCustomizationSchemaReady, isDemo,
   notificationPermission, notificationPushReady, notificationPreferences,
   onEnableNotifications, onToggleNotification,
-  onSaveName, onSaveAvatar, onRemoveAvatar, onSaveColor, onSaveStatus, onSignOut, onClose
+  onSaveName, onSaveAvatar, onRemoveAvatar, onSaveCover, onRemoveCover, onSaveColor, onSaveStatus, onSignOut, onClose
 }) {
   const [avatarDraft, setAvatarDraft] = useState('');
+  const [coverDraft, setCoverDraft] = useState('');
   const [nameDraft, setNameDraft] = useState(member?.display_name || user?.email?.split('@')[0] || '');
   const [colorDraft, setColorDraft] = useState(member?.color_hex || getMemberColor(member?.user_id));
   const [statusDraft, setStatusDraft] = useState(member?.status_text || '');
@@ -960,6 +1041,29 @@ function SettingsModal({
   useEffect(() => setColorDraft(currentColor), [currentColor]);
   useEffect(() => setStatusDraft(currentStatus), [currentStatus]);
   useEffect(() => setStatusEmojiDraft(currentStatusEmoji), [currentStatusEmoji]);
+  useEffect(() => setCoverDraft(''), [member?.cover_path]);
+
+  async function chooseCover(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setBusy(true); setError('');
+    try { setCoverDraft(await compressProfileCover(file)); }
+    catch (chooseError) { setError(chooseError.message || 'Не удалось обработать обложку.'); }
+    finally { setBusy(false); event.target.value = ''; }
+  }
+  async function saveCover() {
+    if (!coverDraft) return;
+    setBusy(true); setError('');
+    try { await onSaveCover(coverDraft); setCoverDraft(''); }
+    catch (saveError) { setError(saveError.message || 'Не удалось сохранить обложку.'); }
+    finally { setBusy(false); }
+  }
+  async function removeCover() {
+    setBusy(true); setError('');
+    try { await onRemoveCover(); setCoverDraft(''); }
+    catch (removeError) { setError(removeError.message || 'Не удалось удалить обложку.'); }
+    finally { setBusy(false); }
+  }
 
   async function chooseAvatar(event) {
     const file = event.target.files?.[0];
@@ -1005,7 +1109,7 @@ function SettingsModal({
     finally { setBusy(false); }
   }
 
-  return <Modal title="Аккаунт" subtitle="Твой профиль и настройки" onClose={onClose}>
+  return <Modal title="Аккаунт" subtitle="Твой профиль и настройки" onClose={onClose} stickyHeader>
     <div className="settings-profile">
       <span className="settings-avatar-wrap">
         {avatarDraft ? <span className="profile-avatar settings-avatar"><img src={avatarDraft} alt="Предпросмотр" /></span>
@@ -1016,6 +1120,34 @@ function SettingsModal({
         <small>{user?.email || 'Локальный предпросмотр'}</small>
       </div>
     </div>
+
+    <section className="settings-cover-section">
+      <div className="settings-section-heading">
+        <div><b>Фон профиля</b><small>Отдельная широкая обложка, которую увидят участники при открытии твоей статистики.</small></div>
+      </div>
+      <div className="settings-cover-preview">
+        {coverDraft
+          ? <img src={coverDraft} alt="Предпросмотр новой обложки"/>
+          : member?.cover_url
+            ? <img src={member.cover_url} alt="Текущий фон профиля"/>
+            : <div className="settings-cover-placeholder"><ImagePlus size={20}/><span>Фон пока не установлен</span></div>}
+      </div>
+      <div className="settings-cover-actions">
+        <label className="button secondary compact"><ImagePlus size={14}/>{member?.cover_path || coverDraft ? 'Выбрать другой фон' : 'Добавить фон'}
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={chooseCover}
+            disabled={isDemo || !coverSchemaReady || busy}/>
+        </label>
+        {member?.cover_path && !coverDraft && <button type="button" className="button ghost compact settings-icon-action"
+          onClick={removeCover} disabled={busy || isDemo || !coverSchemaReady}
+          title="Убрать фон" aria-label="Убрать фон"><Trash2 size={15}/></button>}
+        {coverDraft && <button type="button" className="button primary compact settings-icon-action" onClick={saveCover}
+          disabled={busy} title="Сохранить фон" aria-label="Сохранить фон">
+          {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
+        </button>}
+      </div>
+      {!coverSchemaReady && !isDemo && <p className="settings-avatar-hint">Для отдельного фона выполни supabase/migrate-v25.sql в SQL Editor Supabase.</p>}
+      {member?.cover_path && <p className="settings-avatar-hint">При замене прежняя обложка удаляется из хранилища после успешного сохранения новой.</p>}
+    </section>
 
     <section className="settings-name-section">
       <label htmlFor="settings-display-name">Имя в группах</label>
@@ -1125,7 +1257,7 @@ function SettingsModal({
         {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
       </button>}
     </div>
-    {!isDemo && member?.avatar_path && <p className="settings-avatar-hint">Одна фотография используется как аватар и как фон твоего профиля. При замене прежний файл удаляется из хранилища.</p>}
+    {!isDemo && member?.avatar_path && <p className="settings-avatar-hint">Аватар и фон профиля — разные фотографии. При замене старый файл аватара удаляется из хранилища.</p>}
     {error && <div className="form-error">{error}</div>}
     <div className="settings-bottom">
       <button type="button" className="button ghost" onClick={onClose}>Закрыть</button>
@@ -1604,7 +1736,7 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
         <small>Доля мест выбранной области, которые ты уже посетил</small>
       </div>
       <div className="stats-progress-layout">
-        <svg viewBox="0 0 100 100" role="img" aria-label={'Посещено ' + visitedCount + ' из ' + totalPlaces + ' маков'}>
+        <svg viewBox="0 0 100 100" role="img" aria-label={'Посещено ' + visitedCount + ' из ' + totalPlaces + ' маков в списке'}>
           <circle cx="50" cy="50" r="37" fill="none" stroke="rgba(255,255,255,.09)" strokeWidth="9"/>
           <circle cx="50" cy="50" r="37" fill="none" stroke="#e9786c" strokeWidth="9" strokeLinecap="round"
             strokeDasharray={String(circumference * progress) + ' ' + circumference} transform="rotate(-90 50 50)"/>
@@ -1613,7 +1745,7 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
         </svg>
         <div>
           <strong>{visitedCount} <small>из {totalPlaces}</small></strong>
-          <span>{totalPlaces ? 'мест в этой карте уже отмечено тобой' : 'В этой карте пока нет маков'}</span>
+          <span>{totalPlaces ? 'мест в списке ты уже посетил' : 'В этой карте пока нет маков'}</span>
         </div>
       </div>
     </div>
@@ -1708,8 +1840,8 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
         </div>
         <div className="stats-popup-scroll">
           <section className="stats-profile-hero">
-            {member.avatar_url
-              ? <img className="stats-profile-cover" src={member.avatar_url} alt="" draggable="false"/>
+            {member.cover_url
+              ? <img className="stats-profile-cover" src={member.cover_url} alt="" draggable="false"/>
               : <div className="stats-profile-cover-placeholder" style={{ '--profile-accent': personColor(member) }}/>}
             <div className="stats-profile-cover-shade"/>
             <div className="stats-profile-heading">
@@ -1724,7 +1856,7 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
             </div>
           </section>
           <div className="stats-personal-kpis">
-            <div className="stats-kpi-primary"><small>Посещено</small><strong>{visited}</strong><span>из {totalPlaces} маков</span></div>
+            <div className="stats-kpi-primary"><small>Посещено</small><strong>{visited}</strong><span>из {totalPlaces} маков в списке</span></div>
             <div><small>Оценено</small><strong>{rated}</strong><span>маков</span></div>
             <div><small>Средняя оценка</small><strong>{score(average)}<em>/ 5</em></strong><span>по твоим отзывам</span></div>
           </div>
@@ -1905,6 +2037,7 @@ function App() {
   const [sidebarPinned, setSidebarPinned] = useState(true);
   const [isMobileLayout, setIsMobileLayout] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches);
   const [avatarSchemaReady, setAvatarSchemaReady] = useState(true);
+  const [coverSchemaReady, setCoverSchemaReady] = useState(true);
   const [colorSchemaReady, setColorSchemaReady] = useState(true);
   const [profileCustomizationSchemaReady, setProfileCustomizationSchemaReady] = useState(true);
   const [members, setMembers] = useState([]);
@@ -2316,28 +2449,40 @@ function App() {
     let profileRows = [];
     let hasProfileColors = true;
     let hasProfileCustomization = true;
+    let hasProfileCover = true;
+    let profileNameAvailable = true;
     if (profileUserIds.length) {
-      let profileResult = await supabase.from('user_profiles')
-        .select('user_id, avatar_path, updated_at, color_hex, display_name, status_text, status_emoji').in('user_id', profileUserIds);
+      let profileColumns = ['user_id', 'avatar_path', 'cover_path', 'updated_at', 'color_hex', 'display_name', 'status_text', 'status_emoji'];
+      const readProfiles = () => supabase.from('user_profiles')
+        .select(profileColumns.join(',')).in('user_id', profileUserIds);
+      let profileResult = await readProfiles();
+      if (profileResult.error && /cover_path/i.test(profileResult.error.message || '')) {
+        hasProfileCover = false;
+        profileColumns = profileColumns.filter(column => column !== 'cover_path');
+        profileResult = await readProfiles();
+      }
       if (profileResult.error && /status_text|status_emoji/i.test(profileResult.error.message || '')) {
         hasProfileCustomization = false;
-        profileResult = await supabase.from('user_profiles')
-          .select('user_id, avatar_path, updated_at, color_hex, display_name').in('user_id', profileUserIds);
+        profileColumns = profileColumns.filter(column => !['status_text', 'status_emoji'].includes(column));
+        profileResult = await readProfiles();
       }
-      let profileNameAvailable = true;
       if (profileResult.error && /display_name/i.test(profileResult.error.message || '')) {
         profileNameAvailable = false;
-        profileResult = await supabase.from('user_profiles')
-          .select('user_id, avatar_path, updated_at, color_hex').in('user_id', profileUserIds);
+        profileColumns = profileColumns.filter(column => column !== 'display_name');
+        profileResult = await readProfiles();
       }
       // Older installs can still load avatars/colors until the corresponding migrations are applied.
       if (profileResult.error && /color_hex/i.test(profileResult.error.message || '')) {
         hasProfileColors = false;
-        profileResult = await supabase.from('user_profiles')
-          .select('user_id, avatar_path, updated_at').in('user_id', profileUserIds);
+        profileColumns = profileColumns.filter(column => column !== 'color_hex');
+        profileResult = await readProfiles();
       }
       if (profileResult.error) {
-        if (isMissingAvatarSchema(profileResult.error)) setAvatarSchemaReady(false);
+        if (isMissingAvatarSchema(profileResult.error)) {
+          setAvatarSchemaReady(false);
+          setCoverSchemaReady(false);
+          setProfileCustomizationSchemaReady(false);
+        }
         setColorSchemaReady(false);
         if (!isMissingAvatarSchema(profileResult.error)) throw profileResult.error;
       } else {
@@ -2346,11 +2491,13 @@ function App() {
           display_name: profileNameAvailable ? profile.display_name : null
         }));
         setAvatarSchemaReady(true);
+        setCoverSchemaReady(hasProfileCover);
         setColorSchemaReady(hasProfileColors);
         setProfileCustomizationSchemaReady(hasProfileCustomization);
       }
     } else {
       setColorSchemaReady(true);
+      setCoverSchemaReady(true);
       setProfileCustomizationSchemaReady(true);
     }
     const profileByUser = new Map(profileRows.map(profile => [profile.user_id, profile]));
@@ -2370,17 +2517,26 @@ function App() {
       } catch { return [profile.user_id, null]; }
     }));
     const signedAvatarByUser = new Map(signedAvatarEntries);
+    const signedCoverEntries = await Promise.all(profileRows.filter(profile => profile.cover_path).map(async profile => {
+      try {
+        const { data, error } = await supabase.storage.from('avatars').createSignedUrl(profile.cover_path, 604800);
+        return [profile.user_id, error ? null : data?.signedUrl || null];
+      } catch { return [profile.user_id, null]; }
+    }));
+    const signedCoverByUser = new Map(signedCoverEntries);
     const enrichedDirectoryMembers = allGroupMemberRows.map(member => {
       const profile = profileByUser.get(member.user_id);
       return {
         ...member,
         display_name: profile?.display_name?.trim() || member.display_name,
         avatar_path: profile?.avatar_path || null,
+        cover_path: profile?.cover_path || null,
         avatar_updated_at: profile?.updated_at || null,
         color_hex: profile?.color_hex || getMemberColor(member.user_id),
         status_text: profile?.status_text || '',
         status_emoji: profile?.status_emoji || '💬',
-        avatar_url: signedAvatarByUser.get(member.user_id) || null
+        avatar_url: signedAvatarByUser.get(member.user_id) || null,
+        cover_url: signedCoverByUser.get(member.user_id) || null
       };
     });
     setProfileDirectoryMembers(enrichedDirectoryMembers);
@@ -2390,11 +2546,13 @@ function App() {
         ...member,
         display_name: profile?.display_name?.trim() || member.display_name,
         avatar_path: profile?.avatar_path || null,
+        cover_path: profile?.cover_path || null,
         avatar_updated_at: profile?.updated_at || null,
         color_hex: profile?.color_hex || getMemberColor(member.user_id),
         status_text: profile?.status_text || '',
         status_emoji: profile?.status_emoji || '💬',
-        avatar_url: signedAvatarByUser.get(member.user_id) || null
+        avatar_url: signedAvatarByUser.get(member.user_id) || null,
+        cover_url: signedCoverByUser.get(member.user_id) || null
       };
     });
 
@@ -3280,6 +3438,32 @@ function App() {
     notify(text ? 'Статус обновлён' : 'Статус очищен');
   }, [activeUser?.id, isDemo, members, demoState, currentUser, profileCustomizationSchemaReady, loadGroup, collection?.id, notify]);
 
+  const saveProfileCover = useCallback(async dataUrl => {
+    if (!currentUser?.id || isDemo) throw new Error('Для сохранения фона нужен аккаунт.');
+    if (!coverSchemaReady) throw new Error('Сначала выполни supabase/migrate-v25.sql в Supabase SQL Editor.');
+    const result = await persistProfileCover(currentUser.id, dataUrl, activeMember?.cover_path || null);
+    await loadGroup(currentUser, collection?.id);
+    setAllGroupInsights(null);
+    notify(result.cleanupWarning ? 'Фон обновлён, но прежнюю копию не удалось удалить' : 'Фон профиля обновлён');
+  }, [currentUser, isDemo, coverSchemaReady, activeMember?.cover_path, loadGroup, collection?.id, notify]);
+
+  const removeProfileCover = useCallback(async () => {
+    if (!currentUser?.id || isDemo) throw new Error('Для изменения профиля нужен аккаунт.');
+    if (!coverSchemaReady) throw new Error('Сначала выполни supabase/migrate-v25.sql в Supabase SQL Editor.');
+    const previousPath = activeMember?.cover_path || null;
+    const { error } = await supabase.from('user_profiles').upsert({
+      user_id: currentUser.id, cover_path: null, updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+    if (error) throw error;
+    const { error: storageError } = previousPath
+      ? await supabase.storage.from('avatars').remove([previousPath])
+      : { error: null };
+    await loadGroup(currentUser, collection?.id);
+    setAllGroupInsights(null);
+    if (storageError) throw new Error('Фон убран из профиля, но старый файл не удалось удалить: ' + storageError.message);
+    notify('Фон профиля удалён');
+  }, [currentUser, isDemo, coverSchemaReady, activeMember?.cover_path, loadGroup, collection?.id, notify]);
+
   const saveProfileAvatar = useCallback(async (dataUrl) => {
     if (!currentUser?.id || isDemo) throw new Error('Для сохранения фото нужен аккаунт.');
     if (!avatarSchemaReady) throw new Error('Сначала выполни supabase/migrate-v10.sql в Supabase SQL Editor.');
@@ -3311,6 +3495,8 @@ function App() {
 
   const handleAddPlace = useCallback(async (form) => {
     if (!form.name.trim()) { notify('Не указано название места'); return; }
+    const markVisited = form.markVisited !== false;
+    const personalNote = markVisited ? String(form.note || '').trim() : '';
     const lat = form.lat === '' || form.lat == null ? null : Number(form.lat);
     const lng = form.lng === '' || form.lng == null ? null : Number(form.lng);
     if (lat == null || lng == null) { notify('Сначала найди адрес или выбери точку на карте'); return; }
@@ -3342,16 +3528,16 @@ function App() {
         rating_before: null,
         rating_after: hasCompleteRating ? impressionScores : null,
         rating_cleared: false,
-        note_changed: Boolean(form.note?.trim()),
-        note: String(form.note || '').trim(),
+        note_changed: Boolean(personalNote),
+        note: personalNote,
         visited_on_before: null,
-        visited_on: form.visitedOn || today()
+        visited_on: markVisited ? (form.visitedOn || today()) : null
       };
-      if (scoreCount > 0 && !hasCompleteRating) {
+      if (markVisited && scoreCount > 0 && !hasCompleteRating) {
         notify('Для оценки заполни все четыре критерия или оставь их пустыми');
         return;
       }
-      if (!isDemo && hasCompleteRating && !ratingSchemaReady) {
+      if (!isDemo && markVisited && hasCompleteRating && !ratingSchemaReady) {
         notify('Сначала выполни supabase/migrate-v7.sql в Supabase SQL Editor');
         return;
       }
@@ -3361,14 +3547,16 @@ function App() {
           const place = { id, ...payload, custom_name: form.customName?.trim() || 'Мак', created_at: new Date().toISOString() };
           const nextRestaurants = [place, ...restaurants];
           const now = new Date().toISOString();
-          const newVisit = { id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), note: form.note?.trim() || '', created_at: now };
-          const nextVisits = [newVisit, ...visits.filter(visit => !(visit.restaurant_id === id && visit.user_id === activeUser.id))];
-          const nextRatings = hasCompleteRating
+          const newVisit = { id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), note: personalNote, created_at: now };
+          const nextVisits = markVisited
+            ? [newVisit, ...visits.filter(visit => !(visit.restaurant_id === id && visit.user_id === activeUser.id))]
+            : visits;
+          const nextRatings = markVisited && hasCompleteRating
             ? [{ id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, ...impressionScores, updated_at: now }, ...ratings.filter(rating => !(rating.restaurant_id === id && rating.user_id === activeUser.id))]
             : ratings;
           setRestaurants(nextRestaurants); setVisits(nextVisits); setRatings(nextRatings); setSelectedId(id);
-          await logActivity([collection?.id], 'place_added', place, { visited: true, rated: hasCompleteRating });
-          if (form.note?.trim() || hasCompleteRating) {
+          await logActivity([collection?.id], 'place_added', place, { visited: markVisited, suggested: !markVisited, rated: markVisited && hasCompleteRating });
+          if (markVisited && (personalNote || hasCompleteRating)) {
             await logActivity([collection?.id], 'impression_saved', place, addImpressionDetails);
           }
       } else {
@@ -3412,12 +3600,14 @@ function App() {
           if (saveError) throw saveError;
         }
 
-        const { error: visitError } = await supabase.from('place_visits').upsert({
-          restaurant_id: place.id, user_id: currentUser.id,
-          visited_on: form.visitedOn || today(), note: form.note?.trim() || ''
-        }, { onConflict: 'restaurant_id,user_id' });
-        if (visitError) throw visitError;
-        if (hasCompleteRating) {
+        if (markVisited) {
+          const { error: visitError } = await supabase.from('place_visits').upsert({
+            restaurant_id: place.id, user_id: currentUser.id,
+            visited_on: form.visitedOn || today(), note: personalNote
+          }, { onConflict: 'restaurant_id,user_id' });
+          if (visitError) throw visitError;
+        }
+        if (markVisited && hasCompleteRating) {
           const { error: ratingError } = await supabase.from('place_ratings').upsert({
             restaurant_id: place.id, user_id: currentUser.id, ...impressionScores,
             updated_at: new Date().toISOString()
@@ -3434,15 +3624,15 @@ function App() {
         setSelectedId(place.id);
         await logActivity(groupIds, 'place_added', {
           ...place, custom_name: form.customName?.trim() || 'Мак'
-        }, { visited: true, rated: hasCompleteRating });
-        if (form.note?.trim() || hasCompleteRating) {
+        }, { visited: markVisited, suggested: !markVisited, rated: markVisited && hasCompleteRating });
+        if (markVisited && (personalNote || hasCompleteRating)) {
           await logActivity(groupIds, 'impression_saved', {
             ...place, custom_name: form.customName?.trim() || 'Мак'
           }, addImpressionDetails);
         }
       }
       setShowAdd(false); setPendingPlace(EMPTY_PLACE);
-      notify('Место добавлено во все твои группы');
+      notify(markVisited ? 'Место добавлено во все твои группы' : 'Мак добавлен в список во все твои группы');
     } catch (err) { notify(err.message || 'Не удалось сохранить место'); }
     finally { setBusy(false); }
   }, [isDemo, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, logActivity, notify]);
@@ -3675,9 +3865,10 @@ function App() {
   const filteredRestaurants = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('ru');
     const friendUserId = members.find(member => member.user_id !== activeUser?.id)?.user_id || null;
+    const ratingMode = filter === 'unvisited' ? 'all' : filter;
     const getScore = place => getListRatingAverage(
       ratings.filter(rating => rating.restaurant_id === place.id),
-      filter,
+      ratingMode,
       activeUser?.id,
       friendUserId
     );
@@ -3689,6 +3880,7 @@ function App() {
       if (filter === 'mine' && !mine) return false;
       if (filter === 'friend' && !friend) return false;
       if (filter === 'both' && !(mine && friend)) return false;
+      if (filter === 'unvisited' && mine) return false;
       if (ratingFilter !== 'all') {
         const score = getScore(place);
         if (ratingFilter === 'unrated' && score !== null) return false;
@@ -3890,6 +4082,7 @@ function App() {
           <button className={filter === 'mine' ? 'active mine-filter' : ''} onClick={() => setFilter(filter === 'mine' ? 'all' : 'mine')}><i className="filter-dot mine" style={{ backgroundColor: currentUserColor }} />Мои</button>
           <button className={filter === 'friend' ? 'active friend-filter' : ''} onClick={() => setFilter(filter === 'friend' ? 'all' : 'friend')}><i className="filter-dot friend" style={{ backgroundColor: friendUserColor }} />Друга</button>
           <button className={filter === 'both' ? 'active both-filter' : ''} onClick={() => setFilter(filter === 'both' ? 'all' : 'both')}><i className="filter-dot both" />Общие</button>
+          <button className={filter === 'unvisited' ? 'active unvisited-filter' : ''} onClick={() => setFilter(filter === 'unvisited' ? 'all' : 'unvisited')}><i className="filter-dot unvisited" />Не посещал</button>
         </div>
         <label className="rating-filter-row">
           <Star size={14}/>
@@ -3910,7 +4103,7 @@ function App() {
         <div className="restaurant-list">
           {filteredRestaurants.length ? filteredRestaurants.map(place =>
             <RestaurantRow key={place.id} place={place} visits={visits} ratings={ratings}
-              currentUserId={activeUser?.id} friendUserId={friendMember?.user_id} ratingMode={filter} active={place.id === selectedId}
+              currentUserId={activeUser?.id} friendUserId={friendMember?.user_id} ratingMode={filter === 'unvisited' ? 'all' : filter} active={place.id === selectedId}
               onClick={() => { setSelectedId(place.id); setShowMobilePlaces(false); }} />
           ) : <div className="empty-list">
             <div className="empty-list-icon"><MapPin size={20} /></div>
@@ -3974,13 +4167,14 @@ function App() {
       groupsCount={availableGroups.length || 1}
       onLoadAllGroupInsights={loadAllGroupInsights} onClose={() => setShowInsights(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember}
-      avatarSchemaReady={avatarSchemaReady} colorSchemaReady={colorSchemaReady}
+      avatarSchemaReady={avatarSchemaReady} coverSchemaReady={coverSchemaReady} colorSchemaReady={colorSchemaReady}
       profileCustomizationSchemaReady={profileCustomizationSchemaReady} isDemo={isDemo}
       notificationPermission={notificationPermission} notificationPushReady={notificationPushReady}
       notificationPreferences={notificationPreferences} onToggleNotification={updateNotificationPreference}
       onEnableNotifications={enableBrowserNotifications}
       onSaveName={saveProfileName} onSaveColor={saveProfileColor} onSaveStatus={saveProfileStatus}
       onSaveAvatar={saveProfileAvatar} onRemoveAvatar={removeProfileAvatar}
+      onSaveCover={saveProfileCover} onRemoveCover={removeProfileCover}
       onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)} />}
     {deletePlace && <ConfirmDelete place={deletePlace} onCancel={() => setDeletePlace(null)} onConfirm={deleteRestaurant} busy={busy} />}
     {isDemo && <div className="demo-switcher"><span>Предпросмотр:</span><button className={demoActiveUser === 'demo-me' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-me')}>Я</button><button className={demoActiveUser === 'demo-friend' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-friend')}>Друг</button></div>}
