@@ -305,17 +305,17 @@ export default function MapView({
     setReverseLoading(true);
     setSearchMessage('Определяем адрес…');
     try {
-      if (!selected.address || !selected.city) {
-        const params = new URLSearchParams({ lat: String(selected.lat), lon: String(selected.lng) });
-        const response = await fetch(`/api/reverse?${params.toString()}`);
-        if (response.ok) {
-          const payload = await response.json();
-          selected.address = selected.address || payload.address || '';
-          selected.city = selected.city || payload.city || '';
-          selected.region = selected.region || payload.region || '';
-          selected.osm_type = selected.osm_type || payload.osm_type || '';
-          selected.osm_id = selected.osm_id || payload.osm_id || '';
-        }
+      const params = new URLSearchParams({ lat: String(selected.lat), lon: String(selected.lng) });
+      const response = await fetch(`/api/reverse?${params.toString()}`);
+      if (response.ok) {
+        const payload = await response.json();
+        // Reverse geocoding is authoritative for administrative areas; keep
+        // the exact street/house from the selected OSM restaurant when present.
+        selected.address = selected.address || payload.address || '';
+        selected.city = payload.city || selected.city || '';
+        selected.region = payload.region || selected.region || '';
+        selected.osm_type = selected.osm_type || payload.osm_type || '';
+        selected.osm_id = selected.osm_id || payload.osm_id || '';
       }
     } catch {
       // Coordinates are enough to save the selected place if reverse geocoding is unavailable.

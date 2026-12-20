@@ -15,6 +15,55 @@ import {
 const today = () => new Date().toISOString().slice(0, 10);
 const EMPTY_PLACE = { name: 'Мак', customName: 'Мак', city: '', region: '', address: '', lat: '', lng: '', visitedOn: today(), note: '' };
 
+function normalizeLocationPart(value) {
+  return String(value || '').trim().toLocaleLowerCase('ru')
+    .replace(/^г(?:ород)?\.?\s*/i, '')
+    .replace(/[.,\s]+$/g, '');
+}
+
+function formatLocationLine(place = {}) {
+  const parts = [place.address, place.city, place.region]
+    .map(value => String(value || '').trim())
+    .filter(Boolean);
+  const seen = new Set();
+  return parts.filter(part => {
+    const key = normalizeLocationPart(part);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).join(', ');
+}
+
+function parseLocationLine(value) {
+  const parts = String(value || '').split(',').map(part => part.trim()).filter(Boolean);
+  if (!parts.length) return { address: '', city: '', region: '' };
+  if (parts.length === 1) return { address: parts[0].slice(0, 240), city: '', region: '' };
+
+  const regionPattern = /(?:область|край|республика|автономн(?:ая|ый)\s+округ|федеральн(?:ый)?\s+округ|штат|провинция|province|state|region|county|prefecture|canton|land)$/i;
+  const housePattern = /^(?:д\.?\s*)?\d+[а-яa-z]?(?:[/-]\d+[а-яa-z]?)?(?:\s*(?:к\.?|корп\.?|стр\.?|лит\.?|офис|кв\.?|пом\.?|building|bldg|suite|unit)\s*\w+)?$/i;
+  const last = parts[parts.length - 1];
+
+  if (regionPattern.test(last) && parts.length >= 3) {
+    const region = last;
+    const city = parts[parts.length - 2];
+    const address = parts.slice(0, -2).join(', ');
+    const duplicate = normalizeLocationPart(city) === normalizeLocationPart(region);
+    return {
+      address: address.slice(0, 240),
+      city: duplicate ? '' : city.slice(0, 120),
+      region: duplicate ? '' : region.slice(0, 120)
+    };
+  }
+
+  if (parts.length >= 2 && !housePattern.test(last)) {
+    const city = last;
+    const address = parts.slice(0, -1).join(', ');
+    return { address: address.slice(0, 240), city: city.slice(0, 120), region: '' };
+  }
+
+  return { address: parts.join(', ').slice(0, 240), city: '', region: '' };
+}
+
 function cx(...values) { return values.filter(Boolean).join(' '); }
 
 const MEMBER_COLORS = [
@@ -424,37 +473,24 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
       <div className={cx('address-map-state', hasSelectedPoint && 'ready')}>
         <div><MapPin size={16} /><span>
           <b>{hasSelectedPoint ? 'Точка выбрана' : 'Точка ещё не выбрана'}</b>
-          <small>{hasSelectedPoint ? 'Координаты сохранены. Адрес можно дополнить ниже.' : 'Сначала выбери ресторан в OpenStreetMap или поставь точку вручную.'}</small>
+          <small>{hasSelectedPoint ? 'Координаты сохранены. Город и адрес определены автоматически — их можно исправить ниже.' : 'Сначала выбери ресторан в OpenStreetMap или поставь точку вручную.'}</small>
         </span></div>
         <button type="button" className="button secondary compact" onClick={() => onPick(form)}>
           {form.lat && form.lng ? 'Изменить' : 'Выбрать на карте'}
         </button>
       </div>
 
-      {hasSelectedPoint && <>
-        <label className="place-address-field">
-          Город
-          <input
-            type="text"
-            value={form.city || ''}
-            onChange={event => set('city', event.target.value)}
-            placeholder="Определяется по координатам"
-            maxLength={100}
-          />
-          <small>Подставляется автоматически по карте. При необходимости можно исправить вручную.</small>
-        </label>
-        <label className="place-address-field">
-          Адрес ресторана
-          <input
-            type="text"
-            value={form.address || ''}
-            onChange={event => set('address', event.target.value)}
-            placeholder="Улица, дом, торговый центр"
-            maxLength={180}
-          />
-          <small>Ищем ближайший адрес по координатам. Если карта его не знает, его можно вписать вручную.</small>
-        </label>
-      </>}
+      {hasSelectedPoint && <label className="place-address-field">
+        Город и адрес
+        <input
+          type="text"
+          value={formatLocationLine(form)}
+          onChange={event => setForm(old => ({ ...old, ...parseLocationLine(event.target.value) }))}
+          placeholder="Улица, дом, город, регион"
+          maxLength={240}
+        />
+        <small>Заполняется по координатам. Всю строку можно сразу поправить вручную.</small>
+      </label>}
 
       {!initial?.id && <div className="impression-form-section">
         <div className="impression-form-heading">
@@ -524,12 +560,12 @@ function PlaceDetails({
   const [showOptions, setShowOptions] = useState(false);
   const [editingDetails, setEditingDetails] = useState(false);
   const [nameDraft, setNameDraft] = useState(place.custom_name || 'Мак');
-  const [addressDraft, setAddressDraft] = useState(place.address || '');
+  const [locationDraft, setLocationDraft] = useState(() => formatLocationLine(place));
   const osmUrl = getOsmUrl(place);
 
   useEffect(() => {
     setNameDraft(place.custom_name || 'Мак');
-    setAddressDraft(place.address || '');
+    setLocationDraft(formatLocationLine(place));
     setEditingDetails(false);
     setEditingMyImpression(false);
     setImpressionError('');
@@ -542,18 +578,18 @@ function PlaceDetails({
       },
       clearRating: false
     });
-  }, [place.id, place.custom_name, place.address, myVisit?.id, myVisit?.visited_on, myVisit?.note,
+  }, [place.id, place.custom_name, place.address, place.city, place.region, myVisit?.id, myVisit?.visited_on, myVisit?.note,
       myRating?.updated_at, myRating?.room, myRating?.location, myRating?.food, myRating?.vibe]);
 
   function beginEditDetails() {
     setNameDraft(place.custom_name || 'Мак');
-    setAddressDraft(place.address || '');
+    setLocationDraft(formatLocationLine(place));
     setEditingDetails(true);
   }
 
   async function savePlaceDetails(event) {
     event.preventDefault();
-    const saved = await onRename(place, { customName: nameDraft, address: addressDraft });
+    const saved = await onRename(place, { customName: nameDraft, locationLine: locationDraft });
     if (saved) setEditingDetails(false);
   }
 
@@ -667,15 +703,15 @@ function PlaceDetails({
       <h3>{place.custom_name || 'Мак'}</h3>
       {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
     </div>
-    <p className="detail-address">{[place.address, place.city, place.region].filter(Boolean).join(', ') || 'Адрес пока не указан'}</p>
+    <p className="detail-address">{formatLocationLine(place) || 'Адрес пока не указан'}</p>
     {editingDetails && <form className="place-details-edit" onSubmit={savePlaceDetails}>
       <label>Название мака
         <input autoFocus maxLength={40} value={nameDraft} onChange={event => setNameDraft(event.target.value)} placeholder="Название этого мака" />
       </label>
-      <label>Адрес ресторана
-        <input maxLength={180} value={addressDraft} onChange={event => setAddressDraft(event.target.value)} placeholder="Улица, дом, торговый центр" />
+      <label>Город и адрес
+        <input maxLength={240} value={locationDraft} onChange={event => setLocationDraft(event.target.value)} placeholder="Улица, дом, город, регион" />
       </label>
-      <small>Адрес можно исправить вручную. Координаты метки при этом не меняются.</small>
+      <small>Всю строку можно исправить вручную. Координаты метки при этом не меняются.</small>
       <div className="place-details-edit-actions">
         <button type="button" className="button ghost compact" onClick={() => setEditingDetails(false)}>Отмена</button>
         <button type="submit" className="button primary compact" disabled={busy || !nameDraft.trim()}>Сохранить</button>
@@ -722,7 +758,7 @@ function RestaurantRow({
     }><Store size={17} /></div>
     <div className="restaurant-main">
       <b>{place.custom_name || 'Мак'}</b>
-      <span>{[place.address, place.city].filter(Boolean).join(' · ') || 'Адрес не указан'}</span>
+      <span>{formatLocationLine(place) || 'Адрес не указан'}</span>
       {ratingAverage !== null && <div className="restaurant-row-meta">
         <span className="restaurant-row-rating"><Star size={11} fill="currentColor"/>{ratingAverage.toFixed(1)}</span>
         <span className="restaurant-row-rating-source">{ratingSource}</span>
@@ -1349,29 +1385,33 @@ function App() {
 
   const renamePlace = useCallback(async (place, values) => {
     const nextValues = typeof values === 'string'
-      ? { customName: values, address: place.address || '' }
+      ? { customName: values, locationLine: formatLocationLine(place) }
       : (values || {});
     const customName = String(nextValues.customName ?? place.custom_name ?? 'Мак').trim().slice(0, 40);
-    const address = String(nextValues.address ?? place.address ?? '').trim().slice(0, 180);
+    const location = parseLocationLine(nextValues.locationLine ?? formatLocationLine(place));
+    const address = location.address;
+    const city = location.city;
+    const region = location.region;
     const nameChanged = customName !== (place.custom_name || 'Мак');
-    const addressChanged = address !== (place.address || '');
+    const locationChanged = address !== (place.address || '') ||
+      city !== (place.city || '') || region !== (place.region || '');
 
     if (!customName) {
       notify('Название не может быть пустым');
       return false;
     }
-    if (!nameChanged && !addressChanged) return true;
+    if (!nameChanged && !locationChanged) return true;
 
     setBusy(true);
     try {
       if (isDemo) {
         setRestaurants(old => old.map(item => item.id === place.id
-          ? { ...item, custom_name: customName, address }
+          ? { ...item, custom_name: customName, address, city, region }
           : item));
       } else {
-        if (addressChanged) {
+        if (locationChanged) {
           const { error: addressError } = await supabase.from('restaurant_catalog')
-            .update({ address })
+            .update({ address, city, region })
             .eq('id', place.id);
           if (addressError) throw addressError;
         }
@@ -1389,8 +1429,8 @@ function App() {
         }
         await refreshGroup();
       }
-      notify(nameChanged && addressChanged ? 'Название и адрес мака обновлены'
-        : addressChanged ? 'Адрес мака обновлён' : 'Название мака обновлено');
+      notify(nameChanged && locationChanged ? 'Название и адрес мака обновлены'
+        : locationChanged ? 'Адрес мака обновлён' : 'Название мака обновлено');
       return true;
     } catch (error) {
       notify(error.message || 'Не удалось изменить данные мака');

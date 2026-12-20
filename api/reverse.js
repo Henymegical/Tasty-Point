@@ -15,6 +15,13 @@ function textValue(...items) {
   return item == null ? '' : String(item).trim();
 }
 
+function getRegion(city, ...items) {
+  const region = textValue(...items);
+  const normalize = value => String(value || '').toLocaleLowerCase('ru')
+    .replace(/^г(?:ород)?\.?\s*/i, '').replace(/[.,\s]+$/g, '');
+  return normalize(city) === normalize(region) ? '' : region;
+}
+
 function normalizeOsmType(type) {
   return ({ N: 'node', W: 'way', R: 'relation' })[String(type || '').toUpperCase()]
     || ({ node: 'node', way: 'way', relation: 'relation' })[String(type || '').toLowerCase()]
@@ -51,7 +58,8 @@ function getPhotonAddress(features) {
   return {
     address: street ? [street, textValue(addressProperties.housenumber)].filter(Boolean).join(', ') : '',
     city: getCity(cityProperties),
-    region: textValue(
+    region: getRegion(
+      getCity(cityProperties),
       cityProperties.state,
       cityProperties.county,
       addressProperties.state,
@@ -80,11 +88,16 @@ function getNominatimAddress(payload = {}) {
       address.city,
       address.town,
       address.village,
-      address.municipality,
-      address.city_district,
-      address.suburb
+      address.locality,
+      address.municipality
     ),
-    region: textValue(address.state, address.state_district, address.region, address.county),
+    region: getRegion(
+      textValue(address.city, address.town, address.village, address.locality, address.municipality),
+      address.state,
+      address.state_district,
+      address.region,
+      address.county
+    ),
     osm_type: normalizeOsmType(payload.osm_type),
     osm_id: payload.osm_id ? Number(payload.osm_id) : null
   };
