@@ -403,10 +403,11 @@ function GroupManager({ groups, current, groupColors = {}, displayName, onSwitch
     } finally { setBusy(false); }
   }
 
-  return <Modal title="Твои группы" subtitle="В группе всегда два человека. Твои личные посещения переходят между всеми твоими группами." onClose={onClose} wide>
+  return <Modal title="Твои группы" subtitle="В каждой группе два человека. Личные посещения общие для всех твоих групп." onClose={onClose} wide className="group-manager-modal">
     <div className="group-manager">
       {mode === 'groups' ? leaveTarget ? <>
-        <button className="text-button group-manager-back" onClick={() => { setLeaveTarget(null); setError(''); }}><ArrowLeft size={14} /> Все группы</button>
+        <button type="button" className="group-manager-back" onClick={() => { setLeaveTarget(null); setError(''); }}
+          title="Назад к списку групп" aria-label="Назад к списку групп"><ArrowLeft size={17}/></button>
         <div className="group-manager-confirm">
           <div className="group-manager-confirm-mark"><LogOut size={18} /></div>
           <div>
@@ -437,11 +438,12 @@ function GroupManager({ groups, current, groupColors = {}, displayName, onSwitch
           })}
         </div>
         <div className="group-manager-footer">
-          <button className="button secondary" onClick={() => { setMode('form'); setTab('create'); setError(''); }}><Plus size={15} /> Создать группу</button>
-          <button className="button secondary" onClick={() => { setMode('form'); setTab('join'); setError(''); }}><Users size={15} /> Ввести код</button>
+          <button type="button" className="button group-manager-create-action" onClick={() => { setMode('form'); setTab('create'); setError(''); }}><Plus size={16}/> Создать группу</button>
+          <button type="button" className="button group-manager-join-action" onClick={() => { setMode('form'); setTab('join'); setError(''); }}><Users size={16}/> Ввести код</button>
         </div>
       </> : <>
-        <button className="text-button group-manager-back" onClick={() => { setMode('groups'); setError(''); }}><ArrowLeft size={14} /> Все группы</button>
+        <button type="button" className="group-manager-back" onClick={() => { setMode('groups'); setError(''); }}
+          title="Назад к списку групп" aria-label="Назад к списку групп"><ArrowLeft size={17}/></button>
         <div className="segmented">
           <button className={tab === 'create' ? 'active' : ''} onClick={() => { setTab('create'); setError(''); }}>Создать</button>
           <button className={tab === 'join' ? 'active' : ''} onClick={() => { setTab('join'); setError(''); }}>Вступить по коду</button>

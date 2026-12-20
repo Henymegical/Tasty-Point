@@ -5141,3 +5141,291 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .impression-summary > div b { font-size: 11px; }
   .redesigned-app .impression-summary > div small { font-size: 9px; }
 }
+
+
+/* Compact profile palette, readable account footer, and a unified groups modal. */
+.redesigned-app .settings-color-section {
+  padding: 10px;
+  margin-top: 9px;
+}
+.redesigned-app .settings-color-palette {
+  display: grid;
+  grid-template-columns: repeat(10, 30px);
+  justify-content: start;
+  gap: 7px;
+  margin-top: 9px;
+}
+.redesigned-app .settings-color-palette button {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  aspect-ratio: 1;
+  border-width: 2px;
+}
+.redesigned-app .settings-color-palette button.active {
+  box-shadow: 0 0 0 1.5px var(--swatch-color), inset 0 0 0 1px rgba(0,0,0,.18);
+}
+.redesigned-app .settings-color-palette button svg {
+  width: 12px;
+  height: 12px;
+}
+.redesigned-app .settings-color-actions {
+  margin-top: 8px;
+}
+.redesigned-app .settings-bottom {
+  gap: 10px;
+  margin-top: 13px;
+  padding-top: 11px;
+}
+.redesigned-app .settings-bottom .button {
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 11px;
+  font-size: 12px !important;
+  font-weight: 700;
+}
+.redesigned-app .settings-bottom .button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.redesigned-app .restaurant-main > span {
+  font-size: 9px !important;
+  line-height: 1.35;
+}
+.redesigned-app .restaurant-main b {
+  font-size: 10px;
+}
+.redesigned-app .group-manager-modal {
+  width: min(100%, 590px);
+  padding: 20px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(230,93,80,.075), transparent 55%),
+    linear-gradient(145deg, #1b202b, #121720);
+  border: 1px solid rgba(204,217,238,.15);
+  box-shadow: 0 24px 80px rgba(0,0,0,.54), inset 0 1px rgba(255,255,255,.035);
+}
+.redesigned-app .group-manager-modal .modal-head {
+  align-items: center;
+  margin-bottom: 15px;
+}
+.redesigned-app .group-manager-modal .modal-head h3 {
+  color: #f0f2f6;
+  font-size: 19px;
+  letter-spacing: -.04em;
+}
+.redesigned-app .group-manager-modal .modal-head p {
+  max-width: 440px;
+  color: #9da8b8;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.redesigned-app .group-manager {
+  gap: 13px;
+}
+.redesigned-app .group-manager-list {
+  gap: 8px;
+  max-height: min(48dvh, 390px);
+  padding: 1px 2px 3px;
+  scrollbar-width: thin;
+}
+.redesigned-app .group-manager-row {
+  gap: 8px;
+}
+.redesigned-app .group-manager-item {
+  min-height: 58px;
+  padding: 10px 12px;
+  gap: 11px;
+  border: 1px solid rgba(206,220,241,.12) !important;
+  border-radius: 13px;
+  background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.018)) !important;
+  color: #e9edf4;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.redesigned-app .group-manager-item:hover {
+  transform: translateY(-1px);
+  border-color: rgba(230,93,80,.3) !important;
+  background: rgba(230,93,80,.07) !important;
+}
+.redesigned-app .group-manager-item.active {
+  border-color: rgba(230,93,80,.43) !important;
+  background: linear-gradient(135deg, rgba(230,93,80,.15), rgba(255,255,255,.025)) !important;
+  box-shadow: inset 0 0 0 1px rgba(230,93,80,.08);
+}
+.redesigned-app .group-manager-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 1px solid rgba(230,93,80,.13);
+  border-radius: 11px;
+  background: rgba(230,93,80,.1) !important;
+  color: #f39b90 !important;
+}
+.redesigned-app .group-manager-copy b {
+  color: #f2f3f6 !important;
+  font-size: 13px;
+  font-weight: 750;
+}
+.redesigned-app .group-manager-copy small {
+  color: #9ca7b7 !important;
+  font-size: 10px;
+}
+.redesigned-app .group-manager-item > svg {
+  color: #f39b90;
+}
+.redesigned-app .group-manager-leave {
+  min-width: 76px;
+  border-radius: 12px;
+  border-color: rgba(206,220,241,.12);
+  background: rgba(255,255,255,.035);
+  color: #aab4c2;
+}
+.redesigned-app .group-manager-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  padding-top: 13px;
+  border-top: 1px solid rgba(206,220,241,.1);
+}
+.redesigned-app .group-manager-footer .button {
+  min-height: 43px;
+  gap: 8px;
+  justify-content: center;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 750;
+  transition: transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.redesigned-app .group-manager-footer .group-manager-create-action {
+  border: 1px solid rgba(230,93,80,.36);
+  background: linear-gradient(135deg, #e65d50, #c94c45);
+  color: #fff;
+  box-shadow: 0 7px 18px rgba(230,93,80,.16);
+}
+.redesigned-app .group-manager-footer .group-manager-create-action:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, #f16d60, #d4564d);
+  box-shadow: 0 9px 22px rgba(230,93,80,.22);
+}
+.redesigned-app .group-manager-footer .group-manager-join-action {
+  border: 1px solid rgba(206,220,241,.16);
+  background: linear-gradient(145deg, rgba(255,255,255,.075), rgba(255,255,255,.035));
+  color: #e1e6ed;
+}
+.redesigned-app .group-manager-footer .group-manager-join-action:hover {
+  transform: translateY(-1px);
+  border-color: rgba(230,93,80,.34);
+  background: rgba(230,93,80,.09);
+}
+.redesigned-app .group-manager-back {
+  width: 33px;
+  height: 33px;
+  min-width: 33px;
+  display: grid;
+  place-items: center;
+  justify-self: start;
+  padding: 0;
+  border: 1px solid rgba(206,220,241,.13);
+  border-radius: 10px;
+  background: rgba(255,255,255,.035);
+  color: #aeb8c6;
+  cursor: pointer;
+  transition: color .18s, border-color .18s, background .18s, transform .18s;
+}
+.redesigned-app .group-manager-back:hover {
+  transform: translateX(-2px);
+  border-color: rgba(230,93,80,.35);
+  background: rgba(230,93,80,.1);
+  color: #ffaaa0;
+}
+.redesigned-app .group-manager-modal .segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid rgba(206,220,241,.11);
+  border-radius: 13px;
+  background: rgba(255,255,255,.035);
+}
+.redesigned-app .group-manager-modal .segmented button {
+  min-height: 39px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #aab4c2;
+  font-size: 12px;
+  font-weight: 700;
+  transition: color .18s, background .18s, box-shadow .18s;
+}
+.redesigned-app .group-manager-modal .segmented button.active {
+  color: #fff0ed;
+  background: linear-gradient(135deg, rgba(230,93,80,.25), rgba(181,72,69,.13));
+  box-shadow: inset 0 0 0 1px rgba(230,93,80,.24), 0 3px 12px rgba(0,0,0,.1);
+}
+.redesigned-app .group-manager-modal .group-manager > label {
+  display: grid;
+  gap: 7px;
+  color: #dce2eb;
+  font-size: 12px;
+  font-weight: 700;
+}
+.redesigned-app .group-manager-modal .group-manager > label input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid rgba(206,220,241,.14);
+  border-radius: 11px;
+  background: rgba(8,12,19,.44);
+  color: #f0f2f6;
+  font-size: 13px;
+}
+.redesigned-app .group-manager-modal .group-manager > label input:focus {
+  border-color: rgba(230,93,80,.55);
+  box-shadow: 0 0 0 3px rgba(230,93,80,.12);
+}
+.redesigned-app .group-manager-modal .button.primary.full {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 750;
+  box-shadow: 0 7px 18px rgba(230,93,80,.15);
+}
+.redesigned-app .group-manager-modal .form-error {
+  border-radius: 10px;
+}
+@media (max-width: 760px) {
+  .redesigned-app .settings-color-palette {
+    grid-template-columns: repeat(5, 30px);
+  }
+  .redesigned-app .settings-bottom .button {
+    min-height: 42px;
+    font-size: 12px !important;
+  }
+  .redesigned-app .restaurant-main > span {
+    font-size: 8px !important;
+  }
+  .redesigned-app .group-manager-modal {
+    padding: 16px;
+  }
+  .redesigned-app .group-manager-modal .modal-head p {
+    max-width: 290px;
+    font-size: 10px;
+  }
+  .redesigned-app .group-manager-footer {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .redesigned-app .group-manager-footer .button {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .redesigned-app .group-manager-item,
+  .redesigned-app .group-manager-footer .button,
+  .redesigned-app .group-manager-back {
+    transition: none;
+  }
+}
