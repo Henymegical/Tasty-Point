@@ -1733,8 +1733,8 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
   return <section className="stats-personal-charts">
     <div className="stats-chart-card stats-progress-card">
       <div className="stats-chart-heading">
-        <b>Твой прогресс на карте</b>
-        <small>Доля мест выбранной области, которые ты уже посетил</small>
+        <b>Прогресс на карте</b>
+        <small>Доля посещённых мест среди всех маков в списке</small>
       </div>
       <div className="stats-progress-layout">
         <svg viewBox="0 0 100 100" role="img" aria-label={'Посещено ' + visitedCount + ' из ' + totalPlaces + ' маков в списке'}>
@@ -1742,11 +1742,11 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
           <circle cx="50" cy="50" r="37" fill="none" stroke="#e9786c" strokeWidth="9" strokeLinecap="round"
             strokeDasharray={String(circumference * progress) + ' ' + circumference} transform="rotate(-90 50 50)"/>
           <text x="50" y="47" textAnchor="middle" className="stats-ring-value">{Math.round(progress * 100)}%</text>
-          <text x="50" y="60" textAnchor="middle" className="stats-ring-caption">твой путь</text>
+          <text x="50" y="60" textAnchor="middle" className="stats-ring-caption">посещено</text>
         </svg>
         <div>
           <strong>{visitedCount} <small>из {totalPlaces}</small></strong>
-          <span>{totalPlaces ? 'мест в списке ты уже посетил' : 'В этой карте пока нет маков'}</span>
+          <span>{totalPlaces ? 'мест из списка посещено' : 'В этой карте пока нет маков'}</span>
         </div>
       </div>
     </div>
@@ -1763,7 +1763,7 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
     <div className="stats-chart-card stats-rating-distribution-card">
       <div className="stats-chart-heading">
         <b>Оценки по звёздам</b>
-        <small>Каждый твой отзыв: среднее четырёх критериев, округлённое до целой звезды.</small>
+        <small>Распределение оценок по пятибалльной шкале.</small>
       </div>
       {totalRatedReviews ? <div className="stats-rating-bars">
         {ratingCounts.map((count, index) => <div className="stats-rating-row" key={index}>
@@ -1772,7 +1772,7 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
           <small>{count} · {Math.round(count / totalRatedReviews * 100)}%</small>
         </div>)}
       </div> : <div className="stats-distribution-empty">Пока нет оценённых маков.</div>}
-      <div className="stats-chart-foot"><span>Всего твоих оценок</span><strong>{totalRatedReviews}</strong></div>
+      <div className="stats-chart-foot"><span>Всего оценок</span><strong>{totalRatedReviews}</strong></div>
     </div>
   </section>;
 }
@@ -1859,7 +1859,7 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
           <div className="stats-personal-kpis">
             <div className="stats-kpi-primary"><small>Посещено</small><strong>{visited}</strong><span>из {totalPlaces} маков в списке</span></div>
             <div><small>Оценено</small><strong>{rated}</strong><span>маков</span></div>
-            <div><small>Средняя оценка</small><strong>{score(average)}<em>/ 5</em></strong><span>по твоим отзывам</span></div>
+            <div><small>Средняя оценка</small><strong>{score(average)}<em>/ 5</em></strong><span>по личным оценкам</span></div>
           </div>
           <PersonalStatsCharts totalPlaces={totalPlaces} visits={ownVisits} ratings={ownRatings}/>
           <TasteHeatmap ratings={ownRatings} comparisonRatings={comparisonRatings} title="Карта вкусов" comparisonLabel="Среднее других"/>

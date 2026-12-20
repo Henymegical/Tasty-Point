@@ -7378,14 +7378,13 @@ body { color-scheme: dark; background: #0b0d12; }
   pointer-events:none;
   background:linear-gradient(90deg,
     #191e28 0%,
-    #191e28 27%,
-    rgba(25,30,40,.99) 37%,
-    rgba(25,30,40,.91) 46%,
-    rgba(25,30,40,.73) 56%,
-    rgba(25,30,40,.48) 66%,
-    rgba(25,30,40,.22) 77%,
-    rgba(25,30,40,.07) 86%,
-    rgba(25,30,40,0) 94%);
+    #191e28 40%,
+    rgba(25,30,40,.99) 52%,
+    rgba(25,30,40,.94) 64%,
+    rgba(25,30,40,.82) 75%,
+    rgba(25,30,40,.62) 85%,
+    rgba(25,30,40,.32) 94%,
+    rgba(25,30,40,0) 100%);
 }
 
 /* Fixed modal headings use a separate scroll area, so its scrollbar never crosses the header. */
