@@ -1276,6 +1276,7 @@ function App() {
   const [notificationPreferences, setNotificationPreferences] = useState(() => readNotificationPreferences());
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
   const notificationViewRef = useRef({ open: false, mode: 'group', targetUserId: null });
+  const notificationDeepLinkRef = useRef('');
   const [showInsights, setShowInsights] = useState(false);
   const [insightsTab, setInsightsTab] = useState('stats');
   const [ratingFilter, setRatingFilter] = useState('all');
@@ -1936,6 +1937,57 @@ function App() {
   }, [showChat, chatMode, chatTargetUserId, collection?.id]);
 
   useEffect(() => {
+    if (!currentUser?.id || !availableGroups.length || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const groupId = params.get('mzsChat');
+    const activityGroupId = params.get('mzsActivity');
+    const directUserId = params.get('mzsDirect');
+    if (!groupId && !activityGroupId && !directUserId) return;
+
+    const marker = window.location.pathname + window.location.search;
+    if (notificationDeepLinkRef.current === marker) return;
+    notificationDeepLinkRef.current = marker;
+
+    const finish = action => {
+      action();
+      window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+    };
+
+    if (groupId && availableGroups.some(group => group.id === groupId)) {
+      const openGroupChat = () => finish(() => {
+        setChatMode('group');
+        setChatTargetUserId(null);
+        setShowChat(true);
+      });
+      if (collection?.id === groupId) openGroupChat();
+      else loadGroup(currentUser, groupId).then(openGroupChat).catch(() => {
+        notificationDeepLinkRef.current = '';
+      });
+      return;
+    }
+
+    if (activityGroupId && availableGroups.some(group => group.id === activityGroupId)) {
+      const openActivity = () => finish(() => {
+        setInsightsTab('activity');
+        setShowInsights(true);
+      });
+      if (collection?.id === activityGroupId) openActivity();
+      else loadGroup(currentUser, activityGroupId).then(openActivity).catch(() => {
+        notificationDeepLinkRef.current = '';
+      });
+      return;
+    }
+
+    if (directUserId) {
+      finish(() => {
+        setChatMode('people');
+        setChatTargetUserId(directUserId);
+        setShowChat(true);
+      });
+    }
+  }, [currentUser?.id, availableGroups, collection?.id, loadGroup]);
+
+  useEffect(() => {
     if (!showChat || isDemo || !supabase || !currentUser?.id || !collection?.id) {
       if (!showChat || isDemo) { setChatMessages([]); setChatSchemaReady(false); }
       return undefined;
@@ -2373,9 +2425,32 @@ function App() {
       return false;
     }
 
+    const note = String(impression.note || '').trim();
+    const previousVisit = visits.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id) || null;
+    const previousRating = ratings.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id) || null;
+    const ratingBefore = previousRating
+      ? Object.fromEntries(['room','location','food','vibe'].map(key => [key, Number(previousRating[key]) || 0]))
+      : null;
+    const ratingAfter = hasCompleteRating ? scores : null;
+    const ratingChanged = impression?.clearRating
+      ? Boolean(previousRating)
+      : hasCompleteRating
+        ? JSON.stringify(ratingBefore) !== JSON.stringify(ratingAfter)
+        : false;
+    const activityDetails = {
+      rated: hasCompleteRating,
+      rating_changed: ratingChanged,
+      rating_before: ratingBefore,
+      rating_after: ratingAfter,
+      rating_cleared: Boolean(impression?.clearRating && previousRating),
+      note_changed: note !== String(previousVisit?.note || '').trim(),
+      note,
+      visited_on_before: previousVisit?.visited_on || null,
+      visited_on: impression.visitedOn
+    };
+
     setBusy(true);
     try {
-      const note = String(impression.note || '').trim();
       if (isDemo) {
         const updatedAt = new Date().toISOString();
         setVisits(old => {
@@ -2391,7 +2466,7 @@ function App() {
         } else if (impression.clearRating) {
           setRatings(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === activeUser.id)));
         }
-        await logActivity([collection?.id], 'impression_saved', place, { rated: hasCompleteRating, visited_on: impression.visitedOn });
+        await logActivity([collection?.id], 'impression_saved', place, activityDetails);
       } else {
         const { error: visitError } = await supabase.from('place_visits').upsert({
           restaurant_id: place.id,
@@ -2429,9 +2504,7 @@ function App() {
           if (saveError) throw saveError;
         }
         await refreshGroup();
-        await logActivity(availableGroups.map(group => group.id), 'impression_saved', place, {
-          rated: hasCompleteRating, visited_on: impression.visitedOn
-        });
+        await logActivity(availableGroups.map(group => group.id), 'impression_saved', place, activityDetails);
       }
       notify('Впечатления сохранены');
       return true;
