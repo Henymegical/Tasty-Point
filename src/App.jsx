@@ -844,7 +844,7 @@ function ConfirmDelete({ place, onCancel, onConfirm, busy }) {
 
 
 function InsightsModal({ initialTab, collection, restaurants, visits, ratings, members, currentUserId, events, activityReady, onClose }) {
-  const [tab, setTab] = useState(initialTab || 'stats');
+  const tab = initialTab === 'activity' ? 'activity' : 'stats';
   const friend = members.find(member => member.user_id !== currentUserId);
   const mineVisits = visits.filter(visit => visit.user_id === currentUserId);
   const mineRatings = ratings.filter(rating => rating.user_id === currentUserId);
@@ -871,11 +871,7 @@ function InsightsModal({ initialTab, collection, restaurants, visits, ratings, m
     place_updated: 'изменил данные мака'
   };
   const score = value => value === null || value === undefined ? '—' : value.toFixed(1);
-  return <Modal title="Ваша карта" subtitle={collection?.name || 'МЗС'} onClose={onClose} wide>
-    <div className="insights-tabs">
-      <button className={tab === 'stats' ? 'active' : ''} onClick={() => setTab('stats')}><TrendingUp size={14}/> Статистика</button>
-      <button className={tab === 'activity' ? 'active' : ''} onClick={() => setTab('activity')}><Activity size={14}/> История</button>
-    </div>
+  return <Modal title={tab === 'stats' ? 'Статистика' : 'История'} subtitle={collection?.name || 'МЗС'} onClose={onClose} wide>
     {tab === 'stats' ? <div className="insights-content">
       <div className="insight-section-title">Твоя статистика</div>
       <div className="insight-stat-grid">
@@ -1792,7 +1788,6 @@ function App() {
         <div className="sidebar-head">
           <div><h1>Маки на карте <span>{restaurants.length}</span></h1></div>
           <div className="sidebar-head-actions">
-            <button className="add-round" onClick={() => { setEditingPlace(null); setPendingPlace(EMPTY_PLACE); setShowAdd(true); }} title="Добавить мак"><Plus size={20} /></button>
             <button className="mobile-list-close" onClick={() => setShowMobilePlaces(false)} title="Закрыть список"><X size={18}/></button>
           </div>
         </div>
