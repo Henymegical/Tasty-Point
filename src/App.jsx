@@ -1557,6 +1557,16 @@ function TasteMapChart({ ratings = [], comparisonRatings = [] }) {
 }
 
 function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visits, ratings, comparisonRatings, showingAll, onClose }) {
+  useEffect(() => {
+    const onKeyDown = event => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
   if (!member) return null;
   const personalVisits = visits.filter(visit => visit.user_id === member.user_id);
   const personalRatings = ratings.filter(rating => rating.user_id === member.user_id);
@@ -1578,10 +1588,19 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
   const score = value => value === null || value === undefined ? '—' : value.toFixed(1);
 
   return createPortal(
-    <Modal title={'Статистика · ' + (member.user_id === member.currentUserId ? 'Ты' : (member.display_name || 'Участник'))}
-      subtitle={showingAll ? 'Все группы вместе' : scopeName}
-      onClose={onClose} wide className="stats-personal-popup">
-      <div className="stats-popup-scroll">
+    <div className="modal-backdrop stats-personal-backdrop" onMouseDown={event => {
+      if (event.target === event.currentTarget) onClose();
+    }}>
+      <div className="modal-card wide stats-personal-popup" role="dialog" aria-modal="true"
+        aria-label={'Статистика · ' + (member.user_id === member.currentUserId ? 'Ты' : (member.display_name || 'Участник'))}>
+        <div className="modal-head">
+          <div>
+            <h3>Статистика · {member.user_id === member.currentUserId ? 'Ты' : (member.display_name || 'Участник')}</h3>
+            <p>{showingAll ? 'Все группы вместе' : scopeName}</p>
+          </div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Закрыть статистику"><X size={19}/></button>
+        </div>
+        <div className="stats-popup-scroll">
         <div className="stats-profile-heading">
           <ProfileAvatar member={member} className="stats-profile-avatar" role="friend"/>
           <div><b>{member.user_id === member.currentUserId ? 'Твоя статистика' : (member.display_name || 'Участник')}</b>
@@ -1611,8 +1630,9 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
             <small>{best ? score(best.score) + ' / 5' : 'Появится после первой оценки'}</small>
           </div>
         </div>
+        </div>
       </div>
-    </Modal>,
+    </div>,
     document.body
   );
 }
@@ -1635,11 +1655,6 @@ function InsightsModal({
   const viewMembers = data.members || [];
   const viewEvents = data.events || [];
   const selectedMember = viewMembers.find(member => member.user_id === selectedStatsUserId) || null;
-  const uniqueVisits = new Set(viewVisits
-    .filter(visit => visit.restaurant_id && visit.user_id)
-    .map(visit => visit.user_id + ':' + visit.restaurant_id)).size;
-  const groupAverage = getGroupRatingSummary(viewRatings).average;
-  const score = value => value === null || value === undefined ? '—' : value.toFixed(1);
   const changeScope = next => {
     setScope(next);
     setSelectedStatsUserId(null);
@@ -1666,12 +1681,6 @@ function InsightsModal({
             <small>{showingAll ? 'Личная активность и оценки во всех группах' : 'Нажми на аватар, чтобы открыть личную статистику'}</small>
           </div>
           <span>{viewMembers.length} {viewMembers.length === 1 ? 'участник' : viewMembers.length < 5 ? 'участника' : 'участников'}</span>
-        </div>
-        <div className="stats-scope-kpis">
-          <div><small>{showingAll ? 'Уникальных маков' : 'Маков в группе'}</small><b>{viewRestaurants.length}</b></div>
-          <div><small>Отметок посещения</small><b>{uniqueVisits}</b></div>
-          <div><small>Оценок</small><b>{viewRatings.length}</b></div>
-          <div><small>Средняя оценка</small><b>{score(groupAverage)}<em>/ 5</em></b></div>
         </div>
         <section className="stats-people-section">
           <div className="stats-section-intro">

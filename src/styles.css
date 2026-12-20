@@ -6248,3 +6248,9 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .stats-avatar-card { padding:10px 5px; }
   .redesigned-app .stats-taste-value-row { grid-template-columns:72px minmax(0,1fr) 25px 25px; gap:6px; }
 }
+
+
+/* Personal member analytics sits above the scope screen and closes independently. */
+.redesigned-app .stats-personal-backdrop { z-index: 1500; }
+.redesigned-app .stats-personal-popup .modal-head { flex:0 0 auto; }
+.redesigned-app .stats-personal-popup .stats-popup-scroll { flex:1 1 auto; }
