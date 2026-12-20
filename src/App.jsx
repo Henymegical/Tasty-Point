@@ -1706,52 +1706,16 @@ function App() {
           }
         }
       } else if (editingPlace) {
-        // Detach this collection's marker from the shared catalogue row before editing it.
-        const forkPayload = {
-          ...payload,
-          source_id: `${payload.source_id}:collection:${collection.id}:${crypto.randomUUID()}`
-        };
-        const { data: privatePlace, error: forkError } = await supabase
-          .from('restaurant_catalog').insert(forkPayload).select('*').single();
+        const { data: privatePlaceId, error: forkError } = await supabase.rpc('fork_collection_place', {
+          p_collection_id: collection.id,
+          p_restaurant_id: editingPlace.id,
+          p_place: payload,
+          p_custom_name: form.customName?.trim() || 'Мак'
+        });
         if (forkError) throw forkError;
-
-        // Preserve every member's visits and ratings in this collection's fork.
-        const groupVisits = visits.filter(item => item.restaurant_id === editingPlace.id);
-        if (groupVisits.length) {
-          const { error: visitCopyError } = await supabase.from('place_visits').upsert(
-            groupVisits.map(item => ({
-              restaurant_id: privatePlace.id, user_id: item.user_id,
-              visited_on: item.visited_on, note: item.note || ''
-            })), { onConflict: 'restaurant_id,user_id' });
-          if (visitCopyError) throw visitCopyError;
-        }
-        const groupRatings = ratings.filter(item => item.restaurant_id === editingPlace.id);
-        if (groupRatings.length) {
-          const { error: ratingCopyError } = await supabase.from('place_ratings').upsert(
-            groupRatings.map(item => ({
-              restaurant_id: privatePlace.id, user_id: item.user_id,
-              room: item.room, location: item.location, food: item.food,
-              vibe: item.vibe, updated_at: new Date().toISOString()
-            })), { onConflict: 'restaurant_id,user_id' });
-          if (ratingCopyError) throw ratingCopyError;
-        }
-        const { data: ownSave, error: saveReadError } = await supabase.from('collection_place_saves')
-          .select('user_id').eq('collection_id', collection.id).eq('restaurant_id', editingPlace.id)
-          .eq('user_id', currentUser.id).maybeSingle();
-        if (!saveReadError && ownSave) {
-          const { error: saveCopyError } = await supabase.from('collection_place_saves').upsert({
-            collection_id: collection.id, restaurant_id: privatePlace.id, user_id: currentUser.id
-          }, { onConflict: 'collection_id,restaurant_id,user_id', ignoreDuplicates: true });
-          if (saveCopyError) throw saveCopyError;
-        }
-        const nextCustomName = form.customName?.trim() || 'Мак';
-        const { error: relinkError } = await supabase.from('collection_places')
-          .update({ restaurant_id: privatePlace.id, custom_name: nextCustomName })
-          .eq('collection_id', collection.id).eq('restaurant_id', editingPlace.id);
-        if (relinkError) throw relinkError;
-        setSelectedId(privatePlace.id);
+        setSelectedId(privatePlaceId);
         await refreshGroup();
-      } else {
+
         const { data: place, error: placeError } = await supabase
           .from('restaurant_catalog')
           .upsert(payload, { onConflict: 'source,source_id' })
