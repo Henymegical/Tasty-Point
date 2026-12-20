@@ -16,6 +16,7 @@ import {
 } from './lib.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
+const PROFILE_STATUS_EMOJIS = ['💬', '🙂', '🔥', '☕', '🎧', '🌙', '✈️', '🍔', '🫠', '❤️'];
 
 function base64UrlToUint8Array(value) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -130,14 +131,16 @@ async function compressAvatar(file) {
   const sx = Math.round((bitmap.width - side) / 2);
   const sy = Math.round((bitmap.height - side) / 2);
   const canvas = document.createElement('canvas');
-  canvas.width = 320; canvas.height = 320;
+  canvas.width = 640; canvas.height = 640;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Браузер не смог обработать изображение.');
-  context.drawImage(bitmap, sx, sy, side, side, 0, 0, 320, 320);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(bitmap, sx, sy, side, side, 0, 0, 640, 640);
   bitmap.close?.();
-  let dataUrl = canvas.toDataURL('image/webp', 0.82);
-  if (!dataUrl.startsWith('data:image/webp')) dataUrl = canvas.toDataURL('image/jpeg', 0.84);
-  if (dataUrl.length > 950000) throw new Error('Не получилось сжать фото. Выбери другое изображение.');
+  let dataUrl = canvas.toDataURL('image/webp', 0.9);
+  if (!dataUrl.startsWith('data:image/webp')) dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+  if (dataUrl.length > 2650000) throw new Error('Фото получилось слишком тяжёлым. Выбери другое изображение.');
   return dataUrl;
 }
 
@@ -193,10 +196,11 @@ async function persistAvatar(userId, dataUrl, previousPath = null) {
   const blob = await response.blob();
   const contentType = blob.type || 'image/webp';
   const extension = contentType.includes('jpeg') ? 'jpg' : 'webp';
-  // A fixed object path overwrites the previous avatar instead of accumulating versions.
-  const path = userId + '/avatar.' + extension;
+  // Versioned paths prevent old signed URLs and browser caches from showing the previous image.
+  const version = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  const path = userId + '/avatar-' + version + '.' + extension;
   const { error: uploadError } = await supabase.storage.from('avatars').upload(path, blob, {
-    contentType, cacheControl: '3600', upsert: true
+    contentType, cacheControl: '31536000', upsert: false
   });
   if (uploadError) throw uploadError;
   const profilePayload = { avatar_path: path, updated_at: new Date().toISOString() };
@@ -748,7 +752,7 @@ function PlaceDetails({
     const average = getRatingAverage(rating);
     const photo = placeImages.find(image => image.restaurant_id === place.id && image.user_id === member?.user_id);
     return (
-      <div className={cx('rating-person-card', isMe ? 'mine' : 'friend', photo?.image_url && 'has-photo')}>
+      <div className={cx('rating-person-card', isMe ? 'mine' : 'friend', photo?.image_url && 'has-photo', editingMyImpression && 'is-editing')}>
         {photo?.image_url && <div className="rating-person-photo-background" aria-hidden="true">
           <img src={photo.image_url} alt="" loading="lazy"/>
         </div>}
@@ -762,25 +766,8 @@ function PlaceDetails({
           {isMe && !editingMyImpression && <button className="rating-edit-button" type="button"
             title="Изменить мои впечатления" aria-label="Изменить мои впечатления"
             onClick={beginEditImpression}><Pencil size={13}/></button>}
-          {isMe && !isDemo && placeImagesSchemaReady && <>
-            <div className="rating-person-photo-actions">
-              <button type="button" title={photo?.image_url ? 'Заменить фото' : 'Добавить фото'}
-                aria-label={photo?.image_url ? 'Заменить фото' : 'Добавить фото'}
-                onClick={() => placePhotoInputRef.current?.click()} disabled={placePhotoBusy}>
-                {photo?.image_url ? <Pencil size={12}/> : <ImagePlus size={13}/>}
-              </button>
-              {photo?.image_url && <button type="button" title="Удалить фото" aria-label="Удалить фото"
-                onClick={removeMyPlacePhoto} disabled={placePhotoBusy}><Trash2 size={12}/></button>}
-            </div>
-            <input ref={placePhotoInputRef} className="rating-person-photo-input"
-              type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={handlePlacePhotoChange}/>
-          </>}
-        </div>
-        {isMe && placePhotoBusy && <small className="rating-person-photo-status"><LoaderCircle size={11} className="spin"/> Сжимаю и сохраняю фото</small>}
-        {isMe && placePhotoError && <small className="rating-person-photo-status error">{placePhotoError}</small>}
-        {isMe && !placeImagesSchemaReady && <small className="rating-person-photo-status error">Для фото выполни supabase/migrate-v23.sql.</small>}
-        {isMe && isDemo && <small className="rating-person-photo-status">Загрузка фото доступна после входа в аккаунт.</small>}
 
+        </div>
         {visit?.note?.trim()
           ? <p className="impression-note">{visit.note}</p>
           : <p className="impression-note muted-impression">{visit ? 'Текст впечатлений пока не добавлен' : 'Личная запись пока не добавлена'}</p>}
@@ -793,6 +780,32 @@ function PlaceDetails({
         {!rating && !editingMyImpression && <p className="rating-not-set">Оценка пока не добавлена</p>}
 
         {isMe && editingMyImpression && <form className="rating-editor impression-editor" onSubmit={saveMyImpression}>
+          <div className="impression-photo-editor">
+            <div className="impression-photo-preview">
+              {photo?.image_url ? <img src={photo.image_url} alt="Твоё фото впечатления" loading="lazy"/> : <ImagePlus size={19}/>}
+            </div>
+            <div className="impression-photo-copy">
+              <b>Фото впечатления</b>
+              <small>{photo?.image_url ? 'Фото видно участникам этой группы' : 'Добавь снимок этого места'}</small>
+            </div>
+            <div className="impression-photo-actions">
+              {!isDemo && placeImagesSchemaReady && <>
+                <button type="button" className="rating-edit-button" title={photo?.image_url ? 'Заменить фото' : 'Добавить фото'}
+                  aria-label={photo?.image_url ? 'Заменить фото' : 'Добавить фото'}
+                  onClick={() => placePhotoInputRef.current?.click()} disabled={placePhotoBusy}>
+                  {photo?.image_url ? <Pencil size={13}/> : <ImagePlus size={15}/>}
+                </button>
+                {photo?.image_url && <button type="button" className="rating-photo-remove" title="Удалить фото"
+                  aria-label="Удалить фото" onClick={removeMyPlacePhoto} disabled={placePhotoBusy}><Trash2 size={14}/></button>}
+                <input ref={placePhotoInputRef} className="rating-person-photo-input"
+                  type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={handlePlacePhotoChange}/>
+              </>}
+            </div>
+          </div>
+          {placePhotoBusy && <small className="rating-person-photo-status"><LoaderCircle size={11} className="spin"/> Сжимаю и сохраняю фото</small>}
+          {placePhotoError && <small className="rating-person-photo-status error">{placePhotoError}</small>}
+          {!placeImagesSchemaReady && <small className="rating-person-photo-status error">Для фото выполни supabase/migrate-v23.sql.</small>}
+          {isDemo && <small className="rating-person-photo-status">Загрузка фото доступна после входа в аккаунт.</small>}
           <div className="impression-editor-fields">
             <label>Дата посещения<input type="date" max={today()} value={impressionDraft.visitedOn}
               onChange={event => setImpressionDraft(old => ({ ...old, visitedOn: event.target.value }))}/></label>
@@ -925,21 +938,27 @@ function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
 
 
 function SettingsModal({
-  user, member, avatarSchemaReady, colorSchemaReady, isDemo,
+  user, member, avatarSchemaReady, colorSchemaReady, profileCustomizationSchemaReady, isDemo,
   notificationPermission, notificationPushReady, notificationPreferences,
   onEnableNotifications, onToggleNotification,
-  onSaveName, onSaveAvatar, onRemoveAvatar, onSaveColor, onSignOut, onClose
+  onSaveName, onSaveAvatar, onRemoveAvatar, onSaveColor, onSaveStatus, onSignOut, onClose
 }) {
   const [avatarDraft, setAvatarDraft] = useState('');
   const [nameDraft, setNameDraft] = useState(member?.display_name || user?.email?.split('@')[0] || '');
   const [colorDraft, setColorDraft] = useState(member?.color_hex || getMemberColor(member?.user_id));
+  const [statusDraft, setStatusDraft] = useState(member?.status_text || '');
+  const [statusEmojiDraft, setStatusEmojiDraft] = useState(member?.status_emoji || '💬');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const currentName = member?.display_name || user?.email?.split('@')[0] || '';
   const currentColor = member?.color_hex || getMemberColor(member?.user_id);
+  const currentStatus = member?.status_text || '';
+  const currentStatusEmoji = member?.status_emoji || '💬';
   useEffect(() => setNameDraft(currentName), [currentName]);
   useEffect(() => setColorDraft(currentColor), [currentColor]);
+  useEffect(() => setStatusDraft(currentStatus), [currentStatus]);
+  useEffect(() => setStatusEmojiDraft(currentStatusEmoji), [currentStatusEmoji]);
 
   async function chooseAvatar(event) {
     const file = event.target.files?.[0];
@@ -976,6 +995,14 @@ function SettingsModal({
     catch (saveError) { setError(saveError.message || 'Не удалось изменить цвет профиля.'); }
     finally { setBusy(false); }
   }
+  async function saveStatus() {
+    const status = statusDraft.trim().replace(/\s+/g, ' ').slice(0, 60);
+    if (status === currentStatus && statusEmojiDraft === currentStatusEmoji) return;
+    setBusy(true); setError('');
+    try { await onSaveStatus({ text: status, emoji: statusEmojiDraft }); }
+    catch (saveError) { setError(saveError.message || 'Не удалось обновить статус.'); }
+    finally { setBusy(false); }
+  }
 
   return <Modal title="Аккаунт" subtitle="Твой профиль и настройки" onClose={onClose}>
     <div className="settings-profile">
@@ -1000,6 +1027,32 @@ function SettingsModal({
           {busy ? <LoaderCircle size={16} className="spin"/> : <Check size={17}/>}
         </button>
       </div>
+    </section>
+
+    <section className="settings-status-section">
+      <div className="settings-section-heading">
+        <div><b>Статус</b><small>Короткая подпись, которую увидят участники в твоём профиле</small></div>
+      </div>
+      <div className="settings-status-editor">
+        <div className="settings-status-emojis" role="group" aria-label="Эмодзи статуса">
+          {PROFILE_STATUS_EMOJIS.map(emoji => <button key={emoji} type="button"
+            className={statusEmojiDraft === emoji ? 'active' : ''} aria-pressed={statusEmojiDraft === emoji}
+            disabled={busy || (!profileCustomizationSchemaReady && !isDemo)}
+            onClick={() => setStatusEmojiDraft(emoji)}>{emoji}</button>)}
+        </div>
+        <div className="settings-status-input-row">
+          <input type="text" maxLength={60} value={statusDraft}
+            onChange={event => setStatusDraft(event.target.value)}
+            placeholder="Например: ищу лучший мак в городе"/>
+          <button type="button" className="button primary compact settings-icon-action" onClick={saveStatus}
+            disabled={busy || (!profileCustomizationSchemaReady && !isDemo)
+              || (statusDraft.trim().replace(/\s+/g, ' ').slice(0, 60) === currentStatus && statusEmojiDraft === currentStatusEmoji)}
+            title="Сохранить статус" aria-label="Сохранить статус">
+            {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
+          </button>
+        </div>
+      </div>
+      {!profileCustomizationSchemaReady && !isDemo && <p className="settings-avatar-hint">Для статуса выполни supabase/migrate-v24.sql в SQL Editor Supabase.</p>}
     </section>
 
     <section className="settings-color-section">
@@ -1057,10 +1110,10 @@ function SettingsModal({
       </label>
     </section>
 
-    {isDemo && <div className="demo-note"><Info size={15}/> В демо-режиме изменения цвета сохраняются только в этом браузере. Войди через аккаунт Supabase для синхронизации между устройствами.</div>}
+    {isDemo && <div className="demo-note"><Info size={15}/> В демо-режиме изменения профиля сохраняются только в этом браузере. Войди через аккаунт Supabase для синхронизации между устройствами.</div>}
     {!isDemo && !avatarSchemaReady && <div className="form-error">Для аватаров сначала выполни supabase/migrate-v10.sql в Supabase SQL Editor.</div>}
     <div className="settings-avatar-actions">
-      <label className="button secondary"><UserRound size={15}/> {member?.avatar_path || avatarDraft ? 'Изменить фото' : 'Добавить фото'}
+      <label className="button secondary"><UserRound size={15}/> {member?.avatar_path || avatarDraft ? 'Изменить фото профиля' : 'Добавить фото профиля'}
         <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} disabled={isDemo || !avatarSchemaReady || busy}/>
       </label>
       {member?.avatar_path && <button type="button" className="button ghost compact settings-icon-action"
@@ -1071,6 +1124,7 @@ function SettingsModal({
         {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
       </button>}
     </div>
+    {!isDemo && member?.avatar_path && <p className="settings-avatar-hint">Одна фотография используется как аватар и как фон твоего профиля. При замене прежний файл удаляется из хранилища.</p>}
     {error && <div className="form-error">{error}</div>}
     <div className="settings-bottom">
       <button type="button" className="button ghost" onClick={onClose}>Закрыть</button>
@@ -1652,11 +1706,22 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
           <button type="button" className="icon-button" onClick={onClose} aria-label="Закрыть статистику"><X size={19}/></button>
         </div>
         <div className="stats-popup-scroll">
-          <div className="stats-profile-heading">
-            <ProfileAvatar member={member} className="stats-profile-avatar" role={member.user_id===member.currentUserId?'mine':'friend'}/>
-            <b>{member.user_id===member.currentUserId?'Ты':(member.display_name||'Участник')}</b>
-            {showingAll&&<span className="stats-profile-chip">{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</span>}
-          </div>
+          <section className="stats-profile-hero">
+            {member.avatar_url
+              ? <img className="stats-profile-cover" src={member.avatar_url} alt="" draggable="false"/>
+              : <div className="stats-profile-cover-placeholder" style={{ '--profile-accent': personColor(member) }}/>}
+            <div className="stats-profile-cover-shade"/>
+            <div className="stats-profile-heading">
+              <ProfileAvatar member={member} className="stats-profile-avatar" role={member.user_id===member.currentUserId?'mine':'friend'}/>
+              <div className="stats-profile-identity">
+                <b>{member.user_id===member.currentUserId?'Ты':(member.display_name||'Участник')}</b>
+                {member.status_text
+                  ? <span className="stats-profile-status"><i>{member.status_emoji || '💬'}</i>{member.status_text}</span>
+                  : <span className="stats-profile-status muted">Статус не установлен</span>}
+              </div>
+              {showingAll&&<span className="stats-profile-chip">{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</span>}
+            </div>
+          </section>
           <div className="stats-personal-kpis">
             <div className="stats-kpi-primary"><small>Посещено</small><strong>{visited}</strong><span>из {totalPlaces} маков</span></div>
             <div><small>Оценено</small><strong>{rated}</strong><span>маков</span></div>
@@ -1840,6 +1905,7 @@ function App() {
   const [isMobileLayout, setIsMobileLayout] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches);
   const [avatarSchemaReady, setAvatarSchemaReady] = useState(true);
   const [colorSchemaReady, setColorSchemaReady] = useState(true);
+  const [profileCustomizationSchemaReady, setProfileCustomizationSchemaReady] = useState(true);
   const [members, setMembers] = useState([]);
   const [profileDirectoryMembers, setProfileDirectoryMembers] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
@@ -2248,9 +2314,15 @@ function App() {
     const profileUserIds = [...new Set(allGroupMemberRows.map(member => member.user_id))];
     let profileRows = [];
     let hasProfileColors = true;
+    let hasProfileCustomization = true;
     if (profileUserIds.length) {
       let profileResult = await supabase.from('user_profiles')
-        .select('user_id, avatar_path, updated_at, color_hex, display_name').in('user_id', profileUserIds);
+        .select('user_id, avatar_path, updated_at, color_hex, display_name, status_text, status_emoji').in('user_id', profileUserIds);
+      if (profileResult.error && /status_text|status_emoji/i.test(profileResult.error.message || '')) {
+        hasProfileCustomization = false;
+        profileResult = await supabase.from('user_profiles')
+          .select('user_id, avatar_path, updated_at, color_hex, display_name').in('user_id', profileUserIds);
+      }
       let profileNameAvailable = true;
       if (profileResult.error && /display_name/i.test(profileResult.error.message || '')) {
         profileNameAvailable = false;
@@ -2274,9 +2346,11 @@ function App() {
         }));
         setAvatarSchemaReady(true);
         setColorSchemaReady(hasProfileColors);
+        setProfileCustomizationSchemaReady(hasProfileCustomization);
       }
     } else {
       setColorSchemaReady(true);
+      setProfileCustomizationSchemaReady(true);
     }
     const profileByUser = new Map(profileRows.map(profile => [profile.user_id, profile]));
     const nextGroupColors = Object.fromEntries(groups.map(group => [
@@ -2303,6 +2377,8 @@ function App() {
         avatar_path: profile?.avatar_path || null,
         avatar_updated_at: profile?.updated_at || null,
         color_hex: profile?.color_hex || getMemberColor(member.user_id),
+        status_text: profile?.status_text || '',
+        status_emoji: profile?.status_emoji || '💬',
         avatar_url: signedAvatarByUser.get(member.user_id) || null
       };
     });
@@ -2315,6 +2391,8 @@ function App() {
         avatar_path: profile?.avatar_path || null,
         avatar_updated_at: profile?.updated_at || null,
         color_hex: profile?.color_hex || getMemberColor(member.user_id),
+        status_text: profile?.status_text || '',
+        status_emoji: profile?.status_emoji || '💬',
         avatar_url: signedAvatarByUser.get(member.user_id) || null
       };
     });
@@ -2409,6 +2487,21 @@ function App() {
     if (isDemo) return;
     try { await loadGroup(currentUser, collection?.id); } catch (err) { notify(err.message || 'Ошибка синхронизации'); }
   }, [isDemo, currentUser, collection?.id, loadGroup, notify]);
+
+  useEffect(() => {
+    if (isDemo || !supabase || !currentUser?.id || !collection?.id) return undefined;
+    const visibleIds = new Set((profileDirectoryMembers.length ? profileDirectoryMembers : members)
+      .map(member => member.user_id).filter(Boolean));
+    const channel = supabase.channel('mzs-profile-updates-' + currentUser.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_profiles' }, payload => {
+        const changedUserId = payload.new?.user_id || payload.old?.user_id;
+        if (!changedUserId || changedUserId === currentUser.id || !visibleIds.has(changedUserId)) return;
+        setAllGroupInsights(null);
+        void loadGroup(currentUser, collection.id).catch(error => notify(error.message || 'Не удалось обновить профиль участника'));
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [isDemo, currentUser?.id, collection?.id, profileDirectoryMembers, members, loadGroup, notify]);
 
   const loadAllGroupInsights = useCallback(async () => {
     if (isDemo) {
@@ -3155,6 +3248,37 @@ function App() {
     notify('Имя обновлено во всех группах');
   }, [activeUser?.id, isDemo, members, demoState, currentUser, loadGroup, collection?.id, notify]);
 
+  const saveProfileStatus = useCallback(async ({ text: statusText, emoji: statusEmoji }) => {
+    const text = String(statusText || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+    const emoji = PROFILE_STATUS_EMOJIS.includes(statusEmoji) ? statusEmoji : '💬';
+    if (!activeUser?.id) throw new Error('Не удалось определить аккаунт.');
+    if (isDemo) {
+      const nextMembers = (members || []).map(member => member.user_id === activeUser.id
+        ? { ...member, status_text: text, status_emoji: emoji }
+        : member);
+      const nextState = { ...demoState, members: nextMembers };
+      setDemoState(nextState);
+      saveDemoState(nextState);
+      setMembers(nextMembers);
+      notify('Статус обновлён в демо-режиме');
+      return;
+    }
+    if (!profileCustomizationSchemaReady) throw new Error('Сначала выполни supabase/migrate-v24.sql в SQL Editor Supabase.');
+    const { error } = await supabase.from('user_profiles').upsert({
+      user_id: currentUser.id, status_text: text, status_emoji: emoji, updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+    if (error) {
+      if (/status_text|status_emoji|schema cache|does not exist/i.test(error.message || '')) {
+        setProfileCustomizationSchemaReady(false);
+        throw new Error('Для статуса выполни supabase/migrate-v24.sql в SQL Editor Supabase.');
+      }
+      throw error;
+    }
+    await loadGroup(currentUser, collection?.id);
+    setAllGroupInsights(null);
+    notify(text ? 'Статус обновлён' : 'Статус очищен');
+  }, [activeUser?.id, isDemo, members, demoState, currentUser, profileCustomizationSchemaReady, loadGroup, collection?.id, notify]);
+
   const saveProfileAvatar = useCallback(async (dataUrl) => {
     if (!currentUser?.id || isDemo) throw new Error('Для сохранения фото нужен аккаунт.');
     if (!avatarSchemaReady) throw new Error('Сначала выполни supabase/migrate-v10.sql в Supabase SQL Editor.');
@@ -3849,11 +3973,12 @@ function App() {
       groupsCount={availableGroups.length || 1}
       onLoadAllGroupInsights={loadAllGroupInsights} onClose={() => setShowInsights(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember}
-      avatarSchemaReady={avatarSchemaReady} colorSchemaReady={colorSchemaReady} isDemo={isDemo}
+      avatarSchemaReady={avatarSchemaReady} colorSchemaReady={colorSchemaReady}
+      profileCustomizationSchemaReady={profileCustomizationSchemaReady} isDemo={isDemo}
       notificationPermission={notificationPermission} notificationPushReady={notificationPushReady}
       notificationPreferences={notificationPreferences} onToggleNotification={updateNotificationPreference}
       onEnableNotifications={enableBrowserNotifications}
-      onSaveName={saveProfileName} onSaveColor={saveProfileColor}
+      onSaveName={saveProfileName} onSaveColor={saveProfileColor} onSaveStatus={saveProfileStatus}
       onSaveAvatar={saveProfileAvatar} onRemoveAvatar={removeProfileAvatar}
       onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)} />}
     {deletePlace && <ConfirmDelete place={deletePlace} onCancel={() => setDeletePlace(null)} onConfirm={deleteRestaurant} busy={busy} />}
