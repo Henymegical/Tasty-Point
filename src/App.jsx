@@ -243,7 +243,7 @@ function AuthScreen() {
 }
 function FriesMark({ small = false }) {
   return <div className={cx('fries-mark mzs-mark', small && 'small')} aria-label="МЗС">
-    <img src="/icons/icon-512.png?v=7" alt="" draggable="false" />
+    <img src="/mzs-logo.png?v=8" alt="" draggable="false" />
   </div>;
 }
 

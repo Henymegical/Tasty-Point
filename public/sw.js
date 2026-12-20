@@ -1,5 +1,5 @@
-const CACHE_NAME = 'our-macs-shell-v3';
-const APP_SHELL = ['/', '/index.html', '/icons/icon-192.png?v=7', '/icons/icon-512.png?v=7', '/manifest.webmanifest'];
+const CACHE_NAME = 'our-macs-shell-v4';
+const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=8', '/manifest.webmanifest'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));

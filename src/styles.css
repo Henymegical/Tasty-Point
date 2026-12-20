@@ -2933,3 +2933,16 @@ body { color-scheme: dark; background: #0b0d12; }
   content: none !important;
   display: none !important;
 }
+
+
+/* The supplied MZS artwork already contains its own rounded tile. */
+.redesigned-app .brand-mark .mzs-mark.small {
+  width: 31px !important;
+  height: 31px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+}
