@@ -1756,18 +1756,13 @@ function App() {
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
       <div className="brand-wordmark"><b>Мака за строчество</b></div>
+      <button className="avatar account-avatar topbar-account" type="button" title="Настройки профиля" aria-label="Настройки профиля"
+        onClick={() => setShowSettings(true)}>
+        {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <Settings2 size={17}/>}
+      </button>
     </header>
     <div className="app-body">
     <aside className="nav-rail" aria-label="Навигация МЗС">
-      <div className="nav-rail-brand"><FriesMark small /></div>
-      <button className="nav-rail-action nav-rail-group" type="button"
-        title={`Группа: ${collection?.name || 'МЗС'} · Переключить группу`}
-        aria-label="Переключить группу"
-        onClick={() => isDemo ? notify('Группы доступны после подключения аккаунта') : setShowGroupManager(true)}>
-        <Layers3 size={19}/>
-        <span className="nav-rail-group-dot" style={{ backgroundColor: collectionColor }}/>
-      </button>
-      <span className="nav-rail-divider"/>
       <button className={cx('nav-rail-action', (sidebarPinned || sidebarHoverOpen) && 'active')} type="button"
         title="Показать или скрыть список маков" aria-label="Показать или скрыть список маков"
         onClick={() => {
@@ -1780,13 +1775,16 @@ function App() {
         onClick={() => { setInsightsTab('activity'); setShowInsights(true); }}><Activity size={18}/></button>
       <button className="nav-rail-action" type="button" title="Статистика" aria-label="Статистика"
         onClick={() => { setInsightsTab('stats'); setShowInsights(true); }}><TrendingUp size={18}/></button>
-      <button className="nav-rail-action" type="button" title="Пригласить друга" aria-label="Пригласить друга"
-        onClick={() => setShowShare(true)}><Share2 size={18}/></button>
       <div className="nav-rail-spacer"/>
-      <button className="nav-rail-account" type="button" title="Настройки профиля" aria-label="Настройки профиля"
-        onClick={() => setShowSettings(true)}>
-        {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <Settings2 size={18}/>}
+      <button className="nav-rail-action nav-rail-group" type="button"
+        title={`Группа: ${collection?.name || 'МЗС'} · Переключить группу`}
+        aria-label="Переключить группу"
+        onClick={() => isDemo ? notify('Группы доступны после подключения аккаунта') : setShowGroupManager(true)}>
+        <Layers3 size={19}/>
+        <span className="nav-rail-group-dot" style={{ backgroundColor: collectionColor }}/>
       </button>
+      <button className="nav-rail-action nav-rail-invite" type="button" title="Пригласить друга" aria-label="Пригласить друга"
+        onClick={() => setShowShare(true)}><Share2 size={18}/></button>
     </aside>
 
     <main className={cx('main-grid', !(sidebarPinned || sidebarHoverOpen) && 'sidebar-collapsed')}>

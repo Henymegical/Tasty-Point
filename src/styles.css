@@ -3581,3 +3581,173 @@ body { color-scheme: dark; background: #0b0d12; }
     display: none !important;
   }
 }
+
+
+/* Restore the true glass effect: the map extends behind both navigation surfaces. */
+.redesigned-app .topbar.brand-only,
+.redesigned-app .topbar.brand-only:hover {
+  position: relative;
+  z-index: 720;
+  background:
+    radial-gradient(78% 180% at 16% 0%, rgba(230,93,80,.10), transparent 66%),
+    linear-gradient(112deg,
+      rgba(35,40,52,.58) 0%,
+      rgba(25,29,40,.54) 48%,
+      rgba(12,15,23,.58) 100%) !important;
+  border-bottom: 1px solid rgba(255,255,255,.12);
+  box-shadow: 0 8px 26px rgba(0,0,0,.16);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+.redesigned-app .topbar.brand-only:hover {
+  /* Hover must not brighten the glass. */
+  background:
+    radial-gradient(78% 180% at 16% 0%, rgba(230,93,80,.10), transparent 66%),
+    linear-gradient(112deg,
+      rgba(35,40,52,.58) 0%,
+      rgba(25,29,40,.54) 48%,
+      rgba(12,15,23,.58) 100%) !important;
+}
+.redesigned-app .topbar.brand-only::before { background: none !important; }
+.redesigned-app .brand-wordmark { position: relative; z-index: 1; }
+.redesigned-app .topbar-account {
+  position: absolute;
+  top: 50%;
+  right: 17px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  overflow: hidden;
+  transform: translateY(-50%);
+  border: 1px solid rgba(222,230,244,.24);
+  background: rgba(255,255,255,.075);
+  color: #e7ebf2;
+  box-shadow: inset 0 1px rgba(255,255,255,.09), 0 3px 12px rgba(0,0,0,.16);
+  cursor: pointer;
+}
+.redesigned-app .topbar-account:hover {
+  background: rgba(255,255,255,.075);
+  border-color: rgba(222,230,244,.24);
+  color: #fff;
+}
+.redesigned-app .topbar-account img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Narrow glass side rail floats over the map instead of sitting beside a blank gutter. */
+@media (min-width: 761px) {
+  .redesigned-app .app-body { position: relative; }
+  .redesigned-app .nav-rail {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 680;
+    width: 62px;
+    min-width: 62px;
+    height: 100%;
+    flex: 0 0 62px;
+    gap: 9px;
+    padding: 13px 7px 13px;
+    background:
+      radial-gradient(130% 42% at 0% 0%, rgba(230,93,80,.08), transparent 76%),
+      linear-gradient(180deg,
+        rgba(35,40,52,.58) 0%,
+        rgba(25,29,40,.54) 48%,
+        rgba(12,15,23,.58) 100%) !important;
+    border-right: 1px solid rgba(255,255,255,.11);
+    box-shadow: 8px 0 26px rgba(0,0,0,.16);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
+    backdrop-filter: blur(18px) saturate(1.25);
+  }
+  .redesigned-app .nav-rail:hover {
+    background:
+      radial-gradient(130% 42% at 0% 0%, rgba(230,93,80,.08), transparent 76%),
+      linear-gradient(180deg,
+        rgba(35,40,52,.58) 0%,
+        rgba(25,29,40,.54) 48%,
+        rgba(12,15,23,.58) 100%) !important;
+  }
+  .redesigned-app .nav-rail-action {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+    border-radius: 12px;
+  }
+  .redesigned-app .nav-rail-action svg { width: 17px; height: 17px; }
+  .redesigned-app .nav-rail-divider { display: none; }
+  .redesigned-app .nav-rail-group-dot { border-color: rgba(23,28,38,.92); }
+  .redesigned-app .nav-rail-spacer { min-height: 12px; }
+  .redesigned-app .main-grid {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .redesigned-app .workspace {
+    top: -54px;
+    height: calc(100% + 54px);
+  }
+  .redesigned-app .sidebar {
+    left: 62px;
+    max-width: min(330px, calc(100vw - 62px));
+  }
+  .redesigned-app .main-grid.sidebar-collapsed .sidebar { left: -340px; }
+  .redesigned-app.is-picking .nav-rail { display: none; }
+  .redesigned-app.is-picking .workspace { top: -54px; height: calc(100% + 54px); }
+}
+
+/* On phones the glass rail remains a bottom bar; group and invite live at its end. */
+@media (max-width: 760px) {
+  .redesigned-app .topbar.brand-only,
+  .redesigned-app .topbar.brand-only:hover {
+    background:
+      radial-gradient(78% 180% at 16% 0%, rgba(230,93,80,.10), transparent 66%),
+      linear-gradient(112deg,
+        rgba(35,40,52,.56) 0%,
+        rgba(25,29,40,.51) 48%,
+        rgba(12,15,23,.55) 100%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    backdrop-filter: blur(16px) saturate(1.2);
+  }
+  .redesigned-app .topbar-account { right: 11px; width: 33px; height: 33px; }
+  .redesigned-app .app-body { position: relative; }
+  .redesigned-app .nav-rail {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    min-width: 0;
+    height: 61px;
+    min-height: 61px;
+    flex: 0 0 61px;
+    gap: 4px;
+    padding: 7px max(10px, env(safe-area-inset-left)) max(7px, env(safe-area-inset-bottom));
+    background:
+      radial-gradient(110% 220% at 14% 0%, rgba(230,93,80,.10), transparent 72%),
+      linear-gradient(112deg,
+        rgba(35,40,52,.58) 0%,
+        rgba(25,29,40,.54) 48%,
+        rgba(12,15,23,.58) 100%) !important;
+    border-top: 1px solid rgba(255,255,255,.12);
+    border-right: 0;
+    box-shadow: 0 -8px 26px rgba(0,0,0,.17);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
+    backdrop-filter: blur(18px) saturate(1.25);
+  }
+  .redesigned-app .nav-rail:hover {
+    background:
+      radial-gradient(110% 220% at 14% 0%, rgba(230,93,80,.10), transparent 72%),
+      linear-gradient(112deg,
+        rgba(35,40,52,.58) 0%,
+        rgba(25,29,40,.54) 48%,
+        rgba(12,15,23,.58) 100%) !important;
+  }
+  .redesigned-app .nav-rail-action { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; }
+  .redesigned-app .nav-rail-spacer { display: none; }
+  .redesigned-app .workspace {
+    top: -49px;
+    height: calc(100% + 49px);
+  }
+  .redesigned-app.is-picking .workspace { top: -49px; height: calc(100% + 49px); }
+}
+@media (max-width: 360px) {
+  .redesigned-app .nav-rail { gap: 2px; padding-left: 6px; padding-right: 6px; }
+  .redesigned-app .nav-rail-action { width: 31px; height: 32px; flex-basis: 31px; }
+}
