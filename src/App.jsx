@@ -1538,8 +1538,7 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
     const average = getRatingAverage(rating);
     return average !== null && Math.round(average) === score;
   }).length);
-  const maxRating = Math.max(1, ...ratingCounts);
-  const average = getGroupRatingSummary(ratings).average;
+  const totalRatedReviews = ratingCounts.reduce((sum, count) => sum + count, 0);
 
   return <section className="stats-personal-charts">
     <div className="stats-chart-card stats-progress-card">
@@ -1571,14 +1570,19 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
         </div>)}
       </div>
     </div>
-    <div className="stats-chart-card">
-      <div className="stats-chart-heading"><b>Распределение оценок</b><small>Средняя оценка каждого мака</small></div>
-      <div className="stats-rating-bars">
-        {ratingCounts.map((count, index) => <div className="stats-rating-row" key={index}>
-          <b>{index + 1}</b><div><i style={{ width: count / maxRating * 100 + '%' }}/></div><small>{count}</small>
-        </div>)}
+    <div className="stats-chart-card stats-rating-distribution-card">
+      <div className="stats-chart-heading">
+        <b>Оценки по звёздам</b>
+        <small>Каждый твой отзыв: среднее четырёх критериев, округлённое до целой звезды.</small>
       </div>
-      <div className="stats-chart-foot"><span>Средняя оценка</span><strong>{average === null ? '—' : average.toFixed(1) + ' / 5'}</strong></div>
+      {totalRatedReviews ? <div className="stats-rating-bars">
+        {ratingCounts.map((count, index) => <div className="stats-rating-row" key={index}>
+          <b>{index + 1}★</b>
+          <div><i style={{ width: (count / totalRatedReviews * 100) + '%' }}/></div>
+          <small>{count} · {Math.round(count / totalRatedReviews * 100)}%</small>
+        </div>)}
+      </div> : <div className="stats-distribution-empty">Пока нет оценённых маков.</div>}
+      <div className="stats-chart-foot"><span>Всего твоих оценок</span><strong>{totalRatedReviews}</strong></div>
     </div>
   </section>;
 }
@@ -1639,23 +1643,22 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
   return createPortal(
     <div className="modal-backdrop stats-personal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
       <div className="modal-card wide stats-personal-popup" role="dialog" aria-modal="true"
-        aria-label={'Статистика · '+(member.user_id===member.currentUserId?'Ты':(member.display_name||'Участник'))}>
+        aria-label={'Личная статистика · '+(member.user_id===member.currentUserId?'Ты':(member.display_name||'Участник'))}>
         <div className="modal-head">
-          <div><h3>Статистика · {member.user_id===member.currentUserId?'Ты':(member.display_name||'Участник')}</h3>
+          <div><h3>Личная статистика</h3>
             <p>{showingAll?'Все группы вместе':scopeName}</p></div>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Закрыть статистику"><X size={19}/></button>
         </div>
         <div className="stats-popup-scroll">
           <div className="stats-profile-heading">
             <ProfileAvatar member={member} className="stats-profile-avatar" role={member.user_id===member.currentUserId?'mine':'friend'}/>
-            <div><b>{member.user_id===member.currentUserId?'Твоя статистика':(member.display_name||'Участник')}</b>
-              <small>{showingAll?'Личные результаты во всех группах':'Личные результаты в этой группе'}</small></div>
+            <b>{member.user_id===member.currentUserId?'Ты':(member.display_name||'Участник')}</b>
             {showingAll&&<span className="stats-profile-chip">{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</span>}
           </div>
           <div className="stats-personal-kpis">
-            <div className="stats-kpi-primary"><small>Посещено маков</small><strong>{visited}</strong><span>из {totalPlaces} в карте</span></div>
-            <div><small>Оценено</small><strong>{rated}</strong><span>мест</span></div>
-            <div><small>Средняя оценка</small><strong>{score(average)}<em>/ 5</em></strong><span>личный рейтинг</span></div>
+            <div className="stats-kpi-primary"><small>Посещено</small><strong>{visited}</strong><span>из {totalPlaces} маков</span></div>
+            <div><small>Оценено</small><strong>{rated}</strong><span>маков</span></div>
+            <div><small>Средняя оценка</small><strong>{score(average)}<em>/ 5</em></strong><span>по твоим отзывам</span></div>
           </div>
           <PersonalStatsCharts totalPlaces={totalPlaces} visits={ownVisits} ratings={ownRatings}/>
           <TasteHeatmap ratings={ownRatings} comparisonRatings={comparisonRatings} title="Карта вкусов" comparisonLabel="Среднее других"/>
@@ -1680,7 +1683,7 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
   const byMonth=months.map(month=>visits.filter(row=>String(row.visited_on||row.created_at||'').slice(0,7)===month.key).length);
   const maxMonth=Math.max(1,...byMonth);
   const distribution=[1,2,3,4,5].map(score=>ratings.filter(row=>{const value=getRatingAverage(row);return value!==null&&Math.round(value)===score;}).length);
-  const maxDistribution=Math.max(1,...distribution);
+  const totalRatedReviews=distribution.reduce((sum,count)=>sum+count,0);
   const byPlace=new Map();
   ratings.forEach(row=>{const value=getRatingAverage(row);if(!row.restaurant_id||value===null)return;if(!byPlace.has(row.restaurant_id))byPlace.set(row.restaurant_id,[]);byPlace.get(row.restaurant_id).push(value);});
   const topPlaces=[...byPlace.entries()].map(([id,values])=>({place:restaurants.find(row=>row.id===id),average:values.reduce((sum,x)=>sum+x,0)/values.length,votes:values.length}))
@@ -1708,13 +1711,19 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
           </div>)}
         </div>
       </div>
-      <div className="stats-aggregate-card">
-        <div className="stats-aggregate-card-head"><b>Распределение оценок</b><small>Средняя оценка каждого отзыва</small></div>
-        <div className="stats-aggregate-distribution">
-          {distribution.map((count,index)=><div className="stats-aggregate-distribution-row" key={index}>
-            <b>{index+1}</b><div><i style={{width:(count/maxDistribution*100)+'%'}}/></div><small>{count}</small>
-          </div>)}
+      <div className="stats-aggregate-card stats-aggregate-rating-card">
+        <div className="stats-aggregate-card-head">
+          <b>Оценки участников</b>
+          <small>Каждая оценка — один отзыв одного человека. Среднее четырёх критериев округляется до целой звезды.</small>
         </div>
+        {totalRatedReviews ? <div className="stats-aggregate-distribution">
+          {distribution.map((count,index)=><div className="stats-aggregate-distribution-row" key={index}>
+            <b>{index+1}★</b>
+            <div><i style={{width:(count/totalRatedReviews*100)+'%'}}/></div>
+            <small>{count} · {Math.round(count/totalRatedReviews*100)}%</small>
+          </div>)}
+        </div> : <div className="stats-aggregate-empty">Пока нет оценок.</div>}
+        <div className="stats-distribution-total">Всего отзывов с оценкой <strong>{totalRatedReviews}</strong></div>
       </div>
     </div>
     <TasteHeatmap ratings={ratings} title="Карта вкусов группы" comparisonLabel=""/>
