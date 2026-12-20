@@ -9,6 +9,27 @@ function normalizeOsmType(type) {
   return ({ N: 'node', W: 'way', R: 'relation' })[String(type || '').toUpperCase()] || '';
 }
 
+function getCity(properties = {}) {
+  return textValue(
+    properties.city,
+    properties.town,
+    properties.village,
+    properties.locality,
+    properties.municipality,
+    properties.district
+  );
+}
+
+function getAddressFeature(features) {
+  const properties = features.map(feature => feature?.properties || {});
+  return properties.find(item => item.street && item.housenumber)
+    || properties.find(item => item.street)
+    || properties.find(item => item.housenumber)
+    || properties.find(item => item.type === 'street' || item.osm_key === 'highway')
+    || properties[0]
+    || {};
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
@@ -21,11 +42,16 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Некорректные координаты точки.' });
   }
 
+  // Photon radius is measured in kilometres. A 1 km search keeps the result
+  // local to the selected restaurant instead of accepting an address hundreds
+  // of kilometres away.
   const params = new URLSearchParams({
     lat: String(lat),
     lon: String(lon),
     lang: 'ru',
-    radius: '500'
+    radius: '1',
+    limit: '5',
+    distance_sort: 'true'
   });
 
   try {
@@ -38,17 +64,34 @@ export default async function handler(req, res) {
     }
 
     const payload = await response.json();
-    const properties = payload?.features?.[0]?.properties || {};
-    const street = textValue(properties.street, properties.name);
-    const house = textValue(properties.housenumber);
+    const features = Array.isArray(payload?.features) ? payload.features : [];
+    const addressProperties = getAddressFeature(features);
+    const cityProperties = features
+      .map(feature => feature?.properties || {})
+      .find(properties => getCity(properties)) || addressProperties;
+
+    const street = textValue(
+      addressProperties.street,
+      addressProperties.type === 'street' || addressProperties.osm_key === 'highway'
+        ? addressProperties.name
+        : ''
+    );
+    const house = textValue(addressProperties.housenumber);
     const address = [street, house].filter(Boolean).join(', ');
+    const city = getCity(cityProperties);
+    const region = textValue(
+      cityProperties.state,
+      cityProperties.county,
+      addressProperties.state,
+      addressProperties.county
+    );
 
     return res.status(200).json({
-      address: address || textValue(properties.name),
-      city: textValue(properties.city, properties.town, properties.village, properties.locality, properties.municipality),
-      region: textValue(properties.state, properties.county),
-      osm_type: normalizeOsmType(properties.osm_type),
-      osm_id: properties.osm_id ? Number(properties.osm_id) : null
+      address,
+      city,
+      region,
+      osm_type: normalizeOsmType(addressProperties.osm_type),
+      osm_id: addressProperties.osm_id ? Number(addressProperties.osm_id) : null
     });
   } catch {
     return res.status(502).json({ error: 'Не удалось определить адрес по карте.' });

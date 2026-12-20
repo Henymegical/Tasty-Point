@@ -431,17 +431,30 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
         </button>
       </div>
 
-      {hasSelectedPoint && <label className="place-address-field">
-        Адрес ресторана <span className="optional-field-note">дополнительно</span>
-        <input
-          type="text"
-          value={form.address || ''}
-          onChange={event => set('address', event.target.value)}
-          placeholder="Улица, дом, торговый центр"
-          maxLength={180}
-        />
-        <small>Адрес не всегда приходит из OpenStreetMap — здесь его можно вписать вручную. На положение метки это не влияет.</small>
-      </label>}
+      {hasSelectedPoint && <>
+        <label className="place-address-field">
+          Город
+          <input
+            type="text"
+            value={form.city || ''}
+            onChange={event => set('city', event.target.value)}
+            placeholder="Определяется по координатам"
+            maxLength={100}
+          />
+          <small>Подставляется автоматически по карте. При необходимости можно исправить вручную.</small>
+        </label>
+        <label className="place-address-field">
+          Адрес ресторана
+          <input
+            type="text"
+            value={form.address || ''}
+            onChange={event => set('address', event.target.value)}
+            placeholder="Улица, дом, торговый центр"
+            maxLength={180}
+          />
+          <small>Ищем ближайший адрес по координатам. Если карта его не знает, его можно вписать вручную.</small>
+        </label>
+      </>}
 
       {!initial?.id && <div className="impression-form-section">
         <div className="impression-form-heading">
@@ -477,7 +490,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
       {formError && <div className="form-error">{formError}</div>}
       <div className="modal-actions">
         <button className="button ghost" type="button" onClick={onClose}>Отмена</button>
-        <button className="button primary" disabled={busy || !form.address.trim()}>
+        <button className="button primary" disabled={busy}>
           {busy ? 'Сохраняю…' : 'Добавить на карту'} <Plus size={16} />
         </button>
       </div>
