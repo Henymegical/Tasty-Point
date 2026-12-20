@@ -6263,27 +6263,26 @@ body { color-scheme: dark; background: #0b0d12; }
   gap:8px;
   margin-top:11px;
 }
-.redesigned-app .detail-share-to-chat {
-  width:36px;
-  height:36px;
-  min-height:36px;
-  display:inline-grid;
+.redesigned-app .detail-share-inline {
+  width:27px;
+  height:27px;
+  flex:0 0 27px;
+  display:grid;
   place-items:center;
   padding:0;
-  border:1px solid rgba(230,120,105,.24);
-  border-radius:10px;
+  border:1px solid rgba(230,120,105,.22);
+  border-radius:8px;
   color:#e9b0a7;
-  background:rgba(230,93,80,.075);
+  background:rgba(230,93,80,.055);
   cursor:pointer;
   transition:background .15s,border-color .15s,color .15s,transform .15s;
 }
-.redesigned-app .detail-share-to-chat svg { display:block; }
-.redesigned-app .detail-share-to-chat:hover {
+.redesigned-app .detail-share-inline:hover {
   border-color:rgba(230,120,105,.48);
   color:#ffd0c7;
   background:rgba(230,93,80,.14);
 }
-.redesigned-app .detail-share-to-chat:active { transform:scale(.96); }
+.redesigned-app .detail-share-inline:active { transform:scale(.96); }
 .redesigned-app .stats-rebuilt-dashboard { max-height:min(72dvh,720px); overflow-y:auto; overscroll-behavior:contain; display:grid; gap:15px; padding:11px 3px 5px; scrollbar-width:thin; }
 .redesigned-app .stats-aggregate-dashboard { display:grid; gap:12px; }
 .redesigned-app .stats-aggregate-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:2px 2px 4px; }
@@ -6403,13 +6402,14 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 .redesigned-app .rating-person-photo-background img {
   display:block;
-  width:68%;
+  width:76%;
   height:100%;
   object-fit:contain;
   object-position:right center;
-  opacity:.72;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.2) 12%,#000 38%,#000 78%,transparent 100%);
-  mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.2) 12%,#000 38%,#000 78%,transparent 100%);
+  opacity:.58;
+  filter:saturate(.82);
+  -webkit-mask-image:radial-gradient(ellipse 78% 92% at 76% 50%,#000 0%,rgba(0,0,0,.94) 34%,rgba(0,0,0,.68) 58%,transparent 100%);
+  mask-image:radial-gradient(ellipse 78% 92% at 76% 50%,#000 0%,rgba(0,0,0,.94) 34%,rgba(0,0,0,.68) 58%,transparent 100%);
 }
 .redesigned-app .rating-person-photo-actions {
   display:flex;
@@ -6418,8 +6418,8 @@ body { color-scheme: dark; background: #0b0d12; }
   flex:0 0 auto;
 }
 .redesigned-app .rating-person-photo-actions button {
-  width:23px;
-  height:23px;
+  width:27px;
+  height:27px;
   display:grid;
   place-items:center;
   padding:0;
@@ -6456,7 +6456,7 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 @media (max-width:760px) {
   .redesigned-app .rating-person-photo-background img { width:72%; }
-  .redesigned-app .rating-person-photo-actions button { width:22px; height:22px; }
+  .redesigned-app .rating-person-photo-actions button { width:27px; height:27px; }
 }
 
 /* Personal statistics are portalled to document.body, so they need unscoped styles. */
