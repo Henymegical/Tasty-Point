@@ -1603,21 +1603,24 @@ function App() {
           }).select('*').single();
       if (error) throw error;
       setChatMessages(old => old.some(message => message.id === data.id) ? old : [...old, data]);
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const accessToken = sessionData?.session?.access_token;
-        if (accessToken) {
-          await fetch('/api/push/send', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
-            body: JSON.stringify(direct
-              ? { kind: 'direct', messageId: data.id }
-              : { kind: 'group', messageId: data.id, collectionId: collection?.id })
-          });
+      // Delivery is best-effort and must not hold the chat composer open after the message is saved.
+      void (async () => {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const accessToken = sessionData?.session?.access_token;
+          if (accessToken) {
+            await fetch('/api/push/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+              body: JSON.stringify(direct
+                ? { kind: 'direct', messageId: data.id }
+                : { kind: 'group', messageId: data.id, collectionId: collection?.id })
+            });
+          }
+        } catch {
+          // A push failure must not undo a message that is already saved.
         }
-      } catch {
-        // The message is already saved; a push failure must not undo it.
-      }
+      })();
       return true;
     } catch (error) { notify(error.message || 'Не удалось отправить сообщение'); return false; }
     finally { setChatBusy(false); }
@@ -1729,10 +1732,9 @@ function App() {
       };
       const show = async () => {
         try {
+          if (notificationPushReady) return; // The registered server-side subscription receives this via Web Push.
           if ('serviceWorker' in navigator) {
             const registration = await navigator.serviceWorker.ready;
-            const subscription = await registration.pushManager?.getSubscription();
-            if (subscription) return; // Web Push will display this event; avoid a duplicate local notification.
             await registration.showNotification(title, options);
           } else {
             new Notification(title, options);
@@ -1755,7 +1757,7 @@ function App() {
     }, payload => notifyIncoming(payload?.new, 'direct'));
     channel.subscribe();
     return () => { alive = false; supabase.removeChannel(channel); };
-  }, [isDemo, currentUser?.id, collection?.id, availableGroups]);
+  }, [isDemo, currentUser?.id, collection?.id, availableGroups, notificationPushReady]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) { applyDemo(readDemoState()); return; }
