@@ -7770,3 +7770,63 @@ body { color-scheme: dark; background: #0b0d12; }
     flex-basis:55px;
   }
 }
+
+
+/* v31: make the account identity tile square and improve rating text legibility. */
+.redesigned-app .account-settings-modal .settings-profile {
+  width:min(100%,232px);
+  aspect-ratio:1 / 1;
+  min-height:0;
+  margin:0 auto;
+  flex-direction:column;
+  justify-content:center;
+  gap:14px;
+  padding:22px;
+  text-align:center;
+}
+.redesigned-app .account-settings-modal .settings-avatar-wrap {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.redesigned-app .account-settings-modal .settings-profile-copy {
+  width:100%;
+  justify-items:center;
+  gap:6px;
+}
+.redesigned-app .account-settings-modal .settings-profile-copy small {
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.redesigned-app .place-form-modal .impression-rating-heading small {
+  color:#b5bfce;
+  font-size:11px;
+  line-height:1.4;
+  font-weight:550;
+}
+.redesigned-app .place-form-modal .rating-editor-row > span {
+  color:#d0d6df;
+  font-size:11px;
+  font-weight:750;
+}
+.redesigned-app .place-form-modal .rating-score-buttons { gap:3px; }
+.redesigned-app .place-form-modal .rating-score-buttons button {
+  width:28px;
+  height:29px;
+}
+.redesigned-app .place-form-modal .rating-score-buttons button svg {
+  width:18px;
+  height:18px;
+}
+@media (max-width:760px) {
+  .redesigned-app .account-settings-modal .settings-profile {
+    width:min(100%,216px);
+    padding:18px;
+  }
+  .redesigned-app .place-form-modal .impression-rating-heading small { font-size:10.5px; }
+  .redesigned-app .place-form-modal .rating-editor-row > span { font-size:10.5px; }
+  .redesigned-app .place-form-modal .rating-score-buttons button {
+    width:25px;
+    height:27px;
+  }
+}

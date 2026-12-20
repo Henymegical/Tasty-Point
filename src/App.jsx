@@ -3036,10 +3036,105 @@ function App() {
     }
   }, [isDemo, activeUser?.id, currentUser?.id, activitySchemaReady, notify]);
 
+  const refreshChatUnreadCount = useCallback(async () => {
+    if (isDemo || !currentUser?.id || !supabase) {
+      setChatUnreadCount(0);
+      return;
+    }
+    const groupIds = [...new Set([...(availableGroups || []).map(group => group.id), collection?.id].filter(Boolean))];
+    if (!groupIds.length) {
+      setChatUnreadCount(0);
+      return;
+    }
+
+    try {
+      const { data: readStates, error: readError } = await supabase.from('chat_read_states')
+        .select('conversation_key,last_read_at').eq('user_id', currentUser.id);
+      if (readError) {
+        setChatReadSchemaReady(false);
+        return;
+      }
+      setChatReadSchemaReady(true);
+      const readAtByConversation = new Map((readStates || []).map(row => [row.conversation_key, row.last_read_at]));
+      const activeView = notificationViewRef.current;
+      const activeConversation = activeView.open
+        ? activeView.mode === 'group'
+          ? (collection?.id ? 'group:' + collection.id : '')
+          : (activeView.targetUserId ? 'direct:' + activeView.targetUserId : '')
+        : '';
+
+      const countUnread = async buildQuery => {
+        let result = await buildQuery().is('deleted_at', null);
+        if (result.error && /deleted_at|schema cache|column/i.test(result.error.message || '')) {
+          result = await buildQuery();
+        }
+        if (result.error) return null;
+        return Number(result.count) || 0;
+      };
+
+      const groupCounts = await Promise.all(groupIds.map(async groupId => {
+        const conversationKey = 'group:' + groupId;
+        if (conversationKey === activeConversation) return 0;
+        const membership = profileDirectoryMembers.find(member =>
+          member.collection_id === groupId && member.user_id === currentUser.id
+        );
+        const cursor = readAtByConversation.get(conversationKey) || membership?.joined_at || new Date().toISOString();
+        return countUnread(() => supabase.from('group_messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('collection_id', groupId)
+          .neq('sender_id', currentUser.id)
+          .gt('created_at', cursor));
+      }));
+
+      const { data: directRows, error: directError } = await supabase.from('direct_messages')
+        .select('sender_id')
+        .eq('recipient_id', currentUser.id)
+        .neq('sender_id', currentUser.id)
+        .limit(1000);
+      if (directError) return;
+      const directSenders = new Set((directRows || []).map(row => row.sender_id).filter(Boolean));
+      for (const conversationKey of readAtByConversation.keys()) {
+        if (conversationKey.startsWith('direct:')) directSenders.add(conversationKey.slice(7));
+      }
+
+      const directCounts = await Promise.all([...directSenders].map(async senderId => {
+        const conversationKey = 'direct:' + senderId;
+        if (conversationKey === activeConversation) return 0;
+        const cursor = readAtByConversation.get(conversationKey) || '1970-01-01T00:00:00.000Z';
+        return countUnread(() => supabase.from('direct_messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('sender_id', senderId)
+          .eq('recipient_id', currentUser.id)
+          .gt('created_at', cursor));
+      }));
+
+      const allCounts = [...groupCounts, ...directCounts];
+      if (allCounts.some(count => count === null)) return;
+      setChatUnreadCount(Math.min(99, allCounts.reduce((sum, count) => sum + count, 0)));
+    } catch {
+      // Keep the last known badge count if a temporary network request fails.
+    }
+  }, [isDemo, currentUser?.id, availableGroups, collection?.id, profileDirectoryMembers]);
+
   useEffect(() => {
     notificationViewRef.current = { open: showChat, mode: chatMode, targetUserId: chatTargetUserId };
     if (showChat) setChatUnreadCount(0);
-  }, [showChat, chatMode, chatTargetUserId, collection?.id]);
+    else void refreshChatUnreadCount();
+  }, [showChat, chatMode, chatTargetUserId, collection?.id, refreshChatUnreadCount]);
+
+  useEffect(() => {
+    if (isDemo || !currentUser?.id) return undefined;
+    const refreshWhenActive = () => {
+      if (document.visibilityState === 'visible') void refreshChatUnreadCount();
+    };
+    void refreshChatUnreadCount();
+    window.addEventListener('focus', refreshWhenActive);
+    document.addEventListener('visibilitychange', refreshWhenActive);
+    return () => {
+      window.removeEventListener('focus', refreshWhenActive);
+      document.removeEventListener('visibilitychange', refreshWhenActive);
+    };
+  }, [isDemo, currentUser?.id, refreshChatUnreadCount]);
 
   const activeConversationKey = chatMode === 'people'
     ? (chatTargetUserId ? 'direct:' + chatTargetUserId : '')
