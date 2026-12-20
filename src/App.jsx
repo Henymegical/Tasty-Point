@@ -242,7 +242,9 @@ function AuthScreen() {
   </div>;
 }
 function FriesMark({ small = false }) {
-  return <div className={cx('fries-mark mzs-mark', small && 'small')} aria-label="МЗС"><span className="mzs-letters">МЗС</span><i /></div>;
+  return <div className={cx('fries-mark mzs-mark', small && 'small')} aria-label="МЗС">
+    <img src="/icons/icon-512.png?v=7" alt="" draggable="false" />
+  </div>;
 }
 
 function GroupSetup({ user, onCreate, onJoin, onSignOut }) {
