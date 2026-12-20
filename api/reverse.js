@@ -145,7 +145,7 @@ export default async function handler(req, res) {
   }
 
   const params = new URLSearchParams({
-    lat: String(lat), lon: String(lon), lang: 'ru', radius: '1', limit: '8'
+    lat: String(lat), lon: String(lon), lang: 'default', radius: '1', limit: '8'
   });
   let photon = { address: '', city: '', region: '', osm_type: '', osm_id: null };
   try {
