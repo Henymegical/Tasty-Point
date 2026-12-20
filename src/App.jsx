@@ -654,10 +654,7 @@ function PlaceDetails({
       <h3>{place.custom_name || 'Мак'}</h3>
       {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
     </div>
-    <div className="detail-address-row">
-      <p className="detail-address">{[place.address, place.city, place.region].filter(Boolean).join(', ') || 'Адрес пока не указан'}</p>
-      {!editingDetails && <button className="detail-address-edit-button" type="button" title="Изменить адрес" aria-label="Изменить адрес" onClick={beginEditDetails}><Pencil size={13} /></button>}
-    </div>
+    <p className="detail-address">{[place.address, place.city, place.region].filter(Boolean).join(', ') || 'Адрес пока не указан'}</p>
     {editingDetails && <form className="place-details-edit" onSubmit={savePlaceDetails}>
       <label>Название мака
         <input autoFocus maxLength={40} value={nameDraft} onChange={event => setNameDraft(event.target.value)} placeholder="Название этого мака" />
