@@ -6256,13 +6256,34 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .stats-personal-popup .stats-popup-scroll { flex:1 1 auto; }
 
 
-.redesigned-app .detail-place-actions { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:8px; margin-top:11px; }
-.redesigned-app .detail-share-to-chat {
- min-height:34px; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:0 11px;
- border:1px solid rgba(230,120,105,.2); border-radius:9px; color:#e9b0a7; background:rgba(230,93,80,.075);
- font-size:9px; font-weight:750; cursor:pointer; transition:background .15s,border-color .15s,color .15s;
+.redesigned-app .detail-place-actions {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 36px;
+  align-items:center;
+  gap:8px;
+  margin-top:11px;
 }
-.redesigned-app .detail-share-to-chat:hover { border-color:rgba(230,120,105,.4); background:rgba(230,93,80,.14); color:#ffd0c7; }
+.redesigned-app .detail-share-to-chat {
+  width:36px;
+  height:36px;
+  min-height:36px;
+  display:inline-grid;
+  place-items:center;
+  padding:0;
+  border:1px solid rgba(230,120,105,.24);
+  border-radius:10px;
+  color:#e9b0a7;
+  background:rgba(230,93,80,.075);
+  cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s,transform .15s;
+}
+.redesigned-app .detail-share-to-chat svg { display:block; }
+.redesigned-app .detail-share-to-chat:hover {
+  border-color:rgba(230,120,105,.48);
+  color:#ffd0c7;
+  background:rgba(230,93,80,.14);
+}
+.redesigned-app .detail-share-to-chat:active { transform:scale(.96); }
 .redesigned-app .stats-rebuilt-dashboard { max-height:min(72dvh,720px); overflow-y:auto; overscroll-behavior:contain; display:grid; gap:15px; padding:11px 3px 5px; scrollbar-width:thin; }
 .redesigned-app .stats-aggregate-dashboard { display:grid; gap:12px; }
 .redesigned-app .stats-aggregate-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:2px 2px 4px; }
@@ -6348,8 +6369,6 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .stats-aggregate-chart-grid { grid-template-columns:1fr; }
   .redesigned-app .stats-taste-tile-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .redesigned-app .stats-participant-grid { grid-template-columns:1fr; }
-  .redesigned-app .detail-place-actions { grid-template-columns:1fr; }
-  .redesigned-app .detail-share-to-chat { width:100%; min-height:38px; }
 }
 
 
@@ -6361,39 +6380,84 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .activity-event-message::first-line { color:#f0b6a8; font-weight:800; }
 
 
-/* One private, tiny photo per member and saved mac. */
-.redesigned-app .rating-person-photo-area {
-  position:relative; display:flex; align-items:center; gap:10px; min-height:62px;
-  margin:0 0 8px 31px; padding:7px; border:1px solid rgba(255,255,255,.075);
-  border-radius:9px; background:linear-gradient(120deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+/* Personal place photos fade into the card instead of taking their own row. */
+.redesigned-app .rating-person-card {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  background:#191e28;
 }
-.redesigned-app .rating-person-photo {
-  display:block; width:112px; height:76px; flex:0 0 112px; object-fit:cover;
-  border-radius:7px; background:#10141b;
+.redesigned-app .rating-person-card > :not(.rating-person-photo-background) {
+  position:relative;
+  z-index:1;
 }
-.redesigned-app .rating-person-photo-empty { display:flex; align-items:center; gap:9px; min-width:0; color:#9eacbe; }
-.redesigned-app .rating-person-photo-empty > svg { color:#df8f82; flex:0 0 auto; }
-.redesigned-app .rating-person-photo-empty > span { display:grid; gap:3px; }
-.redesigned-app .rating-person-photo-empty b { color:#e5e8ed; font-size:8px; }
-.redesigned-app .rating-person-photo-empty small { color:#8491a2; font-size:7px; }
-.redesigned-app .rating-person-photo-actions { display:flex; gap:5px; margin-left:auto; flex:0 0 auto; }
+.redesigned-app .rating-person-photo-background {
+  position:absolute;
+  z-index:0;
+  inset:0;
+  display:flex;
+  justify-content:flex-end;
+  overflow:hidden;
+  border-radius:inherit;
+  pointer-events:none;
+}
+.redesigned-app .rating-person-photo-background img {
+  display:block;
+  width:68%;
+  height:100%;
+  object-fit:contain;
+  object-position:right center;
+  opacity:.72;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.2) 12%,#000 38%,#000 78%,transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.2) 12%,#000 38%,#000 78%,transparent 100%);
+}
+.redesigned-app .rating-person-photo-actions {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  flex:0 0 auto;
+}
 .redesigned-app .rating-person-photo-actions button {
-  width:28px; height:28px; display:grid; place-items:center; border:1px solid rgba(255,255,255,.09);
-  border-radius:8px; color:#b9c2ce; background:rgba(255,255,255,.035); cursor:pointer;
+  width:23px;
+  height:23px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:7px;
+  color:#d5dce6;
+  background:rgba(17,22,31,.72);
+  backdrop-filter:blur(5px);
+  cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,color .16s ease;
 }
-.redesigned-app .rating-person-photo-actions button:hover { color:#f1b0a4; border-color:rgba(231,126,112,.35); background:rgba(231,126,112,.1); }
+.redesigned-app .rating-person-photo-actions button:hover {
+  border-color:rgba(231,126,112,.45);
+  color:#ffb5a9;
+  background:rgba(30,34,44,.92);
+}
 .redesigned-app .rating-person-photo-actions button:disabled { opacity:.45; cursor:wait; }
-.redesigned-app .rating-person-photo-input { display:none; }
-.redesigned-app .rating-person-photo-loading,
-.redesigned-app .rating-person-photo-error { position:absolute; left:8px; bottom:-17px; display:flex; align-items:center; gap:4px; color:#e0a196; font-size:7px; }
-.redesigned-app .rating-person-photo-error { color:#e99a8d; }
-.redesigned-app .rating-person-photo-area:has(.rating-person-photo-error),
-.redesigned-app .rating-person-photo-area:has(.rating-person-photo-loading) { margin-bottom:23px; }
-@media (max-width:760px) {
-  .redesigned-app .rating-person-photo-area { margin-left:28px; }
-  .redesigned-app .rating-person-photo { width:104px; height:70px; flex-basis:104px; }
+.redesigned-app .rating-person-photo-input { display:none !important; }
+.redesigned-app .rating-person-photo-status {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  margin:5px 0 0 31px;
+  color:#aab5c4;
+  font-size:7px;
+  line-height:1.35;
 }
-
+.redesigned-app .rating-person-photo-status.error { color:#e99a8d; }
+.redesigned-app .rating-person-card.has-photo .rating-person-head,
+.redesigned-app .rating-person-card.has-photo .impression-note,
+.redesigned-app .rating-person-card.has-photo .rating-criteria-values,
+.redesigned-app .rating-person-card.has-photo .rating-not-set {
+  text-shadow:0 1px 5px rgba(13,17,24,.24);
+}
+@media (max-width:760px) {
+  .redesigned-app .rating-person-photo-background img { width:72%; }
+  .redesigned-app .rating-person-photo-actions button { width:22px; height:22px; }
+}
 
 /* Personal statistics are portalled to document.body, so they need unscoped styles. */
 .stats-personal-backdrop {

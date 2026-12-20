@@ -748,23 +748,9 @@ function PlaceDetails({
     const average = getRatingAverage(rating);
     const photo = placeImages.find(image => image.restaurant_id === place.id && image.user_id === member?.user_id);
     return (
-      <div className={cx('rating-person-card', isMe ? 'mine' : 'friend')}>
-        {(isMe || photo?.image_url) && <div className={cx('rating-person-photo-area', photo?.image_url && 'has-photo')}>
-          {photo?.image_url
-            ? <img className="rating-person-photo" src={photo.image_url} alt={'Фото впечатления · ' + (member?.display_name || (isMe ? 'Ты' : 'Участник'))} loading="lazy"/>
-            : <div className="rating-person-photo-empty"><ImagePlus size={19}/><span><b>Фото впечатления</b><small>Автосжатие до 8–12 КБ</small></span></div>}
-          {isMe && !isDemo && placeImagesSchemaReady && <div className="rating-person-photo-actions">
-            <button type="button" title={photo?.image_url ? 'Заменить фото' : 'Добавить фото'} aria-label={photo?.image_url ? 'Заменить фото' : 'Добавить фото'}
-              onClick={() => placePhotoInputRef.current?.click()} disabled={placePhotoBusy}><Pencil size={13}/></button>
-            {photo?.image_url && <button type="button" title="Удалить фото" aria-label="Удалить фото"
-              onClick={removeMyPlacePhoto} disabled={placePhotoBusy}><Trash2 size={13}/></button>}
-          </div>}
-          {isMe && !isDemo && <input ref={placePhotoInputRef} className="rating-person-photo-input"
-            type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={handlePlacePhotoChange}/>}
-          {isMe && placePhotoBusy && <span className="rating-person-photo-loading"><LoaderCircle size={13} className="spin"/> Сжимаю и сохраняю</span>}
-          {isMe && placePhotoError && <small className="rating-person-photo-error">{placePhotoError}</small>}
-          {isMe && !placeImagesSchemaReady && <small className="rating-person-photo-error">Для фото выполни supabase/migrate-v23.sql.</small>}
-          {isMe && isDemo && <small className="rating-person-photo-error">Фото доступно после входа в аккаунт.</small>}
+      <div className={cx('rating-person-card', isMe ? 'mine' : 'friend', photo?.image_url && 'has-photo')}>
+        {photo?.image_url && <div className="rating-person-photo-background" aria-hidden="true">
+          <img src={photo.image_url} alt="" loading="lazy"/>
         </div>}
         <div className="rating-person-head">
           <ProfileAvatar member={member} className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')} role={isMe ? 'mine' : 'friend'} fallback={isMe ? 'Я' : 'Друг'} />
@@ -774,8 +760,26 @@ function PlaceDetails({
           </div>
           <strong className="rating-person-average">{average !== null ? average.toFixed(1) : '—'}</strong>
           {isMe && !editingMyImpression && <button className="rating-edit-button" type="button"
-            title="Изменить мои впечатления" onClick={beginEditImpression}><Pencil size={13}/></button>}
+            title="Изменить мои впечатления" aria-label="Изменить мои впечатления"
+            onClick={beginEditImpression}><Pencil size={13}/></button>}
+          {isMe && !isDemo && placeImagesSchemaReady && <>
+            <div className="rating-person-photo-actions">
+              <button type="button" title={photo?.image_url ? 'Заменить фото' : 'Добавить фото'}
+                aria-label={photo?.image_url ? 'Заменить фото' : 'Добавить фото'}
+                onClick={() => placePhotoInputRef.current?.click()} disabled={placePhotoBusy}>
+                {photo?.image_url ? <Pencil size={12}/> : <ImagePlus size={13}/>}
+              </button>
+              {photo?.image_url && <button type="button" title="Удалить фото" aria-label="Удалить фото"
+                onClick={removeMyPlacePhoto} disabled={placePhotoBusy}><Trash2 size={12}/></button>}
+            </div>
+            <input ref={placePhotoInputRef} className="rating-person-photo-input"
+              type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={handlePlacePhotoChange}/>
+          </>}
         </div>
+        {isMe && placePhotoBusy && <small className="rating-person-photo-status"><LoaderCircle size={11} className="spin"/> Сжимаю и сохраняю фото</small>}
+        {isMe && placePhotoError && <small className="rating-person-photo-status error">{placePhotoError}</small>}
+        {isMe && !placeImagesSchemaReady && <small className="rating-person-photo-status error">Для фото выполни supabase/migrate-v23.sql.</small>}
+        {isMe && isDemo && <small className="rating-person-photo-status">Загрузка фото доступна после входа в аккаунт.</small>}
 
         {visit?.note?.trim()
           ? <p className="impression-note">{visit.note}</p>
@@ -827,7 +831,6 @@ function PlaceDetails({
       </div>
     );
   };
-
   return <div className="place-detail">
     <div className="detail-topline">
       <span className="detail-tag"><Store size={13}/> МАК НА КАРТЕ</span>
@@ -859,8 +862,9 @@ function PlaceDetails({
     </form>}
     <div className="detail-place-actions">
       <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14}/> Открыть карту <ExternalLink size={13}/></a>
-      <button type="button" className="detail-share-to-chat" onClick={() => onShareToGroup?.(place)}>
-        <MessageCircle size={14}/> Поделиться в сообщениях группы
+      <button type="button" className="detail-share-to-chat" onClick={() => onShareToGroup?.(place)}
+        title="Поделиться в сообщениях группы" aria-label="Поделиться в сообщениях группы">
+        <MessageCircle size={16}/>
       </button>
     </div>
     <div className="detail-divider"/>
