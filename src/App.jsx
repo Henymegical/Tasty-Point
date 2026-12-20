@@ -842,6 +842,8 @@ function PlaceDetails({
       <h3>{place.custom_name || 'Мак'}</h3>
       <div className="detail-title-actions">
         {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
+        <button type="button" className="detail-share-inline" onClick={() => onShareToGroup?.(place)}
+          title="Поделиться в сообщениях группы" aria-label="Поделиться в сообщениях группы"><MessageCircle size={14}/></button>
         <button className="detail-delete-inline" type="button" title="Убрать из моей коллекции" aria-label="Убрать из моей коллекции" onClick={() => onDelete(place)}><Trash2 size={14}/></button>
       </div>
     </div>
@@ -862,10 +864,6 @@ function PlaceDetails({
     </form>}
     <div className="detail-place-actions">
       <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14}/> Открыть карту <ExternalLink size={13}/></a>
-      <button type="button" className="detail-share-to-chat" onClick={() => onShareToGroup?.(place)}
-        title="Поделиться в сообщениях группы" aria-label="Поделиться в сообщениях группы">
-        <MessageCircle size={16}/>
-      </button>
     </div>
     <div className="detail-divider"/>
     <div className="impression-summary">
