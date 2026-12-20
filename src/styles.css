@@ -7297,19 +7297,6 @@ body { color-scheme: dark; background: #0b0d12; }
   background:#f0f3f6;
   color:#84909e;
 }
-.redesigned-app .sticky-header-modal .modal-head-sticky {
-  position:sticky;
-  top:-1px;
-  z-index:30;
-  margin:-20px -20px 16px;
-  padding:18px 20px 13px;
-  border-bottom:1px solid #edf0f3;
-  border-radius:17px 17px 0 0;
-  background:#fff;
-  box-shadow:0 6px 12px rgba(27,39,52,.035);
-}
-.redesigned-app .sticky-header-modal .modal-head-sticky h3 { color:#252d37; }
-.redesigned-app .sticky-header-modal .modal-head-sticky p { color:#89929d; }
 .redesigned-app .settings-cover-section {
   display:grid;
   gap:10px;
@@ -7356,9 +7343,166 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 .redesigned-app .settings-cover-actions input[type=file] { display:none !important; }
 .redesigned-app .settings-cover-section .settings-avatar-hint { margin:0; }
+
+
+/* v26: a true card-colour overlay fades into the place photo from left to right. */
+.redesigned-app .rating-person-photo-background {
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  overflow:hidden;
+  border-radius:inherit;
+  background:transparent;
+  pointer-events:none;
+}
+.redesigned-app .rating-person-photo-background img {
+  position:relative;
+  z-index:0;
+  display:block;
+  width:78%;
+  height:100%;
+  object-fit:contain;
+  object-position:right center;
+  opacity:1;
+  filter:none;
+  -webkit-mask-image:none;
+  mask-image:none;
+}
+.redesigned-app .rating-person-photo-background::after {
+  content:"";
+  position:absolute;
+  z-index:1;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(90deg,
+    #191e28 0%,
+    #191e28 27%,
+    rgba(25,30,40,.99) 37%,
+    rgba(25,30,40,.91) 46%,
+    rgba(25,30,40,.73) 56%,
+    rgba(25,30,40,.48) 66%,
+    rgba(25,30,40,.22) 77%,
+    rgba(25,30,40,.07) 86%,
+    rgba(25,30,40,0) 94%);
+}
+
+/* Fixed modal headings use a separate scroll area, so its scrollbar never crosses the header. */
+.redesigned-app .fixed-header-modal {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  overflow:hidden;
+}
+.redesigned-app .fixed-header-modal > .modal-head {
+  flex:0 0 auto;
+}
+.redesigned-app .fixed-header-modal > .modal-scroll-body {
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+}
+
+/* Account settings: a true inner header, flush to the top edge of the modal. */
+.redesigned-app .account-settings-modal {
+  max-height:min(90dvh,800px);
+  padding:0;
+  border-radius:17px;
+  overflow:hidden;
+  background:#fff;
+}
+.redesigned-app .account-settings-modal > .modal-head {
+  align-items:center;
+  gap:14px;
+  margin:0;
+  padding:17px 20px 14px;
+  border-bottom:1px solid #edf0f3;
+  border-radius:17px 17px 0 0;
+  background:#fff;
+  box-shadow:0 4px 12px rgba(27,39,52,.025);
+}
+.redesigned-app .account-settings-modal > .modal-head > div { min-width:0; }
+.redesigned-app .account-settings-modal > .modal-head h3 {
+  color:#252d37;
+  font-size:19px;
+  line-height:1.2;
+}
+.redesigned-app .account-settings-modal > .modal-head p {
+  margin-top:4px;
+  color:#89929d;
+  font-size:10px;
+}
+.redesigned-app .account-settings-modal > .modal-head .icon-button {
+  width:34px;
+  height:34px;
+  flex:0 0 34px;
+}
+.redesigned-app .account-settings-modal > .modal-scroll-body {
+  padding:15px 20px 20px;
+  background:#fff;
+  scrollbar-color:#cbd1d9 transparent;
+}
+.redesigned-app .account-settings-modal .settings-avatar-actions {
+  margin-top:10px;
+}
+.redesigned-app .account-settings-modal .settings-avatar-hint {
+  margin-top:6px;
+}
+
+/* History and group statistics: one fixed title row, one content scroller. */
+.redesigned-app .insights-modal {
+  max-height:min(90dvh,820px);
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.redesigned-app .insights-modal > .modal-head {
+  flex:0 0 auto;
+}
+.redesigned-app .insights-modal > .modal-scroll-body {
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-height:0;
+  overflow:hidden;
+}
+.redesigned-app .insights-modal .insights-scope-switch {
+  flex:0 0 auto;
+  margin-bottom:10px;
+}
+.redesigned-app .insights-modal .stats-rebuilt-dashboard {
+  flex:1 1 auto;
+  min-height:0;
+  max-height:none;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.redesigned-app .insights-modal .activity-content {
+  flex:1 1 auto;
+  min-height:0;
+  max-height:none;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
 @media (max-width:760px) {
-  .redesigned-app .sticky-header-modal .modal-head-sticky {
-    margin:-16px -16px 14px;
-    padding:15px 16px 12px;
+  .redesigned-app .account-settings-modal {
+    max-height:92dvh;
+    padding:0;
+    border-radius:15px;
+  }
+  .redesigned-app .account-settings-modal > .modal-head {
+    padding:14px 16px 12px;
+    border-radius:15px 15px 0 0;
+  }
+  .redesigned-app .account-settings-modal > .modal-scroll-body {
+    padding:12px 16px 16px;
+  }
+  .redesigned-app .insights-modal {
+    max-height:92dvh;
+    padding:16px;
   }
 }

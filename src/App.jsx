@@ -584,19 +584,19 @@ function GroupManager({ groups, current, groupColors = {}, displayName, onSwitch
   </Modal>;
 }
 
-function Modal({ title, subtitle, onClose, children, wide = false, className = '', stickyHeader = false }) {
+function Modal({ title, subtitle, onClose, children, wide = false, className = '', fixedHeader = false }) {
   useEffect(() => {
     const onKey = event => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className={cx('modal-card', wide && 'wide', className, stickyHeader && 'sticky-header-modal')}>
-      <div className={cx('modal-head', stickyHeader && 'modal-head-sticky')}>
+    <div className={cx('modal-card', wide && 'wide', className, fixedHeader && 'fixed-header-modal')}>
+      <div className="modal-head">
         <div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}</div>
         <button type="button" className="icon-button" onClick={onClose} aria-label="Закрыть окно"><X size={19} /></button>
       </div>
-      {children}
+      {fixedHeader ? <div className="modal-scroll-body">{children}</div> : children}
     </div>
   </div>;
 }
@@ -849,9 +849,9 @@ function PlaceDetails({
             onClick={beginEditImpression}><Pencil size={13}/></button>}
 
         </div>
-        {visit?.note?.trim()
+        {!(isMe && editingMyImpression) && (visit?.note?.trim()
           ? <p className="impression-note">{visit.note}</p>
-          : <p className="impression-note muted-impression">{visit ? 'Текст впечатлений пока не добавлен' : 'Личная запись пока не добавлена'}</p>}
+          : <p className="impression-note muted-impression">{visit ? 'Текст впечатлений пока не добавлен' : 'Личная запись пока не добавлена'}</p>)}
 
         {rating && !editingMyImpression && <div className="rating-criteria-values">
           {RATING_CATEGORIES.map(category => <span key={category.key}>
@@ -1109,7 +1109,8 @@ function SettingsModal({
     finally { setBusy(false); }
   }
 
-  return <Modal title="Аккаунт" subtitle="Твой профиль и настройки" onClose={onClose} stickyHeader>
+  return <Modal title="Аккаунт" subtitle="Твой профиль и настройки" onClose={onClose}
+    className="account-settings-modal" fixedHeader>
     <div className="settings-profile">
       <span className="settings-avatar-wrap">
         {avatarDraft ? <span className="profile-avatar settings-avatar"><img src={avatarDraft} alt="Предпросмотр" /></span>
@@ -1120,6 +1121,20 @@ function SettingsModal({
         <small>{user?.email || 'Локальный предпросмотр'}</small>
       </div>
     </div>
+    {!isDemo && !avatarSchemaReady && <p className="settings-avatar-hint">Для аватаров сначала выполни supabase/migrate-v10.sql в SQL Editor Supabase.</p>}
+    <div className="settings-avatar-actions">
+      <label className="button secondary"><UserRound size={15}/> {member?.avatar_path || avatarDraft ? 'Изменить фото профиля' : 'Добавить фото профиля'}
+        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} disabled={isDemo || !avatarSchemaReady || busy}/>
+      </label>
+      {member?.avatar_path && <button type="button" className="button ghost compact settings-icon-action"
+        onClick={removeAvatar} disabled={busy || isDemo || !avatarSchemaReady}
+        title="Убрать фото" aria-label="Убрать фото"><Trash2 size={15}/></button>}
+      {avatarDraft && <button type="button" className="button primary compact settings-icon-action" onClick={saveAvatar}
+        disabled={busy} title="Сохранить фото" aria-label="Сохранить фото">
+        {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
+      </button>}
+    </div>
+    {!isDemo && member?.avatar_path && <p className="settings-avatar-hint">Аватар и фон профиля — разные фотографии. При замене старый файл аватара удаляется из хранилища.</p>}
 
     <section className="settings-cover-section">
       <div className="settings-section-heading">
@@ -1164,7 +1179,7 @@ function SettingsModal({
 
     <section className="settings-status-section">
       <div className="settings-section-heading">
-        <div><b>Статус</b><small>Короткая подпись, которую увидят участники в твоём профиле</small></div>
+        <div><b>Статус</b></div>
       </div>
       <div className="settings-status-editor">
         <div className="settings-status-emojis" role="group" aria-label="Эмодзи статуса">
@@ -1244,20 +1259,6 @@ function SettingsModal({
     </section>
 
     {isDemo && <div className="demo-note"><Info size={15}/> В демо-режиме изменения профиля сохраняются только в этом браузере. Войди через аккаунт Supabase для синхронизации между устройствами.</div>}
-    {!isDemo && !avatarSchemaReady && <div className="form-error">Для аватаров сначала выполни supabase/migrate-v10.sql в Supabase SQL Editor.</div>}
-    <div className="settings-avatar-actions">
-      <label className="button secondary"><UserRound size={15}/> {member?.avatar_path || avatarDraft ? 'Изменить фото профиля' : 'Добавить фото профиля'}
-        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} disabled={isDemo || !avatarSchemaReady || busy}/>
-      </label>
-      {member?.avatar_path && <button type="button" className="button ghost compact settings-icon-action"
-        onClick={removeAvatar} disabled={busy || isDemo || !avatarSchemaReady}
-        title="Убрать фото" aria-label="Убрать фото"><Trash2 size={15}/></button>}
-      {avatarDraft && <button type="button" className="button primary compact settings-icon-action" onClick={saveAvatar}
-        disabled={busy} title="Сохранить фото" aria-label="Сохранить фото">
-        {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
-      </button>}
-    </div>
-    {!isDemo && member?.avatar_path && <p className="settings-avatar-hint">Аватар и фон профиля — разные фотографии. При замене старый файл аватара удаляется из хранилища.</p>}
     {error && <div className="form-error">{error}</div>}
     <div className="settings-bottom">
       <button type="button" className="button ghost" onClick={onClose}>Закрыть</button>
@@ -1979,7 +1980,8 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,members
   const selectedMember=viewMembers.find(member=>member.user_id===selectedStatsUserId)||null;
   const changeScope=next=>{setScope(next);setSelectedStatsUserId(null);if(next==='all'&&!allGroupInsights&&!allGroupInsightsLoading)onLoadAllGroupInsights?.();};
 
-  return <Modal title={tab==='stats'?'Статистика':'История'} subtitle={showingAll?'Все группы':(collection?.name||'Эта группа')} onClose={onClose} wide>
+  return <Modal title={tab==='stats'?'Статистика':'История'} subtitle={showingAll?'Все группы':(collection?.name||'Эта группа')}
+    onClose={onClose} wide className="insights-modal" fixedHeader>
     <div className="insights-scope-switch" role="group" aria-label="Область статистики и истории">
       <button type="button" className={!showingAll?'active':''} onClick={()=>changeScope('group')}>Эта группа</button>
       <button type="button" className={showingAll?'active':''} onClick={()=>changeScope('all')}>Все группы</button>
