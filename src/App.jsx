@@ -539,7 +539,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
 
 function PlaceDetails({
   place, visits, ratings, ratingSchemaReady, members, currentUser,
-  onSaveImpression, onClose, onDelete, onRename, busy, onEdit
+  onSaveImpression, onClose, onDelete, onRename, busy
 }) {
   const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
   const placeRatings = ratings.filter(rating => rating.restaurant_id === place.id);
@@ -560,15 +560,12 @@ function PlaceDetails({
     },
     clearRating: false
   }));
-  const [showOptions, setShowOptions] = useState(false);
   const [editingDetails, setEditingDetails] = useState(false);
   const [nameDraft, setNameDraft] = useState(place.custom_name || 'Мак');
-  const [locationDraft, setLocationDraft] = useState(() => formatLocationLine(place));
   const osmUrl = getOsmUrl(place);
 
   useEffect(() => {
     setNameDraft(place.custom_name || 'Мак');
-    setLocationDraft(formatLocationLine(place));
     setEditingDetails(false);
     setEditingMyImpression(false);
     setImpressionError('');
@@ -586,13 +583,12 @@ function PlaceDetails({
 
   function beginEditDetails() {
     setNameDraft(place.custom_name || 'Мак');
-    setLocationDraft(formatLocationLine(place));
     setEditingDetails(true);
   }
 
   async function savePlaceDetails(event) {
     event.preventDefault();
-    const saved = await onRename(place, { customName: nameDraft, locationLine: locationDraft });
+    const saved = await onRename(place, nameDraft);
     if (saved) setEditingDetails(false);
   }
 
@@ -694,17 +690,13 @@ function PlaceDetails({
     <div className="detail-topline">
       <span className="detail-tag"><Store size={13}/> МАК НА КАРТЕ</span>
       <div className="detail-actions">
-        <button className="icon-button" title="Дополнительно" onClick={() => setShowOptions(!showOptions)}><MoreHorizontal size={17}/></button>
         <button className="icon-button" title="Закрыть" onClick={onClose}><X size={18}/></button>
       </div>
     </div>
-    {showOptions && <div className="detail-menu">
-      <button onClick={() => { setShowOptions(false); onEdit(); }}><SlidersHorizontal size={14}/> Изменить адрес</button>
-    </div>}
     <div className="detail-title-row">
       <h3>{place.custom_name || 'Мак'}</h3>
       <div className="detail-title-actions">
-        {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
+        {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название в этой группе" aria-label="Изменить название в этой группе" onClick={beginEditDetails}><Pencil size={14} /></button>}
         <button className="detail-delete-inline" type="button" title="Убрать из моей коллекции" aria-label="Убрать из моей коллекции" onClick={() => onDelete(place)}><Trash2 size={14}/></button>
       </div>
     </div>
@@ -713,10 +705,7 @@ function PlaceDetails({
       <label>Название мака
         <input autoFocus maxLength={40} value={nameDraft} onChange={event => setNameDraft(event.target.value)} placeholder="Название этого мака" />
       </label>
-      <label>Город и адрес
-        <input maxLength={240} value={locationDraft} onChange={event => setLocationDraft(event.target.value)} placeholder="Улица, дом, город, регион" />
-      </label>
-      <small>Всю строку можно исправить вручную. Координаты метки при этом не меняются.</small>
+      <small className="place-location-locked">Адрес и положение мака фиксируются при добавлении и не меняются при редактировании названия.</small>
       <div className="place-details-edit-actions">
         <button type="button" className="button ghost compact" onClick={() => setEditingDetails(false)}>Отмена</button>
         <button type="submit" className="button primary compact" disabled={busy || !nameDraft.trim()}>Сохранить</button>
@@ -849,8 +838,7 @@ function ConfirmDelete({ place, onCancel, onConfirm, busy }) {
 function GroupChatModal({
   collection, currentUserId, messages, ready, busy, isDemo,
   notificationPermission, onSend, onEnableNotifications, onClose,
-  mode, onModeChange, groups, groupMembers, targetGroupId, onSelectGroup,
-  targetUserId, onSelectUser
+  mode, onModeChange, groups, groupMembers, targetUserId, onSelectUser
 }) {
   const [draft, setDraft] = useState('');
   const messageListRef = useRef(null);
@@ -860,7 +848,7 @@ function GroupChatModal({
   useEffect(() => {
     const node = messageListRef.current;
     if (node) node.scrollTop = node.scrollHeight;
-  }, [messages.length, mode, targetGroupId, targetUserId]);
+  }, [messages.length, mode, targetUserId]);
   async function submit(event) {
     event.preventDefault();
     const value = draft.trim();
@@ -869,18 +857,13 @@ function GroupChatModal({
     if (sent) setDraft('');
   }
   return <Modal title="Сообщения"
-    subtitle={mode === 'people' ? (selectedPerson?.display_name || 'Личные диалоги') : mode === 'all' ? 'Чаты всех групп' : (collection?.name || 'Эта группа')}
+    subtitle={mode === 'people' ? (selectedPerson?.display_name || 'Личные диалоги') : (collection?.name || 'Эта группа')}
     onClose={onClose} wide>
     <div className="group-chat">
       <div className="chat-section-tabs" role="group" aria-label="Раздел сообщений">
         <button type="button" className={mode === 'group' ? 'active' : ''} onClick={() => onModeChange('group')}>Эта группа</button>
-        <button type="button" className={mode === 'all' ? 'active' : ''} onClick={() => onModeChange('all')}>Все группы</button>
         <button type="button" className={mode === 'people' ? 'active' : ''} onClick={() => onModeChange('people')}>Другие пользователи</button>
       </div>
-      {mode === 'all' && <div className="chat-target-list chat-group-list">
-        {groups.map(group => <button key={group.id} type="button" className={targetGroupId === group.id ? 'active' : ''}
-          onClick={() => onSelectGroup(group.id)}><Layers3 size={14}/><span>{group.name || 'Группа'}</span></button>)}
-      </div>}
       {mode === 'people' && <div className="chat-target-list chat-people-list">
         {people.length ? people.map(person => <button key={person.user_id} type="button"
           className={targetUserId === person.user_id ? 'active' : ''} onClick={() => onSelectUser(person.user_id)}>
@@ -1069,7 +1052,6 @@ function App() {
   const [allGroupInsightsLoading, setAllGroupInsightsLoading] = useState(false);
   const [chatDirectoryMembers, setChatDirectoryMembers] = useState([]);
   const [chatMode, setChatMode] = useState('group');
-  const [chatTargetGroupId, setChatTargetGroupId] = useState(null);
   const [chatTargetUserId, setChatTargetUserId] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
   const [chatSchemaReady, setChatSchemaReady] = useState(false);
@@ -1088,7 +1070,6 @@ function App() {
   const [selectedId, setSelectedId] = useState(null);
   const [showAdd, setShowAdd] = useState(false);
   const [showMobilePlaces, setShowMobilePlaces] = useState(false);
-  const [editingPlace, setEditingPlace] = useState(null);
   const [showShare, setShowShare] = useState(false);
   const [deletePlace, setDeletePlace] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -1391,7 +1372,7 @@ function App() {
       const { data, error } = direct
         ? await supabase.from('direct_messages').insert({ sender_id: currentUser.id, recipient_id: chatTargetUserId, body: text }).select('*').single()
         : await supabase.from('group_messages').insert({
-            collection_id: (chatMode === 'all' ? chatTargetGroupId : collection?.id),
+            collection_id: collection?.id,
             sender_id: currentUser.id, body: text
           }).select('*').single();
       if (error) throw error;
@@ -1399,7 +1380,7 @@ function App() {
       return true;
     } catch (error) { notify(error.message || 'Не удалось отправить сообщение'); return false; }
     finally { setChatBusy(false); }
-  }, [collection?.id, chatTargetGroupId, chatTargetUserId, chatMode, currentUser?.id, isDemo, chatSchemaReady, notify]);
+  }, [collection?.id, chatTargetUserId, chatMode, currentUser?.id, isDemo, chatSchemaReady, notify]);
 
   const logActivity = useCallback(async (groupIds, eventType, place, details = {}) => {
     const ids = [...new Set((groupIds || []).filter(Boolean))];
@@ -1429,7 +1410,7 @@ function App() {
 
   useEffect(() => {
     chatOpenRef.current = showChat;
-    if (showChat) { setChatUnreadCount(0); setChatTargetGroupId(collection?.id || null); }
+    if (showChat) setChatUnreadCount(0);
   }, [showChat, collection?.id]);
 
   useEffect(() => {
@@ -1440,14 +1421,13 @@ function App() {
     let alive = true;
     setChatMessages([]); setChatSchemaReady(false);
     const direct = chatMode === 'people' && Boolean(chatTargetUserId);
-    const targetGroupId = chatMode === 'all' ? (chatTargetGroupId || collection.id) : collection.id;
     if (chatMode === 'people' && !chatTargetUserId) { setChatSchemaReady(true); return undefined; }
     const loadMessages = async () => {
       const query = direct
         ? supabase.from('direct_messages').select('*')
             .or(`and(sender_id.eq.${currentUser.id},recipient_id.eq.${chatTargetUserId}),and(sender_id.eq.${chatTargetUserId},recipient_id.eq.${currentUser.id})`)
             .order('created_at', { ascending: true }).limit(150)
-        : supabase.from('group_messages').select('*').eq('collection_id', targetGroupId)
+        : supabase.from('group_messages').select('*').eq('collection_id', collection.id)
             .order('created_at', { ascending: true }).limit(150);
       const { data, error } = await query;
       if (!alive) return;
@@ -1459,7 +1439,7 @@ function App() {
       setChatMessages(data || []); setChatSchemaReady(true);
     };
     loadMessages();
-    const channel = supabase.channel(direct ? 'mzs-dm-' + [currentUser.id, chatTargetUserId].sort().join('-') : 'mzs-chat-' + targetGroupId);
+    const channel = supabase.channel(direct ? 'mzs-dm-' + [currentUser.id, chatTargetUserId].sort().join('-') : 'mzs-chat-' + collection.id);
     if (direct) {
       channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, payload => {
         const message = payload?.new;
@@ -1477,7 +1457,7 @@ function App() {
         }
       });
     } else {
-      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages', filter: 'collection_id=eq.' + targetGroupId }, payload => {
+      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages', filter: 'collection_id=eq.' + collection.id }, payload => {
         if (!alive || !payload?.new) return;
         const message = payload.new;
         setChatMessages(old => old.some(item => item.id === message.id) ? old : [...old, message].slice(-150));
@@ -1496,7 +1476,7 @@ function App() {
     }
     channel.subscribe();
     return () => { alive = false; supabase.removeChannel(channel); };
-  }, [showChat, isDemo, currentUser?.id, collection?.id, chatMode, chatTargetGroupId, chatTargetUserId, chatDirectoryMembers, notify]);
+  }, [showChat, isDemo, currentUser?.id, collection?.id, chatMode, chatTargetUserId, chatDirectoryMembers, notify]);
 
   useEffect(() => {
     if (!showChat || isDemo || !supabase || !availableGroups.length) return undefined;
@@ -1653,7 +1633,7 @@ function App() {
     if (!form.name.trim()) { notify('Не указано название места'); return; }
     const lat = form.lat === '' || form.lat == null ? null : Number(form.lat);
     const lng = form.lng === '' || form.lng == null ? null : Number(form.lng);
-    if (!editingPlace && (lat == null || lng == null)) { notify('Сначала найди адрес или выбери точку на карте'); return; }
+    if (lat == null || lng == null) { notify('Сначала найди адрес или выбери точку на карте'); return; }
     if ((lat == null) !== (lng == null) || (lat != null && (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180))) {
       notify('Проверь координаты: широта от −90 до 90, долгота от −180 до 180'); return;
     }
@@ -1663,7 +1643,7 @@ function App() {
       const sourceId = String(form.source_id || (form.osm_id ? `${form.osm_type || 'node'}:${form.osm_id}` : lat != null && lng != null ? `coord:${lat.toFixed(5)}:${lng.toFixed(5)}` : crypto.randomUUID()));
       const payload = {
         name: form.name.trim(), city: form.city.trim(), region: form.region.trim(),
-        address: form.address.trim(), lat, lng, note: editingPlace ? (editingPlace.note || '') : '',
+        address: form.address.trim(), lat, lng, note: '',
         source, source_id: sourceId, osm_type: form.osm_type || null,
         osm_id: form.osm_id ? Number(form.osm_id) : null,
         metadata: form.metadata || {}
@@ -1686,10 +1666,6 @@ function App() {
       }
 
       if (isDemo) {
-        if (editingPlace) {
-          setRestaurants(old => old.map(item => item.id === editingPlace.id ? { ...item, ...payload, custom_name: form.customName?.trim() || 'Мак' } : item));
-          setSelectedId(editingPlace.id);
-        } else {
           const id = crypto.randomUUID();
           const place = { id, ...payload, custom_name: form.customName?.trim() || 'Мак', created_at: new Date().toISOString() };
           const nextRestaurants = [place, ...restaurants];
@@ -1704,17 +1680,6 @@ function App() {
           if (form.note?.trim() || hasCompleteRating) {
             await logActivity([collection?.id], 'impression_saved', place, { rated: hasCompleteRating, visited_on: form.visitedOn || today() });
           }
-        }
-      } else if (editingPlace) {
-        const { data: privatePlaceId, error: forkError } = await supabase.rpc('fork_collection_place', {
-          p_collection_id: collection.id,
-          p_restaurant_id: editingPlace.id,
-          p_place: payload,
-          p_custom_name: form.customName?.trim() || 'Мак'
-        });
-        if (forkError) throw forkError;
-        setSelectedId(privatePlaceId);
-        await refreshGroup();
       } else {
         const { data: place, error: placeError } = await supabase
           .from('restaurant_catalog')
@@ -1785,11 +1750,11 @@ function App() {
           }, { rated: hasCompleteRating, visited_on: form.visitedOn || today() });
         }
       }
-      setShowAdd(false); setEditingPlace(null); setPendingPlace(EMPTY_PLACE);
-      notify(editingPlace ? 'Изменения сохранены' : 'Место добавлено во все твои группы');
+      setShowAdd(false); setPendingPlace(EMPTY_PLACE);
+      notify('Место добавлено во все твои группы');
     } catch (err) { notify(err.message || 'Не удалось сохранить место'); }
     finally { setBusy(false); }
-  }, [isDemo, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, editingPlace, ratingSchemaReady, saveSchemaReady, refreshGroup, logActivity, notify]);
+  }, [isDemo, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, logActivity, notify]);
 
   const saveImpression = useCallback(async (place, impression) => {
     if (!activeUser?.id) return false;
@@ -1885,68 +1850,44 @@ function App() {
   }, [activeUser, isDemo, currentUser, ratingSchemaReady, saveSchemaReady, availableGroups, refreshGroup, logActivity, notify]);
 
 
-  const renamePlace = useCallback(async (place, values) => {
-    const nextValues = typeof values === 'string'
-      ? { customName: values, locationLine: formatLocationLine(place) }
-      : (values || {});
-    const customName = String(nextValues.customName ?? place.custom_name ?? 'Мак').trim().slice(0, 40);
-    const location = parseLocationLine(nextValues.locationLine ?? formatLocationLine(place));
-    const address = location.address;
-    const city = location.city;
-    const region = location.region;
-    const nameChanged = customName !== (place.custom_name || 'Мак');
-    const locationChanged = address !== (place.address || '') ||
-      city !== (place.city || '') || region !== (place.region || '');
-
+  const renamePlace = useCallback(async (place, value) => {
+    const customName = String(typeof value === 'string' ? value : value?.customName ?? place.custom_name ?? 'Мак')
+      .trim().slice(0, 40);
     if (!customName) {
       notify('Название не может быть пустым');
       return false;
     }
-    if (!nameChanged && !locationChanged) return true;
+    if (customName === (place.custom_name || 'Мак')) return true;
 
     setBusy(true);
     try {
       if (isDemo) {
         setRestaurants(old => old.map(item => item.id === place.id
-          ? { ...item, custom_name: customName, address, city, region }
+          ? { ...item, custom_name: customName }
           : item));
-        await logActivity([collection?.id], 'place_updated', { ...place, custom_name: customName, address, city, region },
-          { name_changed: nameChanged, location_changed: locationChanged });
       } else {
-        if (locationChanged) {
-          const { error: addressError } = await supabase.from('restaurant_catalog')
-            .update({ address, city, region })
-            .eq('id', place.id);
-          if (addressError) throw addressError;
-        }
-        if (nameChanged) {
-          const { error: nameError } = await supabase.from('collection_places')
-            .update({ custom_name: customName })
-            .eq('collection_id', collection.id)
-            .eq('restaurant_id', place.id);
-          if (nameError) {
-            if (/custom_name|schema cache/i.test(nameError.message || '')) {
-              throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
-            }
-            throw nameError;
+        const { error } = await supabase.from('collection_places')
+          .update({ custom_name: customName })
+          .eq('collection_id', collection.id)
+          .eq('restaurant_id', place.id);
+        if (error) {
+          if (/custom_name|schema cache/i.test(error.message || '')) {
+            throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
           }
+          throw error;
         }
         await refreshGroup();
-        const affectedGroupIds = locationChanged ? availableGroups.map(group => group.id) : [collection.id];
-        await logActivity(affectedGroupIds, 'place_updated', {
-          ...place, custom_name: customName, address, city, region
-        }, { name_changed: nameChanged, location_changed: locationChanged });
       }
-      notify(nameChanged && locationChanged ? 'Название и адрес мака обновлены'
-        : locationChanged ? 'Адрес мака обновлён' : 'Название мака обновлено');
+      await logActivity([collection?.id], 'place_updated', { ...place, custom_name: customName }, { name_changed: true });
+      notify('Название мака обновлено');
       return true;
     } catch (error) {
-      notify(error.message || 'Не удалось изменить данные мака');
+      notify(error.message || 'Не удалось изменить название мака');
       return false;
     } finally {
       setBusy(false);
     }
-  }, [isDemo, collection, availableGroups, refreshGroup, logActivity, notify]);
+  }, [isDemo, collection, refreshGroup, logActivity, notify]);
 
   const deleteRestaurant = useCallback(async () => {
     if (!deletePlace) return;
@@ -2254,10 +2195,7 @@ function App() {
             <PlaceDetails place={selectedPlace} visits={visits} ratings={ratings} ratingSchemaReady={ratingSchemaReady}
               members={members} currentUser={activeUser} onSaveImpression={saveImpression}
               onClose={() => setSelectedId(null)} onDelete={setDeletePlace}
-              busy={busy} onRename={renamePlace} onEdit={() => {
-                setPendingPlace({ ...EMPTY_PLACE, ...selectedPlace, lat: selectedPlace.lat ?? '', lng: selectedPlace.lng ?? '' });
-                setEditingPlace(selectedPlace); setShowAdd(true);
-              }} />
+              busy={busy} onRename={renamePlace} />
           </div>}
           {pickMode && <div className="pick-cancel"><span>Выбор места на карте</span><button onClick={cancelMapPick}>Отмена <X size={14} /></button></div>}
         </div>
@@ -2269,12 +2207,11 @@ function App() {
       messages={chatMessages} ready={chatSchemaReady} busy={chatBusy} isDemo={isDemo}
       notificationPermission={notificationPermission} onSend={sendGroupMessage}
       onEnableNotifications={enableBrowserNotifications} onClose={() => setShowChat(false)}
-      mode={chatMode} onModeChange={mode => { setChatMode(mode); setChatTargetUserId(null); if (mode === 'all') setChatTargetGroupId(collection?.id || null); }}
+      mode={chatMode} onModeChange={mode => { setChatMode(mode); setChatTargetUserId(null); }}
       groups={availableGroups} groupMembers={chatDirectoryMembers.length ? chatDirectoryMembers : members.map(member => ({ ...member, collection_id: collection?.id }))}
-      targetGroupId={chatTargetGroupId || collection?.id} onSelectGroup={id => setChatTargetGroupId(id)}
       targetUserId={chatTargetUserId} onSelectUser={id => setChatTargetUserId(id)} />}
     {showKeyboardHelp && <KeyboardShortcutsModal onClose={() => setShowKeyboardHelp(false)} />}
-    {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => { setShowAdd(false); setEditingPlace(null); }}
+    {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => setShowAdd(false)}
       onPick={startMapPick} onSave={handleAddPlace} />}
     {showGroupManager && <GroupManager groups={availableGroups} current={collection} groupColors={groupColors}
       displayName={activeMember?.display_name || currentUser?.email?.split('@')[0] || 'Участник'}

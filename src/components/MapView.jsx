@@ -10,10 +10,6 @@ const DARK_MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const OSM_CANDIDATE_SOURCE = 'mzs-osm-candidates';
 const OSM_CANDIDATE_GLOW_LAYER = 'mzs-osm-candidate-glow';
 const OSM_CANDIDATE_CORE_LAYER = 'mzs-osm-candidate-core';
-const PLACE_CLUSTER_SOURCE = 'mzs-place-clusters';
-const PLACE_CLUSTER_LAYER = 'mzs-place-cluster-circles';
-const PLACE_CLUSTER_COUNT_LAYER = 'mzs-place-cluster-count';
-const PLACE_UNCLUSTERED_LAYER = 'mzs-place-unclustered';
 
 function candidateKeyFor(place) {
   return `${place.osm_type || 'node'}:${place.osm_id ?? `${place.lat},${place.lng}`}`;
@@ -585,154 +581,9 @@ export default function MapView({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
-    const places = (visibleRestaurants || restaurants).filter(place =>
-      Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng))
-    );
-    const features = places.map(place => {
-      const status = statusForPlace(place, visits, currentUserId);
-      return {
-        type: 'Feature',
-        properties: {
-          placeId: place.id,
-          status,
-          mineCount: status === 'mine' ? 1 : 0,
-          friendCount: status === 'friend' ? 1 : 0,
-          bothCount: status === 'both' ? 1 : 0,
-          emptyCount: status === 'empty' ? 1 : 0
-        },
-        geometry: { type: 'Point', coordinates: [Number(place.lng), Number(place.lat)] }
-      };
-    });
-    const data = { type: 'FeatureCollection', features };
-    let disposed = false;
-
-    const ensureLayers = () => {
-      if (disposed || !map.isStyleLoaded()) return;
-      try {
-        if (!map.getSource(PLACE_CLUSTER_SOURCE)) {
-          map.addSource(PLACE_CLUSTER_SOURCE, {
-            type: 'geojson',
-            data,
-            cluster: true,
-            clusterRadius: 48,
-            clusterMaxZoom: 8,
-            clusterProperties: {
-              mineCount: ['+', ['get', 'mineCount']],
-              friendCount: ['+', ['get', 'friendCount']],
-              bothCount: ['+', ['get', 'bothCount']],
-              emptyCount: ['+', ['get', 'emptyCount']]
-            }
-          });
-        }
-        if (!map.getLayer(PLACE_CLUSTER_LAYER)) {
-          map.addLayer({
-            id: PLACE_CLUSTER_LAYER,
-            type: 'circle',
-            source: PLACE_CLUSTER_SOURCE,
-            filter: ['has', 'point_count'],
-            paint: {
-              'circle-color': [
-                'case',
-                ['>=', ['get', 'bothCount'], ['*', ['get', 'point_count'], 0.5]], '#B58F99',
-                ['>=', ['get', 'mineCount'], ['get', 'friendCount']], '#E66E61',
-                ['>', ['get', 'friendCount'], 0], '#7894D0',
-                '#8792A3'
-              ],
-              'circle-radius': ['step', ['get', 'point_count'], 18, 5, 21, 12, 25, 30, 29],
-              'circle-stroke-width': 2,
-              'circle-stroke-color': 'rgba(255,255,255,.92)',
-              'circle-opacity': 0.96,
-              'circle-blur': 0.04
-            }
-          });
-        }
-        if (!map.getLayer(PLACE_CLUSTER_COUNT_LAYER)) {
-          map.addLayer({
-            id: PLACE_CLUSTER_COUNT_LAYER,
-            type: 'symbol',
-            source: PLACE_CLUSTER_SOURCE,
-            filter: ['has', 'point_count'],
-            layout: {
-              'text-field': ['get', 'point_count_abbreviated'],
-              'text-font': ['Open Sans Bold'],
-              'text-size': 12,
-              'text-allow-overlap': true
-            },
-            paint: {
-              'text-color': '#fff',
-              'text-halo-color': 'rgba(20,23,32,.24)',
-              'text-halo-width': 1
-            }
-          });
-        }
-        if (!map.getLayer(PLACE_UNCLUSTERED_LAYER)) {
-          map.addLayer({
-            id: PLACE_UNCLUSTERED_LAYER,
-            type: 'circle',
-            source: PLACE_CLUSTER_SOURCE,
-            filter: ['!', ['has', 'point_count']],
-            paint: {
-              'circle-color': [
-                'match', ['get', 'status'],
-                'mine', '#E66E61',
-                'friend', '#7894D0',
-                'both', '#B58F99',
-                '#8792A3'
-              ],
-              'circle-radius': 6,
-              'circle-stroke-width': 1.7,
-              'circle-stroke-color': '#fff'
-            }
-          });
-        }
-        const source = map.getSource(PLACE_CLUSTER_SOURCE);
-        source?.setData(data);
-        [PLACE_CLUSTER_LAYER, PLACE_CLUSTER_COUNT_LAYER].forEach(layer => {
-          if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', pickMode ? 'none' : 'visible');
-        });
-        if (map.getLayer(PLACE_UNCLUSTERED_LAYER)) {
-          map.setLayoutProperty(PLACE_UNCLUSTERED_LAYER, 'visibility', pickMode || zoom > 9.25 ? 'none' : 'visible');
-        }
-      } catch {
-        // Wait for MapLibre to finish applying its style.
-      }
-    };
-
-    const onClusterClick = event => {
-      const feature = map.queryRenderedFeatures(event.point, { layers: [PLACE_CLUSTER_LAYER] })[0];
-      const clusterId = feature?.properties?.cluster_id;
-      const center = feature?.geometry?.coordinates;
-      const source = map.getSource(PLACE_CLUSTER_SOURCE);
-      if (clusterId == null || !center || !source?.getClusterExpansionZoom) return;
-      source.getClusterExpansionZoom(Number(clusterId)).then(expansionZoom => {
-        if (!disposed) map.easeTo({ center, zoom: expansionZoom, duration: 520 });
-      }).catch(() => {});
-    };
-    const onEnter = () => { map.getCanvas().style.cursor = 'pointer'; };
-    const onLeave = () => { map.getCanvas().style.cursor = pickModeRef.current ? 'crosshair' : ''; };
-
-    map.on('style.load', ensureLayers);
-    map.on('click', PLACE_CLUSTER_LAYER, onClusterClick);
-    map.on('mouseenter', PLACE_CLUSTER_LAYER, onEnter);
-    map.on('mouseleave', PLACE_CLUSTER_LAYER, onLeave);
-    ensureLayers();
-
-    return () => {
-      disposed = true;
-      map.off('style.load', ensureLayers);
-      map.off('click', PLACE_CLUSTER_LAYER, onClusterClick);
-      map.off('mouseenter', PLACE_CLUSTER_LAYER, onEnter);
-      map.off('mouseleave', PLACE_CLUSTER_LAYER, onLeave);
-    };
-  }, [mapReady, restaurants, visibleRestaurants, visits, currentUserId, pickMode, zoom]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapReady) return undefined;
     placeMarkersRef.current.forEach(marker => marker.remove());
     placeMarkersRef.current = [];
 
-    if (zoom <= 9.25) return undefined;
     const visible = (visibleRestaurants || restaurants).filter(place =>
       place.lat != null && place.lng != null
     );

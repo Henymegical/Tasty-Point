@@ -4271,3 +4271,36 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .stats-member-choice { width:56px; flex-basis:56px; }
   .redesigned-app .chat-section-tabs button { font-size:9px; padding:7px 4px; }
 }
+
+
+/* The two remaining message scopes stay the same height in every state. */
+.redesigned-app .chat-section-tabs {
+  height: 42px;
+  min-height: 42px;
+  box-sizing: border-box;
+  align-items: stretch;
+}
+.redesigned-app .chat-section-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-height: 32px;
+  align-self: center;
+  padding: 0 8px;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+@media (max-width: 760px) {
+  .redesigned-app .chat-section-tabs {
+    height: 40px;
+    min-height: 40px;
+  }
+  .redesigned-app .chat-section-tabs button {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 5px;
+    font-size: 9px;
+  }
+}
