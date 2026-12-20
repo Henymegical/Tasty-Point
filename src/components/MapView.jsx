@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AttributionControl, Map as MapLibreMap, Marker as MapLibreMarker, setWorkerUrl } from 'maplibre-gl';
+import { AttributionControl, Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { MapPin, Search, Store, LoaderCircle, MapPinned, Plus } from 'lucide-react';
+import { MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Maximize2, Minimize2, Compass } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 setWorkerUrl(workerUrl);
@@ -10,6 +10,10 @@ const DARK_MAP_STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const OSM_CANDIDATE_SOURCE = 'mzs-osm-candidates';
 const OSM_CANDIDATE_GLOW_LAYER = 'mzs-osm-candidate-glow';
 const OSM_CANDIDATE_CORE_LAYER = 'mzs-osm-candidate-core';
+const PLACE_CLUSTER_SOURCE = 'mzs-place-clusters';
+const PLACE_CLUSTER_LAYER = 'mzs-place-cluster-circles';
+const PLACE_CLUSTER_COUNT_LAYER = 'mzs-place-cluster-count';
+const PLACE_UNCLUSTERED_LAYER = 'mzs-place-unclustered';
 
 function candidateKeyFor(place) {
   return `${place.osm_type || 'node'}:${place.osm_id ?? `${place.lat},${place.lng}`}`;
@@ -63,7 +67,7 @@ function ratingAverageForPlace(place, ratings) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
-function makePlaceMarker(place, status, active, onSelect, members, visits, ratings, currentUserId) {
+function makePlaceMarker(place, status, active, onSelect, members, visits, ratings, currentUserId, map) {
   const element = document.createElement('button');
   element.type = 'button';
   element.className = 'mzs-map-marker ' + status + (active ? ' active' : '');
@@ -103,8 +107,37 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
     event.stopPropagation();
     onSelect(place.id);
   });
-  return new MapLibreMarker({ element, anchor: 'center' })
-    .setLngLat([Number(place.lng), Number(place.lat)]);
+  const lngLat = [Number(place.lng), Number(place.lat)];
+  if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) {
+    const preview = document.createElement('div');
+    preview.className = 'mzs-place-preview-content';
+    const eyebrow = document.createElement('span');
+    eyebrow.className = 'mzs-place-preview-eyebrow';
+    eyebrow.textContent = status === 'both' ? 'БЫЛИ ВМЕСТЕ' : status === 'mine' ? 'ТВОЙ МАК' : status === 'friend' ? 'МАК ДРУГА' : 'НА КАРТЕ';
+    const title = document.createElement('b');
+    title.textContent = place.custom_name || place.name || 'Мак';
+    preview.append(eyebrow, title);
+    const location = [place.address, place.city, place.region].filter(Boolean).join(' · ');
+    if (location) {
+      const address = document.createElement('small');
+      address.textContent = location;
+      preview.appendChild(address);
+    }
+    const rating = ratingAverageForPlace(place, ratings);
+    if (rating !== null) {
+      const score = document.createElement('span');
+      score.className = 'mzs-place-preview-rating';
+      score.textContent = '★ ' + rating.toFixed(1) + ' / 5';
+      preview.appendChild(score);
+    }
+    const popup = new MapLibrePopup({ closeButton: false, closeOnClick: false, offset: 16, className: 'mzs-place-preview' })
+      .setLngLat(lngLat).setDOMContent(preview);
+    element.addEventListener('mouseenter', () => popup.addTo(map));
+    element.addEventListener('mouseleave', () => popup.remove());
+    element.addEventListener('focus', () => popup.addTo(map));
+    element.addEventListener('blur', () => popup.remove());
+  }
+  return new MapLibreMarker({ element, anchor: 'center' }).setLngLat(lngLat);
 }
 
 function makeCurrentLocationMarker(location) {
@@ -126,9 +159,10 @@ function makeCurrentLocationMarker(location) {
 
 export default function MapView({
   restaurants, visibleRestaurants, visits, ratings, members, currentUserId,
-  selectedId, onSelect, pickMode, onPick
+  selectedId, onSelect, pickMode, onPick, onAddPlace
 }) {
   const containerRef = useRef(null);
+  const shellRef = useRef(null);
   const mapRef = useRef(null);
   const placeMarkersRef = useRef([]);
   const candidateByKeyRef = useRef(new Map());
@@ -150,6 +184,22 @@ export default function MapView({
   const [currentLocation, setCurrentLocation] = useState(null);
   const [searchMessage, setSearchMessage] = useState('');
   const [flyCenter, setFlyCenter] = useState(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const updateFullscreen = () => setIsFullscreen(Boolean(document.fullscreenElement && shellRef.current?.contains(document.fullscreenElement)));
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    const node = shellRef.current;
+    if (!node) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (node.requestFullscreen) await node.requestFullscreen();
+    } catch { /* Fullscreen may be denied by browser policy. */ }
+  }, []);
 
   useEffect(() => {
     pickModeRef.current = pickMode;
@@ -307,7 +357,7 @@ export default function MapView({
     if (!map || !mapReady || selectedPlace?.lat == null || selectedPlace?.lng == null) return;
     map.flyTo({
       center: [Number(selectedPlace.lng), Number(selectedPlace.lat)],
-      zoom: Math.max(map.getZoom(), 12),
+      zoom: Math.max(map.getZoom(), 13),
       duration: 650
     });
   }, [mapReady, selectedPlace?.id, selectedPlace?.lat, selectedPlace?.lng]);
@@ -535,21 +585,166 @@ export default function MapView({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
+    const places = (visibleRestaurants || restaurants).filter(place =>
+      Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng))
+    );
+    const features = places.map(place => {
+      const status = statusForPlace(place, visits, currentUserId);
+      return {
+        type: 'Feature',
+        properties: {
+          placeId: place.id,
+          status,
+          mineCount: status === 'mine' ? 1 : 0,
+          friendCount: status === 'friend' ? 1 : 0,
+          bothCount: status === 'both' ? 1 : 0,
+          emptyCount: status === 'empty' ? 1 : 0
+        },
+        geometry: { type: 'Point', coordinates: [Number(place.lng), Number(place.lat)] }
+      };
+    });
+    const data = { type: 'FeatureCollection', features };
+    let disposed = false;
+
+    const ensureLayers = () => {
+      if (disposed || !map.isStyleLoaded()) return;
+      try {
+        if (!map.getSource(PLACE_CLUSTER_SOURCE)) {
+          map.addSource(PLACE_CLUSTER_SOURCE, {
+            type: 'geojson',
+            data,
+            cluster: true,
+            clusterRadius: 48,
+            clusterMaxZoom: 12,
+            clusterProperties: {
+              mineCount: ['+', ['get', 'mineCount']],
+              friendCount: ['+', ['get', 'friendCount']],
+              bothCount: ['+', ['get', 'bothCount']],
+              emptyCount: ['+', ['get', 'emptyCount']]
+            }
+          });
+        }
+        if (!map.getLayer(PLACE_CLUSTER_LAYER)) {
+          map.addLayer({
+            id: PLACE_CLUSTER_LAYER,
+            type: 'circle',
+            source: PLACE_CLUSTER_SOURCE,
+            filter: ['has', 'point_count'],
+            paint: {
+              'circle-color': [
+                'case',
+                ['>=', ['get', 'bothCount'], ['*', ['get', 'point_count'], 0.5]], '#B58F99',
+                ['>=', ['get', 'mineCount'], ['get', 'friendCount']], '#E66E61',
+                ['>', ['get', 'friendCount'], 0], '#7894D0',
+                '#8792A3'
+              ],
+              'circle-radius': ['step', ['get', 'point_count'], 18, 5, 21, 12, 25, 30, 29],
+              'circle-stroke-width': 2,
+              'circle-stroke-color': 'rgba(255,255,255,.92)',
+              'circle-opacity': 0.96,
+              'circle-blur': 0.04
+            }
+          });
+        }
+        if (!map.getLayer(PLACE_CLUSTER_COUNT_LAYER)) {
+          map.addLayer({
+            id: PLACE_CLUSTER_COUNT_LAYER,
+            type: 'symbol',
+            source: PLACE_CLUSTER_SOURCE,
+            filter: ['has', 'point_count'],
+            layout: {
+              'text-field': ['get', 'point_count_abbreviated'],
+              'text-font': ['Open Sans Bold'],
+              'text-size': 12,
+              'text-allow-overlap': true
+            },
+            paint: {
+              'text-color': '#fff',
+              'text-halo-color': 'rgba(20,23,32,.24)',
+              'text-halo-width': 1
+            }
+          });
+        }
+        if (!map.getLayer(PLACE_UNCLUSTERED_LAYER)) {
+          map.addLayer({
+            id: PLACE_UNCLUSTERED_LAYER,
+            type: 'circle',
+            source: PLACE_CLUSTER_SOURCE,
+            filter: ['!', ['has', 'point_count']],
+            paint: {
+              'circle-color': [
+                'match', ['get', 'status'],
+                'mine', '#E66E61',
+                'friend', '#7894D0',
+                'both', '#B58F99',
+                '#8792A3'
+              ],
+              'circle-radius': 6,
+              'circle-stroke-width': 1.7,
+              'circle-stroke-color': '#fff'
+            }
+          });
+        }
+        const source = map.getSource(PLACE_CLUSTER_SOURCE);
+        source?.setData(data);
+        [PLACE_CLUSTER_LAYER, PLACE_CLUSTER_COUNT_LAYER].forEach(layer => {
+          if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', pickMode ? 'none' : 'visible');
+        });
+        if (map.getLayer(PLACE_UNCLUSTERED_LAYER)) {
+          map.setLayoutProperty(PLACE_UNCLUSTERED_LAYER, 'visibility', pickMode || zoom > 12.25 ? 'none' : 'visible');
+        }
+      } catch {
+        // Wait for MapLibre to finish applying its style.
+      }
+    };
+
+    const onClusterClick = event => {
+      const feature = map.queryRenderedFeatures(event.point, { layers: [PLACE_CLUSTER_LAYER] })[0];
+      const clusterId = feature?.properties?.cluster_id;
+      const center = feature?.geometry?.coordinates;
+      const source = map.getSource(PLACE_CLUSTER_SOURCE);
+      if (clusterId == null || !center || !source?.getClusterExpansionZoom) return;
+      source.getClusterExpansionZoom(Number(clusterId)).then(expansionZoom => {
+        if (!disposed) map.easeTo({ center, zoom: expansionZoom, duration: 520 });
+      }).catch(() => {});
+    };
+    const onEnter = () => { map.getCanvas().style.cursor = 'pointer'; };
+    const onLeave = () => { map.getCanvas().style.cursor = pickModeRef.current ? 'crosshair' : ''; };
+
+    map.on('style.load', ensureLayers);
+    map.on('click', PLACE_CLUSTER_LAYER, onClusterClick);
+    map.on('mouseenter', PLACE_CLUSTER_LAYER, onEnter);
+    map.on('mouseleave', PLACE_CLUSTER_LAYER, onLeave);
+    ensureLayers();
+
+    return () => {
+      disposed = true;
+      map.off('style.load', ensureLayers);
+      map.off('click', PLACE_CLUSTER_LAYER, onClusterClick);
+      map.off('mouseenter', PLACE_CLUSTER_LAYER, onEnter);
+      map.off('mouseleave', PLACE_CLUSTER_LAYER, onLeave);
+    };
+  }, [mapReady, restaurants, visibleRestaurants, visits, currentUserId, pickMode, zoom]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return undefined;
     placeMarkersRef.current.forEach(marker => marker.remove());
     placeMarkersRef.current = [];
 
+    if (zoom <= 12.25) return undefined;
     const visible = (visibleRestaurants || restaurants).filter(place =>
       place.lat != null && place.lng != null
     );
     visible.forEach(place => {
       const status = statusForPlace(place, visits, currentUserId);
       const marker = makePlaceMarker(place, status, selectedId === place.id,
-        id => onSelectRef.current(id), members, visits, ratings || [], currentUserId);
+        id => onSelectRef.current(id), members, visits, ratings || [], currentUserId, map);
       marker.addTo(map);
       placeMarkersRef.current.push(marker);
     });
     return undefined;
-  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, members, currentUserId, selectedId]);
+  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, members, currentUserId, selectedId, zoom]);
 
   useEffect(() => {
     onCandidateSelectRef.current = focusOsmPlace;
@@ -637,12 +832,23 @@ export default function MapView({
     };
   }, [mapReady, pickMode, osmCandidates]);
 
-  return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'}>
+  return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'} ref={shellRef}>
     <div className="maplibre-host" ref={containerRef} />
+    <button type="button" className="map-fullscreen-button" onClick={toggleFullscreen}
+      title={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'} aria-label={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'}>
+      {isFullscreen ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
+    </button>
     {!mapReady && !mapError && <div className="map-loading"><LoaderCircle className="spin" size={18} /><span>Загружаем тёмную карту…</span></div>}
     {mapError && <div className="map-load-error">
       <MapPin size={16}/><span>{mapError}</span>
       <button type="button" onClick={retryMap}>Повторить</button>
+    </div>}
+
+    {!pickMode && mapReady && restaurants.length === 0 && <div className="map-empty-state">
+      <div className="map-empty-art"><span/><span/><span/><Compass size={28}/><i/></div>
+      <div className="map-empty-copy"><small>ТВОЯ ИСТОРИЯ НАЧИНАЕТСЯ ЗДЕСЬ</small><b>Карта пока чистая</b>
+        <p>Добавь первое место, чтобы начать собирать свою карту поездок и впечатлений.</p></div>
+      <button type="button" className="button primary" onClick={onAddPlace}><Plus size={16}/> Добавить первый мак</button>
     </div>}
 
     {pickMode && <div className="map-picker-panel">

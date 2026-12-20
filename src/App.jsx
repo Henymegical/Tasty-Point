@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, Check,
+  Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, Bell, CalendarDays, Check,
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink, Star,
   Filter, Flame, Heart, Info, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
-  MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Search, Settings2, Share2, ShieldCheck, SlidersHorizontal, Pencil,
-  Sparkles, Store, Trash2, TrendingUp, User, UserRound, Users, X, LoaderCircle
+  MessageCircle, MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Search, Send, Settings2, Share2,
+  ShieldCheck, SlidersHorizontal, Pencil, Sparkles, Store, Trash2, TrendingUp, User, UserRound,
+  Users, X, LoaderCircle, Maximize2, Minimize2
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
 import {
@@ -845,23 +846,111 @@ function ConfirmDelete({ place, onCancel, onConfirm, busy }) {
 }
 
 
+function GroupChatModal({
+  collection, members, currentUserId, messages, ready, busy, isDemo,
+  notificationPermission, onSend, onEnableNotifications, onClose
+}) {
+  const [draft, setDraft] = useState('');
+  const messageListRef = useRef(null);
+  const friend = members.find(member => member.user_id !== currentUserId);
+
+  useEffect(() => {
+    const node = messageListRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [messages.length]);
+
+  async function submit(event) {
+    event.preventDefault();
+    const value = draft.trim();
+    if (!value || busy || !ready) return;
+    const sent = await onSend(value);
+    if (sent) setDraft('');
+  }
+
+  return <Modal title={`Чат · ${collection?.name || 'МЗС'}`}
+    subtitle={friend ? `Вы с ${friend.display_name || 'другом'}` : 'Личная переписка группы'}
+    onClose={onClose} wide>
+    <div className="group-chat">
+      {!ready ? <div className="chat-unavailable">
+        <div className="chat-empty-icon"><MessageCircle size={25}/></div>
+        <b>{isDemo ? 'Чат работает в аккаунте' : 'Нужно подключить чат'}</b>
+        <p>{isDemo
+          ? 'Переписка синхронизируется через Supabase и доступна после входа в аккаунт.'
+          : 'Для существующей базы один раз выполни supabase/migrate-v13.sql в SQL Editor Supabase. Данные групп и посещений не затрагиваются.'}</p>
+      </div> : <>
+        <div className="chat-toolbar">
+          <span><span className="chat-online-dot"/> Сообщения синхронизируются между устройствами</span>
+          {notificationPermission === 'granted'
+            ? <span className="chat-notification-enabled"><Bell size={13}/> Уведомления включены</span>
+            : notificationPermission === 'unsupported' || notificationPermission === 'denied'
+              ? <span className="chat-notification-muted">Уведомления недоступны</span>
+              : <button type="button" className="chat-notification-button" onClick={onEnableNotifications}><Bell size={13}/> Включить уведомления</button>}
+        </div>
+        <div className="chat-message-list" ref={messageListRef}>
+          {messages.length ? messages.map(message => {
+            const own = message.sender_id === currentUserId;
+            const sender = members.find(member => member.user_id === message.sender_id);
+            const timestamp = message.created_at ? new Date(message.created_at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
+            return <div className={`chat-message-row ${own ? 'own' : 'incoming'}`} key={message.id}>
+              {!own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="?" />}
+              <div className="chat-message-bubble">
+                {!own && <b>{sender?.display_name || 'Участник'}</b>}
+                <p>{message.body}</p>
+                <time>{timestamp}</time>
+              </div>
+            </div>;
+          }) : <div className="chat-first-message">
+            <MessageCircle size={22}/>
+            <b>Пока тихо</b>
+            <span>Начни разговор — например, договоритесь, куда пойдёте за следующим маком.</span>
+          </div>}
+        </div>
+        <form className="chat-composer" onSubmit={submit}>
+          <textarea value={draft} onChange={event => setDraft(event.target.value)}
+            rows={2} maxLength={2000} placeholder="Написать сообщение…" />
+          <button type="submit" className="button primary" disabled={!draft.trim() || busy}>
+            {busy ? <LoaderCircle size={16} className="spin"/> : <Send size={16}/>} Отправить
+          </button>
+        </form>
+      </>}
+    </div>
+  </Modal>;
+}
+
+function KeyboardShortcutsModal({ onClose }) {
+  const rows = [
+    ['N', 'Добавить мак и выбрать точку на карте'],
+    ['/','Перейти к поиску по адресам'],
+    ['F','Включить или выключить полноэкранную карту'],
+    ['?','Показать эту подсказку'],
+    ['Esc','Закрыть активное окно или выйти из полноэкранного режима']
+  ];
+  return <Modal title="Горячие клавиши" subtitle="Работают, когда курсор не находится в поле ввода." onClose={onClose}>
+    <div className="hotkey-list">
+      {rows.map(([key, label]) => <div className="hotkey-row" key={key}><kbd>{key}</kbd><span>{label}</span></div>)}
+    </div>
+  </Modal>;
+}
+
 function InsightsModal({ initialTab, collection, restaurants, visits, ratings, members, currentUserId, events, activityReady, onClose }) {
   const tab = initialTab === 'activity' ? 'activity' : 'stats';
+  const [selectedStatsUserId, setSelectedStatsUserId] = useState(null);
   const friend = members.find(member => member.user_id !== currentUserId);
-  const mineVisits = visits.filter(visit => visit.user_id === currentUserId);
-  const mineRatings = ratings.filter(rating => rating.user_id === currentUserId);
-  const myAverage = getGroupRatingSummary(mineRatings).average;
-  const groupAverage = getGroupRatingSummary(ratings).average;
   const bothVisited = restaurants.filter(place => {
     const ids = new Set(visits.filter(visit => visit.restaurant_id === place.id).map(visit => visit.user_id));
     return ids.has(currentUserId) && friend && ids.has(friend.user_id);
   }).length;
-  const bestMine = mineRatings.map(rating => ({
-    rating, place: restaurants.find(place => place.id === rating.restaurant_id),
+  const groupAverage = getGroupRatingSummary(ratings).average;
+  const selectedMember = members.find(member => member.user_id === selectedStatsUserId) || null;
+  const personalVisits = selectedMember ? visits.filter(visit => visit.user_id === selectedMember.user_id) : [];
+  const personalRatings = selectedMember ? ratings.filter(rating => rating.user_id === selectedMember.user_id) : [];
+  const personalAverage = getGroupRatingSummary(personalRatings).average;
+  const bestPersonal = personalRatings.map(rating => ({
+    place: restaurants.find(place => place.id === rating.restaurant_id),
     score: getRatingAverage(rating)
   })).filter(item => item.place && item.score !== null).sort((a, b) => b.score - a.score)[0];
   const cityCounts = new Map();
-  mineVisits.forEach(visit => {
+  personalVisits.forEach(visit => {
     const place = restaurants.find(item => item.id === visit.restaurant_id);
     if (place?.city) cityCounts.set(place.city, (cityCounts.get(place.city) || 0) + 1);
   });
@@ -875,35 +964,39 @@ function InsightsModal({ initialTab, collection, restaurants, visits, ratings, m
   const score = value => value === null || value === undefined ? '—' : value.toFixed(1);
   return <Modal title={tab === 'stats' ? 'Статистика' : 'История'} subtitle={collection?.name || 'МЗС'} onClose={onClose} wide>
     {tab === 'stats' ? <div className="insights-content">
-      <div className="insight-section-title">Твоя статистика</div>
-      <div className="insight-stat-grid">
-        <div className="insight-stat-card"><small>Посещено</small><b>{mineVisits.length}</b><span>из {restaurants.length} маков</span></div>
-        <div className="insight-stat-card"><small>Оценено</small><b>{mineRatings.length}</b><span>средняя {score(myAverage)}</span></div>
-        <div className="insight-stat-card"><small>Любимый город</small><b className="insight-stat-text">{topCity}</b><span>по числу посещений</span></div>
-        <div className="insight-stat-card"><small>Лучший мак</small><b className="insight-stat-text">{bestMine?.place?.custom_name || bestMine?.place?.name || '—'}</b><span>{bestMine ? score(bestMine.score) + ' / 5' : 'пока без оценок'}</span></div>
-      </div>
-      <div className="insight-section-title">Статистика группы</div>
+      <div className="insight-section-title">Общая статистика группы</div>
       <div className="insight-stat-grid group">
         <div className="insight-stat-card"><small>Маков на карте</small><b>{restaurants.length}</b><span>в общей коллекции</span></div>
         <div className="insight-stat-card"><small>Посещений</small><b>{visits.length}</b><span>всех участников</span></div>
         <div className="insight-stat-card"><small>Общие посещения</small><b>{bothVisited}</b><span>были оба</span></div>
         <div className="insight-stat-card"><small>Средняя оценка</small><b>{score(groupAverage)}</b><span>{ratings.length} оценок</span></div>
       </div>
-      <div className="insight-member-list">
-        {members.map(member => {
-          const memberVisits = visits.filter(visit => visit.user_id === member.user_id).length;
-          const memberRatings = ratings.filter(rating => rating.user_id === member.user_id);
-          return <div className="insight-member-row" key={member.user_id}>
-            <ProfileAvatar member={member} className="insight-member-avatar" role={member.user_id === currentUserId ? 'mine' : 'friend'} />
-            <div><b>{member.display_name || 'Участник'}{member.user_id === currentUserId ? ' · ты' : ''}</b><small>{memberVisits} посещений · {memberRatings.length} оценок</small></div>
-            <strong>{score(getGroupRatingSummary(memberRatings).average)}</strong>
-          </div>;
-        })}
+      <div className="insight-section-title stats-people-title">Личная статистика</div>
+      <div className="stats-member-picker">
+        {members.map(member => <button type="button"
+          className={`stats-member-choice ${selectedStatsUserId === member.user_id ? 'active' : ''}`}
+          key={member.user_id} onClick={() => setSelectedStatsUserId(member.user_id)}
+          aria-pressed={selectedStatsUserId === member.user_id}>
+          <ProfileAvatar member={member} className="insight-member-avatar" role={member.user_id === currentUserId ? 'mine' : 'friend'} />
+          <span>{member.user_id === currentUserId ? 'Ты' : (member.display_name || 'Друг')}</span>
+        </button>)}
       </div>
+      {selectedMember ? <>
+        <div className="stats-selected-heading">
+          <ProfileAvatar member={selectedMember} className="stats-selected-avatar"/>
+          <div><b>{selectedMember.display_name || (selectedMember.user_id === currentUserId ? 'Ты' : 'Участник')}</b><small>Личные посещения и оценки</small></div>
+          <button className="text-button" onClick={() => setSelectedStatsUserId(null)}>Общая</button>
+        </div>
+        <div className="insight-stat-grid">
+          <div className="insight-stat-card"><small>Посещено</small><b>{personalVisits.length}</b><span>из {restaurants.length} маков</span></div>
+          <div className="insight-stat-card"><small>Оценено</small><b>{personalRatings.length}</b><span>средняя {score(personalAverage)}</span></div>
+          <div className="insight-stat-card"><small>Любимый город</small><b className="insight-stat-text">{topCity}</b><span>по числу посещений</span></div>
+          <div className="insight-stat-card"><small>Лучший мак</small><b className="insight-stat-text">{bestPersonal?.place?.custom_name || bestPersonal?.place?.name || '—'}</b><span>{bestPersonal ? score(bestPersonal.score) + ' / 5' : 'пока без оценок'}</span></div>
+        </div>
+      </> : <div className="stats-person-hint"><Users size={18}/><span>Нажми на аватар участника, чтобы открыть его личную статистику.</span></div>}
     </div> : <div className="insights-content activity-content">
       {!activityReady ? <div className="insight-empty">
-        <Activity size={22}/>
-        <b>История пока не подключена</b>
+        <Activity size={22}/><b>История пока не подключена</b>
         <p>Чтобы сохранять события, один раз выполни файл <code>supabase/migrate-v12.sql</code> в SQL Editor Supabase. Существующие посещения и оценки сохранятся.</p>
       </div> : events.length ? <div className="activity-list">
         {events.map(event => {
@@ -912,7 +1005,7 @@ function InsightsModal({ initialTab, collection, restaurants, visits, ratings, m
             day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
           }) : '';
           return <div className="activity-event" key={event.id}>
-            <ProfileAvatar member={actor} className="activity-event-avatar" role={event.actor_id === currentUserId ? 'mine' : 'friend'} fallback="?" />
+            <ProfileAvatar member={actor} className="activity-event-avatar" role={event.actor_id === currentUserId ? 'mine' : 'friend'} fallback="?"/>
             <div className="activity-event-copy">
               <p><b>{actor?.display_name || (event.actor_id === currentUserId ? 'Ты' : 'Участник')}</b> {eventCopy[event.event_type] || 'изменил данные'} <strong>{event.place_name || 'Мак'}</strong></p>
               {event.location_snapshot && <small>{event.location_snapshot}</small>}
@@ -924,6 +1017,7 @@ function InsightsModal({ initialTab, collection, restaurants, visits, ratings, m
     </div>}
   </Modal>;
 }
+
 
 function App() {
   const [booting, setBooting] = useState(true);
@@ -949,6 +1043,14 @@ function App() {
   const [saveSchemaReady, setSaveSchemaReady] = useState(true);
   const [activitySchemaReady, setActivitySchemaReady] = useState(true);
   const [activityEvents, setActivityEvents] = useState([]);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatSchemaReady, setChatSchemaReady] = useState(false);
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [showChat, setShowChat] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
+  const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
+  const chatOpenRef = useRef(false);
   const [showInsights, setShowInsights] = useState(false);
   const [insightsTab, setInsightsTab] = useState('stats');
   const [ratingFilter, setRatingFilter] = useState('all');
@@ -1009,6 +1111,32 @@ function App() {
   const cancelMobileSheetDrag = useCallback(event => {
     if (mobileSheetDragRef.current?.pointerId === event.pointerId) mobileSheetDragRef.current = null;
   }, []);
+
+  const toggleMapFullscreen = useCallback(async () => {
+    const stage = document.querySelector('.workspace .map-shell');
+    if (!stage) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (stage.requestFullscreen) await stage.requestFullscreen();
+      else notify('Полноэкранный режим не поддерживается этим браузером');
+    } catch { notify('Не удалось включить полноэкранный режим карты'); }
+  }, [notify]);
+
+  const enableBrowserNotifications = useCallback(async () => {
+    if (typeof Notification === 'undefined') {
+      setNotificationPermission('unsupported');
+      notify('Этот браузер не поддерживает уведомления');
+      return;
+    }
+    try {
+      const permission = Notification.permission === 'default'
+        ? await Notification.requestPermission()
+        : Notification.permission;
+      setNotificationPermission(permission);
+      if (permission === 'granted') notify('Уведомления о новых сообщениях включены');
+      else notify('Разрешение на уведомления не выдано');
+    } catch { notify('Не удалось запросить разрешение на уведомления'); }
+  }, [notify]);
 
   const applyDemo = useCallback((next) => {
     setDemoState(next); saveDemoState(next);
@@ -1180,6 +1308,23 @@ function App() {
     try { await loadGroup(currentUser, collection?.id); } catch (err) { notify(err.message || 'Ошибка синхронизации'); }
   }, [isDemo, currentUser, collection?.id, loadGroup, notify]);
 
+  const sendGroupMessage = useCallback(async body => {
+    const text = String(body || '').trim().slice(0, 2000);
+    if (!text || !collection?.id || !currentUser?.id || isDemo || !chatSchemaReady) return false;
+    setChatBusy(true);
+    try {
+      const { data, error } = await supabase.from('group_messages').insert({
+        collection_id: collection.id, sender_id: currentUser.id, body: text
+      }).select('*').single();
+      if (error) throw error;
+      setChatMessages(old => old.some(message => message.id === data.id) ? old : [...old, data]);
+      return true;
+    } catch (error) {
+      notify(error.message || 'Не удалось отправить сообщение');
+      return false;
+    } finally { setChatBusy(false); }
+  }, [collection?.id, currentUser?.id, isDemo, chatSchemaReady, notify]);
+
   const logActivity = useCallback(async (groupIds, eventType, place, details = {}) => {
     const ids = [...new Set((groupIds || []).filter(Boolean))];
     const actorId = isDemo ? activeUser?.id : currentUser?.id;
@@ -1205,6 +1350,54 @@ function App() {
     }
     setActivityEvents(old => [...(data || rows), ...old].slice(0, 60));
   }, [isDemo, activeUser?.id, currentUser?.id, activitySchemaReady, notify]);
+
+  useEffect(() => {
+    chatOpenRef.current = showChat;
+    if (showChat) setChatUnreadCount(0);
+  }, [showChat]);
+
+  useEffect(() => {
+    if (isDemo || !supabase || !currentUser?.id || !collection?.id) {
+      setChatMessages([]); setChatSchemaReady(false); setChatUnreadCount(0);
+      return undefined;
+    }
+    let alive = true;
+    setChatMessages([]); setChatSchemaReady(false);
+    const loadMessages = async () => {
+      const { data, error } = await supabase.from('group_messages').select('*')
+        .eq('collection_id', collection.id).order('created_at', { ascending: true }).limit(150);
+      if (!alive) return;
+      if (error) {
+        setChatSchemaReady(false);
+        if (!/group_messages|schema cache|does not exist|relation/i.test(error.message || '')) notify(error.message || 'Не удалось загрузить чат');
+        return;
+      }
+      setChatMessages(data || []); setChatSchemaReady(true);
+    };
+    loadMessages();
+    const channel = supabase.channel('mzs-chat-' + collection.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages', filter: 'collection_id=eq.' + collection.id }, payload => {
+        if (!alive || !payload?.new) return;
+        const message = payload.new;
+        setChatMessages(old => old.some(item => item.id === message.id) ? old : [...old, message].slice(-150));
+        if (message.sender_id === currentUser.id) return;
+        if (!chatOpenRef.current) setChatUnreadCount(old => old + 1);
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          const sender = members.find(member => member.user_id === message.sender_id);
+          const title = sender?.display_name ? sender.display_name + ' · МЗС' : 'Новое сообщение · МЗС';
+          const body = String(message.body || '').slice(0, 140);
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.ready.then(registration => registration.showNotification(title, {
+              body, icon: '/mzs-logo.png?v=8', badge: '/mzs-logo.png?v=8',
+              tag: 'mzs-message-' + message.id, data: { url: '/' }
+            })).catch(() => {});
+          } else {
+            try { new Notification(title, { body, tag: 'mzs-message-' + message.id }); } catch {}
+          }
+        }
+      }).subscribe();
+    return () => { alive = false; supabase.removeChannel(channel); };
+  }, [isDemo, currentUser?.id, collection?.id, members, notify]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) { applyDemo(readDemoState()); return; }
@@ -1785,7 +1978,39 @@ function App() {
     setPickReturnToForm(false);
   }, [pickReturnToForm]);
 
-  if (booting) return <div className="loading-screen redesigned-app"><div className="loading-mark brand-mark"><FriesMark small /></div><span>Собираем вашу карту…</span></div>;
+  useEffect(() => {
+    const handleShortcuts = event => {
+      const target = event.target;
+      const editingText = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      if (editingText || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (document.querySelector('.modal-backdrop')) return;
+      if (event.key === 'Escape') {
+        if (pickMode) cancelMapPick();
+        else if (showMobilePlaces) setShowMobilePlaces(false);
+        else if (selectedId) setSelectedId(null);
+      } else if (event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        if (!pickMode && !showAdd) startMapPick(EMPTY_PLACE, false);
+      } else if (event.key === '/') {
+        event.preventDefault();
+        if (window.matchMedia('(max-width: 760px)').matches) setShowMobilePlaces(true);
+        window.requestAnimationFrame(() => document.querySelector('.search-box input')?.focus());
+      } else if (event.key.toLowerCase() === 'f') {
+        event.preventDefault(); toggleMapFullscreen();
+      } else if (event.key === '?') {
+        event.preventDefault(); setShowKeyboardHelp(true);
+      }
+    };
+    window.addEventListener('keydown', handleShortcuts);
+    return () => window.removeEventListener('keydown', handleShortcuts);
+  }, [pickMode, showAdd, showMobilePlaces, selectedId, cancelMapPick, startMapPick, toggleMapFullscreen]);
+
+  if (booting) return <div className="loading-screen redesigned-app">
+    <div className="loading-orbit loading-orbit-one"/><div className="loading-orbit loading-orbit-two"/>
+    <div className="loading-mark brand-mark"><FriesMark small /></div>
+    <div className="loading-copy"><b>Собираем вашу карту</b><span>Подтягиваем маки и воспоминания</span></div>
+    <div className="loading-progress"><i/></div>
+  </div>;
   if (isSupabaseConfigured && !session?.user && !isDemo) return <AuthScreen />;
   if (isSupabaseConfigured && session?.user && needsGroup && !isDemo) return <GroupSetup user={session.user} onCreate={createGroup} onJoin={joinGroup} onSignOut={handleSignOut} />;
 
@@ -1826,6 +2051,8 @@ function App() {
         onClick={() => { setInsightsTab('activity'); setShowInsights(true); }}><Activity size={18}/></button>
       <button className="nav-rail-action" type="button" title="Статистика" aria-label="Статистика"
         onClick={() => { setInsightsTab('stats'); setShowInsights(true); }}><TrendingUp size={18}/></button>
+      <button className="nav-rail-action" type="button" title="Горячие клавиши" aria-label="Горячие клавиши"
+        onClick={() => setShowKeyboardHelp(true)}><CircleHelp size={18}/></button>
       <div className="nav-rail-spacer"/>
       <button className="nav-rail-action nav-rail-group" type="button"
         title={`Группа: ${collection?.name || 'МЗС'} · Переключить группу`}
@@ -1856,7 +2083,10 @@ function App() {
             <span className="pair-person-copy"><b>{activeMember?.display_name || 'Ты'}</b><small>{mineCount} {mineCount === 1 ? 'мак' : 'маков'}</small></span>
             <span className="pair-status-dot mine" style={{ backgroundColor: currentUserColor }} />
           </div>
-          <div className="pair-panel-divider" />
+          {friendMember ? <button type="button" className="pair-chat-button" title="Открыть чат группы" aria-label="Открыть чат группы"
+            onClick={() => { setShowChat(true); setChatUnreadCount(0); }}>
+            <MessageCircle size={17}/>{chatUnreadCount > 0 && <span className="pair-chat-unread">{chatUnreadCount > 9 ? '9+' : chatUnreadCount}</span>}
+          </button> : <span className="pair-panel-divider" />}
           {friendMember ? <div className="pair-person">
             <ProfileAvatar member={friendMember} className="pair-person-avatar" role="friend" fallback="Друг" />
             <span className="pair-person-copy"><b>{friendMember.display_name || 'Друг'}</b><small>{friendCount} {friendCount === 1 ? 'мак' : 'маков'}</small></span>
@@ -1906,7 +2136,7 @@ function App() {
           {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}
           <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings} members={members}
             currentUserId={activeUser?.id} selectedId={selectedId} onSelect={setSelectedId}
-            pickMode={pickMode} onPick={onMapPick} />
+            pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
@@ -1928,6 +2158,11 @@ function App() {
     </main>
     </div>
 
+    {showChat && <GroupChatModal collection={collection} members={members} currentUserId={activeUser?.id}
+      messages={chatMessages} ready={chatSchemaReady} busy={chatBusy} isDemo={isDemo}
+      notificationPermission={notificationPermission} onSend={sendGroupMessage}
+      onEnableNotifications={enableBrowserNotifications} onClose={() => setShowChat(false)} />}
+    {showKeyboardHelp && <KeyboardShortcutsModal onClose={() => setShowKeyboardHelp(false)} />}
     {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => { setShowAdd(false); setEditingPlace(null); }}
       onPick={startMapPick} onSave={handleAddPlace} />}
     {showGroupManager && <GroupManager groups={availableGroups} current={collection} groupColors={groupColors}

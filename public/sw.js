@@ -1,4 +1,4 @@
-const CACHE_NAME = 'our-macs-shell-v4';
+const CACHE_NAME = 'our-macs-shell-v5';
 const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=8', '/manifest.webmanifest'];
 
 self.addEventListener('install', event => {
@@ -28,4 +28,19 @@ self.addEventListener('fetch', event => {
     }
     return response;
   })));
+});
+
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = event.notification.data?.url || '/';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async clients => {
+    const existing = clients.find(client => new URL(client.url).origin === self.location.origin);
+    if (existing) {
+      await existing.focus();
+      if ('navigate' in existing) await existing.navigate(target);
+      return;
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  }));
 });
