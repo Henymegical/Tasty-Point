@@ -1438,19 +1438,46 @@ function App() {
     return true;
   }, [notificationPreferences]);
 
-  // Keep the push endpoint marked as active while this tab is visible and focused.
-  // The server expires the marker automatically if the browser is closed abruptly.
+  // Keep the push endpoint marked active while at least one MЗС tab is visible and focused.
+  // Tabs coordinate through a tiny localStorage heartbeat; the server expires the
+  // endpoint marker itself if the browser is closed or killed without a cleanup event.
   useEffect(() => {
     if (isDemo || notificationPermission !== 'granted' || !notificationPushReady ||
       !currentUser?.id || !('serviceWorker' in navigator)) return undefined;
 
+    const storageKey = 'mzs-push-active-tabs-v1';
+    const tabId = globalThis.crypto?.randomUUID?.() || `tab-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const tabTtlMs = 50000;
     let alive = true;
     let sending = false;
-    let lastKnownActive = null;
+
+    const readRegistry = () => {
+      try {
+        const value = JSON.parse(localStorage.getItem(storageKey) || '{}');
+        return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      } catch { return {}; }
+    };
+
+    const getAnyTabActive = () => {
+      const now = Date.now();
+      const registry = readRegistry();
+      Object.entries(registry).forEach(([id, entry]) => {
+        if (!entry || !Number.isFinite(Number(entry.updatedAt)) || now - Number(entry.updatedAt) > tabTtlMs) {
+          delete registry[id];
+        }
+      });
+      const localActive = document.visibilityState === 'visible' && document.hasFocus();
+      registry[tabId] = { active: localActive, updatedAt: now };
+      try { localStorage.setItem(storageKey, JSON.stringify(registry)); } catch {}
+      return Object.values(registry).some(entry =>
+        entry?.active === true && now - Number(entry.updatedAt) <= tabTtlMs
+      );
+    };
+
     const syncActivity = async () => {
       if (!alive || sending) return;
       sending = true;
-      const active = document.visibilityState === 'visible' && document.hasFocus();
+      const active = getAnyTabActive();
       try {
         const registration = await navigator.serviceWorker.ready;
         const subscription = await registration.pushManager?.getSubscription();
@@ -1458,33 +1485,41 @@ function App() {
         const { data: sessionData } = await supabase.auth.getSession();
         const accessToken = sessionData?.session?.access_token;
         if (!accessToken) return;
-        const response = await fetch('/api/push/activity', {
+        await fetch('/api/push/activity', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
           body: JSON.stringify({ endpoint: subscription.endpoint, active }),
           keepalive: !active
         });
-        if (response.ok) lastKnownActive = active;
       } catch {
         // The heartbeat is opportunistic; push delivery uses its expiry as a fallback.
       } finally {
         sending = false;
       }
     };
+
     syncActivity();
     const interval = window.setInterval(syncActivity, 20000);
     const onFocusChange = () => syncActivity();
+    const onStorage = event => {
+      if (event.key === storageKey) syncActivity();
+    };
     document.addEventListener('visibilitychange', onFocusChange);
     window.addEventListener('focus', onFocusChange);
     window.addEventListener('blur', onFocusChange);
+    window.addEventListener('storage', onStorage);
     return () => {
       alive = false;
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onFocusChange);
       window.removeEventListener('focus', onFocusChange);
       window.removeEventListener('blur', onFocusChange);
-      // A missed unload/cleanup is handled by the 75-second server expiry.
-      void lastKnownActive;
+      window.removeEventListener('storage', onStorage);
+      const registry = readRegistry();
+      delete registry[tabId];
+      try { localStorage.setItem(storageKey, JSON.stringify(registry)); } catch {}
+      // If another focused tab exists, its own heartbeat will keep this endpoint active.
+      // Otherwise the server-side activity marker expires automatically.
     };
   }, [isDemo, notificationPermission, notificationPushReady, currentUser?.id]);
 
