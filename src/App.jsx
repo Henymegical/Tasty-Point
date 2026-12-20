@@ -462,7 +462,9 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
     await onSave({ ...form, ratingDraft });
   }
 
-  return <Modal title={initial?.id ? 'Изменить место' : 'Добавить мак'} subtitle="Один адрес — одна точка на вашей общей карте." onClose={onClose}>
+  return <Modal title={initial?.id ? 'Изменить место' : 'Добавить мак'}
+    subtitle={initial?.id ? 'Адрес и координаты общие для всех групп. Название — только в этой группе.' : 'Один адрес — одна точка на вашей общей карте.'}
+    onClose={onClose}>
     <form className="place-form place-form-simple" onSubmit={submit}>
 
       <label className="place-custom-name-field">Название мака в этой группе
@@ -937,6 +939,7 @@ function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [sidebarHoverOpen, setSidebarHoverOpen] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(true);
+  const [isMobileLayout, setIsMobileLayout] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches);
   const [avatarSchemaReady, setAvatarSchemaReady] = useState(true);
   const [members, setMembers] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
@@ -966,6 +969,7 @@ function App() {
   const noticeTimer = useRef(null);
   const detailOverlayRef = useRef(null);
   const [detailPanelHeight, setDetailPanelHeight] = useState(0);
+  const mobileSheetDragRef = useRef(null);
 
   const activeUser = isDemo ? { id: demoActiveUser } : currentUser;
   const activeMember = members.find(m => m.user_id === activeUser?.id);
@@ -974,6 +978,36 @@ function App() {
     setNotice(message);
     clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setNotice(''), 3200);
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 760px)');
+    const updateLayout = () => setIsMobileLayout(media.matches);
+    updateLayout();
+    if (media.addEventListener) media.addEventListener('change', updateLayout);
+    else media.addListener(updateLayout);
+    return () => {
+      if (media.removeEventListener) media.removeEventListener('change', updateLayout);
+      else media.removeListener(updateLayout);
+    };
+  }, []);
+
+  const beginMobileSheetDrag = useCallback((event, sheet) => {
+    mobileSheetDragRef.current = { sheet, pointerId: event.pointerId, startY: event.clientY };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }, []);
+
+  const finishMobileSheetDrag = useCallback(event => {
+    const drag = mobileSheetDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    mobileSheetDragRef.current = null;
+    if (event.clientY - drag.startY < 44) return;
+    if (drag.sheet === 'places') setShowMobilePlaces(false);
+    if (drag.sheet === 'detail') setSelectedId(null);
+  }, []);
+
+  const cancelMobileSheetDrag = useCallback(event => {
+    if (mobileSheetDragRef.current?.pointerId === event.pointerId) mobileSheetDragRef.current = null;
   }, []);
 
   const applyDemo = useCallback((next) => {
@@ -1599,7 +1633,8 @@ function App() {
           }
         }
         await refreshGroup();
-        await logActivity(availableGroups.map(group => group.id), 'place_updated', {
+        const affectedGroupIds = locationChanged ? availableGroups.map(group => group.id) : [collection.id];
+        await logActivity(affectedGroupIds, 'place_updated', {
           ...place, custom_name: customName, address, city, region
         }, { name_changed: nameChanged, location_changed: locationChanged });
       }
@@ -1779,7 +1814,7 @@ function App() {
     </header>
     <div className="app-body">
     <aside className="nav-rail" aria-label="Навигация МЗС">
-      <button className={cx('nav-rail-action', (sidebarPinned || sidebarHoverOpen) && 'active')} type="button"
+      <button className={cx('nav-rail-action', (isMobileLayout ? showMobilePlaces : (sidebarPinned || sidebarHoverOpen)) && 'active')} type="button"
         title="Показать или скрыть список маков" aria-label="Показать или скрыть список маков"
         onClick={() => {
           if (window.matchMedia('(max-width: 760px)').matches) setShowMobilePlaces(true);
@@ -1805,6 +1840,9 @@ function App() {
 
     <main className={cx('main-grid', !(sidebarPinned || sidebarHoverOpen) && 'sidebar-collapsed')}>
       <aside className="sidebar" onMouseEnter={() => setSidebarHoverOpen(true)} onMouseLeave={() => setSidebarHoverOpen(false)}>
+        <button className="mobile-sheet-handle" type="button" aria-label="Скрыть список маков свайпом вниз"
+          onPointerDown={event => beginMobileSheetDrag(event, 'places')} onPointerUp={finishMobileSheetDrag}
+          onPointerCancel={cancelMobileSheetDrag} onClick={() => setShowMobilePlaces(false)}><span /></button>
         <div className="sidebar-head">
           <div><h1>Маки на карте <span>{restaurants.length}</span></h1></div>
           <div className="sidebar-head-actions">
@@ -1873,6 +1911,9 @@ function App() {
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
           {selectedPlace && !pickMode && <div className="detail-overlay" ref={detailOverlayRef}>
+            <button className="mobile-sheet-handle detail-sheet-handle" type="button" aria-label="Скрыть карточку мака свайпом вниз"
+              onPointerDown={event => beginMobileSheetDrag(event, 'detail')} onPointerUp={finishMobileSheetDrag}
+              onPointerCancel={cancelMobileSheetDrag} onClick={() => setSelectedId(null)}><span /></button>
             <PlaceDetails place={selectedPlace} visits={visits} ratings={ratings} ratingSchemaReady={ratingSchemaReady}
               members={members} currentUser={activeUser} onSaveImpression={saveImpression}
               onClose={() => setSelectedId(null)} onDelete={setDeletePlace}
