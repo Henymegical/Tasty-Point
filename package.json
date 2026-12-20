@@ -16,7 +16,8 @@
     "lucide-react": "^1.94.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "maplibre-gl": "^6.20.0"
+    "maplibre-gl": "^6.20.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",

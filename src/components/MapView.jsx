@@ -63,7 +63,7 @@ function ratingAverageForPlace(place, ratings) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
-function makePlaceMarker(place, status, active, onSelect, members, visits, ratings, currentUserId, map) {
+function makePlaceMarker(place, status, active, onSelect, members, visits, ratings, currentUserId, map, previewPopupRef) {
   // MapLibre controls the outer node's absolute positioning and transform.
   // Keep the visible pin as a child so app CSS cannot override MapLibre's marker root.
   const markerRoot = document.createElement('div');
@@ -106,6 +106,8 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
   element.appendChild(content);
   element.addEventListener('click', event => {
     event.stopPropagation();
+    previewPopupRef.current?.remove();
+    previewPopupRef.current = null;
     onSelect(place.id);
   });
   const lngLat = [Number(place.lng), Number(place.lat)];
@@ -133,10 +135,19 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
     }
     const popup = new MapLibrePopup({ closeButton: false, closeOnClick: false, offset: 16, className: 'mzs-place-preview' })
       .setLngLat(lngLat).setDOMContent(preview);
-    element.addEventListener('mouseenter', () => popup.addTo(map));
-    element.addEventListener('mouseleave', () => popup.remove());
-    element.addEventListener('focus', () => popup.addTo(map));
-    element.addEventListener('blur', () => popup.remove());
+    const closePreview = () => {
+      if (previewPopupRef.current === popup) previewPopupRef.current = null;
+      popup.remove();
+    };
+    const openPreview = () => {
+      if (previewPopupRef.current && previewPopupRef.current !== popup) previewPopupRef.current.remove();
+      previewPopupRef.current = popup;
+      popup.addTo(map);
+    };
+    element.addEventListener('mouseenter', openPreview);
+    element.addEventListener('mouseleave', closePreview);
+    element.addEventListener('focus', openPreview);
+    element.addEventListener('blur', closePreview);
   }
   return new MapLibreMarker({ element: markerRoot, anchor: 'center' }).setLngLat(lngLat);
 }
@@ -166,6 +177,7 @@ export default function MapView({
   const shellRef = useRef(null);
   const mapRef = useRef(null);
   const placeMarkersRef = useRef([]);
+  const previewPopupRef = useRef(null);
   const fittedCollectionRef = useRef(null);
   const candidateByKeyRef = useRef(new Map());
   const onCandidateSelectRef = useRef(null);
@@ -208,6 +220,19 @@ export default function MapView({
     onPickRef.current = onPick;
     onSelectRef.current = onSelect;
   }, [pickMode, onPick, onSelect]);
+
+  useEffect(() => {
+    const closePreview = () => {
+      previewPopupRef.current?.remove();
+      previewPopupRef.current = null;
+    };
+    const dismissPreviewOnOutsidePress = event => {
+      if (event.target?.closest?.('.mzs-map-marker, .mzs-place-preview')) return;
+      closePreview();
+    };
+    document.addEventListener('pointerdown', dismissPreviewOnOutsidePress, true);
+    return () => document.removeEventListener('pointerdown', dismissPreviewOnOutsidePress, true);
+  }, []);
 
   useEffect(() => {
     if (!containerRef.current) return undefined;
@@ -587,6 +612,8 @@ export default function MapView({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
+    previewPopupRef.current?.remove();
+    previewPopupRef.current = null;
     placeMarkersRef.current.forEach(marker => marker.remove());
     placeMarkersRef.current = [];
 
@@ -601,7 +628,7 @@ export default function MapView({
     located.forEach(place => {
       const status = statusForPlace(place, visits, currentUserId);
       const marker = makePlaceMarker(place, status, selectedId === place.id,
-        id => onSelectRef.current(id), members, visits, ratings || [], currentUserId, map);
+        id => onSelectRef.current(id), members, visits, ratings || [], currentUserId, map, previewPopupRef);
       const element = marker.getElement();
       // Keep MapLibre's own marker root visible; leave its position/top/left/transform untouched.
       element.style.display = 'block';
@@ -612,7 +639,12 @@ export default function MapView({
       marker.addTo(map);
       placeMarkersRef.current.push(marker);
     });
-    return undefined;
+    return () => {
+      previewPopupRef.current?.remove();
+      previewPopupRef.current = null;
+      placeMarkersRef.current.forEach(marker => marker.remove());
+      placeMarkersRef.current = [];
+    };
   }, [mapReady, restaurants, visits, ratings, members, currentUserId, selectedId]);
 
   useEffect(() => {

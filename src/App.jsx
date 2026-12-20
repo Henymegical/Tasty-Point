@@ -14,6 +14,14 @@ import {
 } from './lib.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+function base64UrlToUint8Array(value) {
+  const padding = '='.repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from(raw, character => character.charCodeAt(0));
+}
+
 const EMPTY_PLACE = { name: 'Мак', customName: 'Мак', city: '', region: '', address: '', lat: '', lng: '', visitedOn: today(), note: '' };
 
 function normalizeLocationPart(value) {
@@ -792,7 +800,7 @@ function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
 
 function SettingsModal({
   user, member, avatarSchemaReady, colorSchemaReady, isDemo,
-  notificationPermission, onEnableNotifications,
+  notificationPermission, notificationPushReady, onEnableNotifications,
   onSaveName, onSaveAvatar, onRemoveAvatar, onSaveColor, onSignOut, onClose
 }) {
   const [avatarDraft, setAvatarDraft] = useState('');
@@ -843,12 +851,14 @@ function SettingsModal({
   }
 
   const notificationCopy = notificationPermission === 'granted'
-    ? 'Разрешение выдано. Новые сообщения будут показываться, пока приложение подключено к сети.'
+    ? notificationPushReady
+      ? 'Доставка Web Push подключена на этом устройстве. Уведомления могут приходить и когда сайт закрыт.'
+      : 'Разрешение браузера уже есть. Подключи доставку на этом устройстве кнопкой ниже.'
     : notificationPermission === 'denied'
       ? 'Уведомления заблокированы браузером. Разреши их в настройках сайта.'
       : notificationPermission === 'unsupported'
-        ? 'Этот браузер не поддерживает уведомления.'
-        : 'Разреши показывать уведомления о новых сообщениях на этом устройстве.';
+        ? 'Этот браузер или режим не поддерживает push-уведомления.'
+        : 'Разреши уведомления и подключи доставку на этом устройстве.';
 
   return <Modal title="Аккаунт" subtitle="Профиль и отображение в твоих группах." onClose={onClose}>
     <div className="settings-profile">
@@ -906,12 +916,13 @@ function SettingsModal({
 
     <div className="settings-notification-row">
       <div><b>Уведомления</b><small>{notificationCopy}</small></div>
-      {notificationPermission === 'granted'
-        ? <span className="settings-notification-status"><Bell size={13}/> Включены</span>
-        : <button type="button" className="button secondary compact" onClick={onEnableNotifications}
-            disabled={notificationPermission === 'unsupported' || notificationPermission === 'denied' || isDemo}>
-            <Bell size={13}/> Включить
-          </button>}
+      {notificationPermission === 'denied' || notificationPermission === 'unsupported'
+        ? <span className="settings-notification-status muted"><Bell size={13}/> Недоступны</span>
+        : notificationPermission === 'granted' && notificationPushReady
+          ? <span className="settings-notification-status"><Bell size={13}/> Подключены</span>
+          : <button type="button" className="button secondary compact" onClick={onEnableNotifications} disabled={isDemo}>
+              <Bell size={13}/> {notificationPermission === 'granted' ? 'Подключить доставку' : 'Включить'}
+            </button>}
     </div>
 
     {isDemo && <div className="demo-note"><Info size={15}/> В демо-режиме изменения цвета сохраняются только в этом браузере. Войди через аккаунт Supabase для синхронизации между устройствами.</div>}
@@ -942,7 +953,7 @@ function ConfirmDelete({ place, onCancel, onConfirm, busy }) {
 
 function GroupChatModal({
   collection, currentUserId, messages, ready, busy, isDemo,
-  notificationPermission, onSend, onEnableNotifications, onClose,
+  notificationPermission, notificationPushReady, onSend, onEnableNotifications, onClose,
   mode, onModeChange, groups, groupMembers, targetUserId, onSelectUser
 }) {
   const [draft, setDraft] = useState('');
@@ -984,18 +995,27 @@ function GroupChatModal({
         </div> : <>
           <div className="chat-toolbar">
             <span><span className="chat-online-dot"/> Сообщения синхронизируются между устройствами</span>
-            {notificationPermission === 'granted' ? <span className="chat-notification-enabled"><Bell size={13}/> Уведомления включены</span>
-              : notificationPermission === 'unsupported' || notificationPermission === 'denied' ? <span className="chat-notification-muted">Уведомления недоступны</span>
-              : <button type="button" className="chat-notification-button" onClick={onEnableNotifications}><Bell size={13}/> Включить уведомления</button>}
+            {notificationPermission === 'denied' || notificationPermission === 'unsupported'
+              ? <span className="chat-notification-muted">Push недоступен</span>
+              : notificationPermission === 'granted' && notificationPushReady
+                ? <span className="chat-notification-enabled"><Bell size={13}/> Доставка подключена</span>
+                : <button type="button" className="chat-notification-button" onClick={onEnableNotifications}>
+                    <Bell size={13}/> {notificationPermission === 'granted' ? 'Подключить доставку' : 'Включить уведомления'}
+                  </button>}
           </div>
           <div className="chat-message-list" ref={messageListRef}>
             {messages.length ? messages.map(message => {
               const own = message.sender_id === currentUserId;
-              const sender = groupMembers.find(member => member.user_id === message.sender_id);
+              const sender = groupMembers.find(member => member.user_id === message.sender_id) || {
+                user_id: message.sender_id, display_name: own ? 'Ты' : 'Участник'
+              };
               const timestamp = message.created_at ? new Date(message.created_at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
               return <div className={`chat-message-row ${own ? 'own' : 'incoming'}`} key={message.id}>
                 {!own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="?"/>}
-                <div className="chat-message-bubble">{!own && <b>{sender?.display_name || 'Участник'}</b>}<p>{message.body}</p><time>{timestamp}</time></div>
+                <div className="chat-message-bubble" style={{ '--chat-user-color': personColor(sender) }}>
+                  <b>{own ? 'Ты' : (sender.display_name || 'Участник')}</b><p>{message.body}</p><time>{timestamp}</time>
+                </div>
+                {own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="Я"/>}
               </div>;
             }) : <div className="chat-first-message"><MessageCircle size={22}/><b>Пока тихо</b><span>Начни разговор — например, договоритесь, куда пойдёте за следующим маком.</span></div>}
           </div>
@@ -1147,6 +1167,7 @@ function App() {
   const [avatarSchemaReady, setAvatarSchemaReady] = useState(true);
   const [colorSchemaReady, setColorSchemaReady] = useState(true);
   const [members, setMembers] = useState([]);
+  const [profileDirectoryMembers, setProfileDirectoryMembers] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
   const [visits, setVisits] = useState([]);
   const [ratings, setRatings] = useState([]);
@@ -1156,7 +1177,6 @@ function App() {
   const [activityEvents, setActivityEvents] = useState([]);
   const [allGroupInsights, setAllGroupInsights] = useState(null);
   const [allGroupInsightsLoading, setAllGroupInsightsLoading] = useState(false);
-  const [chatDirectoryMembers, setChatDirectoryMembers] = useState([]);
   const [chatMode, setChatMode] = useState('group');
   const [chatTargetUserId, setChatTargetUserId] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
@@ -1165,6 +1185,7 @@ function App() {
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const [showChat, setShowChat] = useState(false);
   const [notificationPermission, setNotificationPermission] = useState(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
+  const [notificationPushReady, setNotificationPushReady] = useState(false);
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
   const notificationViewRef = useRef({ open: false, mode: 'group', targetUserId: null });
   const [showInsights, setShowInsights] = useState(false);
@@ -1238,9 +1259,9 @@ function App() {
   }, [notify]);
 
   const enableBrowserNotifications = useCallback(async () => {
-    if (typeof Notification === 'undefined') {
+    if (typeof Notification === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
       setNotificationPermission('unsupported');
-      notify('Этот браузер не поддерживает уведомления');
+      notify('На этом устройстве или в этом режиме Web Push не поддерживается');
       return;
     }
     try {
@@ -1248,10 +1269,70 @@ function App() {
         ? await Notification.requestPermission()
         : Notification.permission;
       setNotificationPermission(permission);
-      if (permission === 'granted') notify('Уведомления о новых сообщениях включены');
-      else notify('Разрешение на уведомления не выдано');
-    } catch { notify('Не удалось запросить разрешение на уведомления'); }
-  }, [notify]);
+      if (permission !== 'granted') {
+        setNotificationPushReady(false);
+        notify('Разрешение на уведомления не выдано');
+        return;
+      }
+      if (isDemo || !currentUser?.id) {
+        setNotificationPushReady(false);
+        notify('Подключи аккаунт, чтобы включить доставку сообщений');
+        return;
+      }
+      await navigator.serviceWorker.register('/sw.js');
+      const registration = await navigator.serviceWorker.ready;
+      const keyResponse = await fetch('/api/push/public-key', { cache: 'no-store' });
+      const keyPayload = await keyResponse.json().catch(() => ({}));
+      if (!keyResponse.ok || !keyPayload.publicKey) throw new Error(keyPayload.error || 'Сервер Web Push ещё не настроен');
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: base64UrlToUint8Array(keyPayload.publicKey)
+        });
+      }
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) throw new Error('Сессия аккаунта не найдена. Войди заново.');
+      const saveResponse = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ subscription: subscription.toJSON() })
+      });
+      const savePayload = await saveResponse.json().catch(() => ({}));
+      if (!saveResponse.ok) throw new Error(savePayload.error || 'Не удалось сохранить подписку устройства');
+      setNotificationPushReady(true);
+      notify('Push-уведомления подключены на этом устройстве');
+    } catch (error) {
+      setNotificationPushReady(false);
+      notify(error.message || 'Не удалось подключить push-уведомления');
+    }
+  }, [notify, isDemo, currentUser?.id]);
+
+  useEffect(() => {
+    if (notificationPermission !== 'granted' || isDemo || !currentUser?.id ||
+      !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setNotificationPushReady(false);
+      return undefined;
+    }
+    let alive = true;
+    (async () => {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (!subscription) return;
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) return;
+      const response = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ subscription: subscription.toJSON() })
+      });
+      if (!response.ok) throw new Error('Не удалось обновить push-подписку');
+      if (alive) setNotificationPushReady(true);
+    })().catch(() => { if (alive) setNotificationPushReady(false); });
+    return () => { alive = false; };
+  }, [notificationPermission, isDemo, currentUser?.id]);
 
   const applyDemo = useCallback((next) => {
     setDemoState(next); saveDemoState(next);
@@ -1278,7 +1359,7 @@ function App() {
     if (memberError) throw memberError;
     if (!memberships?.length) {
       setAvailableGroups([]); setGroupColors({});
-      setCollection(null); setMembers([]); setRestaurants([]); setVisits([]); setRatings([]);
+      setCollection(null); setMembers([]); setProfileDirectoryMembers([]); setRestaurants([]); setVisits([]); setRatings([]);
       setActivityEvents([]); setSaveSchemaReady(true); setActivitySchemaReady(true);
       setNeedsGroup(true); setBooting(false);
       localStorage.removeItem('our-macs-current-collection');
@@ -1306,7 +1387,7 @@ function App() {
     const memberRowsSafe = memberRows || [];
     const memberIdsForProfiles = memberRowsSafe.map(member => member.user_id);
     const { data: allGroupMemberRowsData, error: allGroupMembersError } = await supabase.from('members')
-      .select('collection_id, user_id').in('collection_id', groupIds);
+      .select('collection_id, user_id, display_name, role, joined_at').in('collection_id', groupIds);
     if (allGroupMembersError) throw allGroupMembersError;
     const allGroupMemberRows = allGroupMemberRowsData || [];
     const profileUserIds = [...new Set(allGroupMemberRows.map(member => member.user_id))];
@@ -1351,7 +1432,7 @@ function App() {
     ]));
     setGroupColors(nextGroupColors);
     const signedAvatarEntries = await Promise.all(profileRows.filter(profile =>
-      profile.avatar_path && memberIdsForProfiles.includes(profile.user_id)
+      profile.avatar_path
     ).map(async profile => {
       try {
         const { data, error } = await supabase.storage.from('avatars').createSignedUrl(profile.avatar_path, 604800);
@@ -1359,6 +1440,18 @@ function App() {
       } catch { return [profile.user_id, null]; }
     }));
     const signedAvatarByUser = new Map(signedAvatarEntries);
+    const enrichedDirectoryMembers = allGroupMemberRows.map(member => {
+      const profile = profileByUser.get(member.user_id);
+      return {
+        ...member,
+        display_name: profile?.display_name?.trim() || member.display_name,
+        avatar_path: profile?.avatar_path || null,
+        avatar_updated_at: profile?.updated_at || null,
+        color_hex: profile?.color_hex || getMemberColor(member.user_id),
+        avatar_url: signedAvatarByUser.get(member.user_id) || null
+      };
+    });
+    setProfileDirectoryMembers(enrichedDirectoryMembers);
     const enrichedMembers = memberRowsSafe.map(member => {
       const profile = profileByUser.get(member.user_id);
       return {
@@ -1457,6 +1550,8 @@ function App() {
       if (memberResult.error) throw memberResult.error;
       const memberById = new Map();
       (memberResult.data || []).forEach(member => { if (!memberById.has(member.user_id)) memberById.set(member.user_id, member); });
+      const directoryById = new Map();
+      profileDirectoryMembers.forEach(member => { if (!directoryById.has(member.user_id)) directoryById.set(member.user_id, member); });
       const restaurantsById = new Map();
       (linkResult.data || []).forEach(link => {
         const place = link.restaurant_catalog;
@@ -1478,12 +1573,14 @@ function App() {
       }
       setAllGroupInsights({
         restaurants: [...restaurantsById.values()], visits: allVisits, ratings: allRatings,
-        members: [...memberById.values()], events: eventResult.error ? [] : (eventResult.data || []),
+        members: [...memberById.values()].map(member => ({
+          ...member, ...(directoryById.get(member.user_id) || {})
+        })), events: eventResult.error ? [] : (eventResult.data || []),
         collectionNames: Object.fromEntries((availableGroups || []).map(group => [group.id, group.name || 'Группа']))
       });
     } catch (error) { notify(error.message || 'Не удалось собрать статистику всех групп'); }
     finally { setAllGroupInsightsLoading(false); }
-  }, [isDemo, availableGroups, restaurants, visits, ratings, members, activityEvents, notify]);
+  }, [isDemo, availableGroups, restaurants, visits, ratings, members, activityEvents, profileDirectoryMembers, notify]);
 
   const sendGroupMessage = useCallback(async body => {
     const text = String(body || '').trim().slice(0, 2000);
@@ -1499,6 +1596,21 @@ function App() {
           }).select('*').single();
       if (error) throw error;
       setChatMessages(old => old.some(message => message.id === data.id) ? old : [...old, data]);
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        if (accessToken) {
+          await fetch('/api/push/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+            body: JSON.stringify(direct
+              ? { kind: 'direct', messageId: data.id }
+              : { kind: 'group', messageId: data.id, collectionId: collection?.id })
+          });
+        }
+      } catch {
+        // The message is already saved; a push failure must not undo it.
+      }
       return true;
     } catch (error) { notify(error.message || 'Не удалось отправить сообщение'); return false; }
     finally { setChatBusy(false); }
@@ -1612,6 +1724,8 @@ function App() {
         try {
           if ('serviceWorker' in navigator) {
             const registration = await navigator.serviceWorker.ready;
+            const subscription = await registration.pushManager?.getSubscription();
+            if (subscription) return; // Web Push will display this event; avoid a duplicate local notification.
             await registration.showNotification(title, options);
           } else {
             new Notification(title, options);
@@ -1635,19 +1749,6 @@ function App() {
     channel.subscribe();
     return () => { alive = false; supabase.removeChannel(channel); };
   }, [isDemo, currentUser?.id, collection?.id, availableGroups]);
-
-  useEffect(() => {
-    if (!showChat || isDemo || !supabase || !availableGroups.length) return undefined;
-    let alive = true;
-    const groupIds = availableGroups.map(group => group.id);
-    supabase.from('members').select('collection_id,user_id,display_name,role').in('collection_id', groupIds)
-      .then(({ data, error }) => {
-        if (!alive) return;
-        if (error) { notify(error.message || 'Не удалось загрузить участников групп'); return; }
-        setChatDirectoryMembers((data || []).map(member => ({ ...member, color_hex: getMemberColor(member.user_id) })));
-      });
-    return () => { alive = false; };
-  }, [showChat, isDemo, availableGroups, notify]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) { applyDemo(readDemoState()); return; }
@@ -2408,10 +2509,10 @@ function App() {
 
     {showChat && <GroupChatModal collection={collection} currentUserId={activeUser?.id}
       messages={chatMessages} ready={chatSchemaReady} busy={chatBusy} isDemo={isDemo}
-      notificationPermission={notificationPermission} onSend={sendGroupMessage}
+      notificationPermission={notificationPermission} notificationPushReady={notificationPushReady} onSend={sendGroupMessage}
       onEnableNotifications={enableBrowserNotifications} onClose={() => setShowChat(false)}
       mode={chatMode} onModeChange={mode => { setChatMode(mode); setChatTargetUserId(null); }}
-      groups={availableGroups} groupMembers={chatDirectoryMembers.length ? chatDirectoryMembers : members.map(member => ({ ...member, collection_id: collection?.id }))}
+      groups={availableGroups} groupMembers={profileDirectoryMembers.length ? profileDirectoryMembers : members.map(member => ({ ...member, collection_id: collection?.id }))}
       targetUserId={chatTargetUserId} onSelectUser={id => setChatTargetUserId(id)} />}
     {showKeyboardHelp && <KeyboardShortcutsModal onClose={() => setShowKeyboardHelp(false)} />}
     {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => setShowAdd(false)}
@@ -2428,7 +2529,8 @@ function App() {
       onLoadAllGroupInsights={loadAllGroupInsights} onClose={() => setShowInsights(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember}
       avatarSchemaReady={avatarSchemaReady} colorSchemaReady={colorSchemaReady} isDemo={isDemo}
-      notificationPermission={notificationPermission} onEnableNotifications={enableBrowserNotifications}
+      notificationPermission={notificationPermission} notificationPushReady={notificationPushReady}
+      onEnableNotifications={enableBrowserNotifications}
       onSaveName={saveProfileName} onSaveColor={saveProfileColor}
       onSaveAvatar={saveProfileAvatar} onRemoveAvatar={removeProfileAvatar}
       onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)} />}
