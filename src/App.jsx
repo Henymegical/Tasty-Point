@@ -2290,6 +2290,14 @@ function App() {
     const direct = chatMode === 'people' && Boolean(chatTargetUserId);
     if (chatMode === 'people' && !chatTargetUserId) { setChatSchemaReady(true); return undefined; }
     const loadMessages = async () => {
+      const schemaTable = direct ? 'direct_messages' : 'group_messages';
+      const { error: schemaError } = await supabase.from(schemaTable)
+        .select('reply_to_id,message_type,shared_place_id,edited_at,deleted_at').limit(1);
+      if (!alive) return;
+      if (schemaError) {
+        setChatSchemaReady(false);
+        return;
+      }
       const query = direct
         ? supabase.from('direct_messages').select('*')
             .or(`and(sender_id.eq.${currentUser.id},recipient_id.eq.${chatTargetUserId}),and(sender_id.eq.${chatTargetUserId},recipient_id.eq.${currentUser.id})`)
@@ -2352,7 +2360,7 @@ function App() {
       );
       if (isViewing) return;
 
-      setChatUnreadCount(old => Math.min(99, old + 1));
+      if (eventType === 'INSERT') setChatUnreadCount(old => Math.min(99, old + 1));
       if (!notificationPreferences.messages) return;
       if (document.visibilityState === 'visible' && document.hasFocus()) return;
       if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;

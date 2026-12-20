@@ -132,9 +132,17 @@ export default async function handler(req, res) {
     if (kind === 'group') {
       const messageId = String(body.messageId || '');
       if (!messageId) return res.status(400).json({ error: 'Не указано сообщение.' });
-      const rows = await asRows(await adminRequest(
-        'group_messages?select=id,sender_id,collection_id,body,message_type,shared_place_name,shared_place_location,reply_to_id,edited_at,deleted_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
-      ));
+      let rows;
+      try {
+        rows = await asRows(await adminRequest(
+          'group_messages?select=id,sender_id,collection_id,body,message_type,shared_place_name,shared_place_location,reply_to_id,edited_at,deleted_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
+        ));
+      } catch (error) {
+        if (body.action && body.action !== 'new') throw error;
+        rows = await asRows(await adminRequest(
+          'group_messages?select=id,sender_id,collection_id,body&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
+        ));
+      }
       const message = rows[0];
       if (!message || message.sender_id !== senderId ||
         (body.collectionId && message.collection_id !== body.collectionId)) {
@@ -163,9 +171,17 @@ export default async function handler(req, res) {
     } else if (kind === 'direct') {
       const messageId = String(body.messageId || '');
       if (!messageId) return res.status(400).json({ error: 'Не указано сообщение.' });
-      const rows = await asRows(await adminRequest(
-        'direct_messages?select=id,sender_id,recipient_id,body,message_type,shared_place_name,shared_place_location,reply_to_id,edited_at,deleted_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
-      ));
+      let rows;
+      try {
+        rows = await asRows(await adminRequest(
+          'direct_messages?select=id,sender_id,recipient_id,body,message_type,shared_place_name,shared_place_location,reply_to_id,edited_at,deleted_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
+        ));
+      } catch (error) {
+        if (body.action && body.action !== 'new') throw error;
+        rows = await asRows(await adminRequest(
+          'direct_messages?select=id,sender_id,recipient_id,body&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
+        ));
+      }
       const message = rows[0];
       if (!message || message.sender_id !== senderId || !message.recipient_id) {
         return res.status(403).json({ error: 'Нет доступа к этому сообщению.' });
