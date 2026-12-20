@@ -980,11 +980,19 @@ function ConfirmDelete({ place, onCancel, onConfirm, busy }) {
 
 function GroupChatModal({
   collection, currentUserId, messages, ready, busy, isDemo,
-  notificationPermission, notificationPushReady, notificationPreferences, onSend, onEnableNotifications, onClose,
-  mode, onModeChange, groups, groupMembers, targetUserId, onSelectUser, onlineMemberIds, presenceReady
+  notificationPermission, notificationPushReady, notificationPreferences, onSend, onEditMessage, onDeleteMessage,
+  onSharePlace, onOpenPlace, onEnableNotifications, onClose,
+  mode, onModeChange, groups, groupMembers, targetUserId, onSelectUser, onlineMemberIds, presenceReady,
+  restaurants = [], visits = []
 }) {
   const [draft, setDraft] = useState('');
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [editingMessageId, setEditingMessageId] = useState(null);
+  const [showPlacePicker, setShowPlacePicker] = useState(false);
+  const [typingUserId, setTypingUserId] = useState(null);
   const messageListRef = useRef(null);
+  const typingChannelRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
   const people = [...new Map(groupMembers.filter(member => member.user_id !== currentUserId).map(member => [member.user_id, member])).values()];
   const selectedPerson = people.find(member => member.user_id === targetUserId);
   const onlineSet = new Set(onlineMemberIds || []);
@@ -994,18 +1002,91 @@ function GroupChatModal({
   const activeGroupOnlineCount = [...activeGroupUserIds].filter(id => onlineSet.has(id)).length;
   const canCompose = mode !== 'people' || Boolean(targetUserId);
   const personPresence = id => !presenceReady ? 'Статус не определён' : onlineSet.has(id) ? 'В сети' : 'Не в сети';
+  const shareTarget = mode === 'people'
+    ? groupMembers.find(member => member.user_id === targetUserId && member.collection_id === collection?.id)
+    : groupMembers.find(member => member.user_id !== currentUserId && member.collection_id === collection?.id);
+  const ownVisitedIds = new Set(visits.filter(visit => visit.user_id === currentUserId).map(visit => visit.restaurant_id));
+  const targetVisitedIds = new Set(visits.filter(visit => visit.user_id === shareTarget?.user_id).map(visit => visit.restaurant_id));
+  const shareablePlaces = restaurants.filter(place => ownVisitedIds.has(place.id) && !targetVisitedIds.has(place.id));
+
+  const typingTopic = mode === 'people'
+    ? (targetUserId ? 'dm-' + [currentUserId, targetUserId].sort().join('-') : '')
+    : 'group-' + (collection?.id || '');
 
   useEffect(() => {
     const node = messageListRef.current;
     if (node) node.scrollTop = node.scrollHeight;
   }, [messages.length, mode, targetUserId]);
 
+  useEffect(() => {
+    if (!ready || isDemo || !supabase || !currentUserId || !typingTopic) {
+      setTypingUserId(null);
+      return undefined;
+    }
+    let alive = true;
+    const channel = supabase.channel('mzs-typing-' + typingTopic);
+    typingChannelRef.current = channel;
+    channel.on('broadcast', { event: 'typing' }, event => {
+      const payload = event?.payload || {};
+      if (!alive || !payload.userId || payload.userId === currentUserId) return;
+      if (payload.typing) {
+        setTypingUserId(payload.userId);
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = setTimeout(() => setTypingUserId(null), 2200);
+      } else {
+        setTypingUserId(null);
+      }
+    }).subscribe();
+    return () => {
+      alive = false;
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      typingChannelRef.current = null;
+      supabase.removeChannel(channel);
+    };
+  }, [ready, isDemo, currentUserId, typingTopic]);
+
+  function announceTyping(typing) {
+    const channel = typingChannelRef.current;
+    if (channel) channel.send({
+      type: 'broadcast',
+      event: 'typing',
+      payload: { userId: currentUserId, typing: Boolean(typing) }
+    });
+  }
+
+  function handleDraftChange(event) {
+    const value = event.target.value;
+    setDraft(value);
+    if (value.trim() && !editingMessageId) {
+      announceTyping(true);
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = setTimeout(() => announceTyping(false), 1400);
+    } else {
+      announceTyping(false);
+    }
+  }
+
   async function submit(event) {
     event.preventDefault();
     const value = draft.trim();
     if (!value || busy || !ready || !canCompose) return;
-    const sent = await onSend(value);
-    if (sent) setDraft('');
+    announceTyping(false);
+    let sent = false;
+    if (editingMessageId) {
+      sent = await onEditMessage(editingMessageId, value);
+    } else {
+      sent = await onSend(value, replyingTo?.id || null);
+    }
+    if (sent) {
+      setDraft('');
+      setReplyingTo(null);
+      setEditingMessageId(null);
+    }
+  }
+
+  async function sharePlace(place) {
+    const sent = await onSharePlace(place);
+    if (sent) setShowPlacePicker(false);
   }
 
   function handleComposerKeyDown(event) {
@@ -1015,13 +1096,39 @@ function GroupChatModal({
     }
   }
 
+  function beginEdit(message) {
+    setEditingMessageId(message.id);
+    setReplyingTo(null);
+    setDraft(message.body || '');
+    setShowPlacePicker(false);
+  }
+
+  function cancelComposerMode() {
+    setEditingMessageId(null);
+    setReplyingTo(null);
+    setDraft('');
+    announceTyping(false);
+  }
+
+  function beginReply(message) {
+    setReplyingTo(message);
+    setEditingMessageId(null);
+    setShowPlacePicker(false);
+    const input = document.querySelector('.chat-composer textarea');
+    if (input) input.focus();
+  }
+
+  const typingName = typingUserId
+    ? (groupMembers.find(member => member.user_id === typingUserId)?.display_name || 'Участник') + ' печатает…'
+    : '';
+
   return <Modal title="Сообщения"
     subtitle={mode === 'people' ? (selectedPerson?.display_name || 'Личные диалоги') : (collection?.name || 'Эта группа')}
     onClose={onClose} wide className="chat-modal">
     <div className="group-chat">
       <div className="chat-section-tabs" role="group" aria-label="Раздел сообщений">
-        <button type="button" className={mode === 'group' ? 'active' : ''} onClick={() => onModeChange('group')}>Эта группа</button>
-        <button type="button" className={mode === 'people' ? 'active' : ''} onClick={() => onModeChange('people')}>Личные диалоги</button>
+        <button type="button" className={mode === 'group' ? 'active' : ''} onClick={() => { cancelComposerMode(); onModeChange('group'); }}>Эта группа</button>
+        <button type="button" className={mode === 'people' ? 'active' : ''} onClick={() => { cancelComposerMode(); onModeChange('people'); }}>Личные диалоги</button>
       </div>
 
       {mode === 'people' && <div className="chat-target-list chat-people-list">
@@ -1031,7 +1138,7 @@ function GroupChatModal({
           ).map(group => group.name).filter(Boolean).join(' · ');
           const online = onlineSet.has(person.user_id);
           return <button key={person.user_id} type="button"
-            className={targetUserId === person.user_id ? 'active' : ''} onClick={() => onSelectUser(person.user_id)}>
+            className={targetUserId === person.user_id ? 'active' : ''} onClick={() => { cancelComposerMode(); onSelectUser(person.user_id); }}>
             <ProfileAvatar member={person} className="chat-directory-avatar" fallback="?"/>
             <span className="chat-person-info">
               <b>{person.display_name || 'Участник'}</b>
@@ -1052,17 +1159,17 @@ function GroupChatModal({
       </div> : <>
         {!ready ? <div className="chat-unavailable">
           <div className="chat-empty-icon"><MessageCircle size={25}/></div>
-          <b>{isDemo ? 'Чат работает в аккаунте' : 'Нужно подключить чат'}</b>
-          <p>{isDemo ? 'Переписка синхронизируется через Supabase и доступна после входа в аккаунт.' : 'Для чата групп выполни migrate-v13.sql, для личных сообщений — migrate-v14.sql в SQL Editor Supabase.'}</p>
+          <b>{isDemo ? 'Чат работает в аккаунте' : 'Нужно обновить структуру чата'}</b>
+          <p>{isDemo ? 'Переписка синхронизируется через Supabase и доступна после входа в аккаунт.' : 'Для новых функций чата выполни supabase/migrate-v20.sql в SQL Editor Supabase.'}</p>
         </div> : <>
           <div className="chat-toolbar">
             <div className="chat-context">
               <span className={cx('chat-presence-dot', presenceReady && (mode === 'people' ? onlineSet.has(targetUserId) : activeGroupOnlineCount > 0) && 'online')}/>
               <span className="chat-context-copy">
                 <b>{mode === 'people' ? (selectedPerson?.display_name || 'Личные сообщения') : (collection?.name || 'Эта группа')}</b>
-                <small>{mode === 'people'
+                <small>{typingName || (mode === 'people'
                   ? (targetUserId ? personPresence(targetUserId) : 'Выбери собеседника')
-                  : presenceReady ? `${activeGroupOnlineCount} из ${activeGroupUserIds.size} участников в сети` : 'Подключаем статусы участников…'}</small>
+                  : presenceReady ? activeGroupOnlineCount + ' из ' + activeGroupUserIds.size + ' участников в сети' : 'Подключаем статусы участников…')}</small>
               </span>
             </div>
             {!notificationPreferences.messages
@@ -1076,19 +1183,48 @@ function GroupChatModal({
                     </button>}
           </div>
 
+          {typingName && <div className="chat-typing-line"><i/><span>{typingName}</span></div>}
+
           <div className="chat-message-list" ref={messageListRef}>
             {messages.length ? messages.map(message => {
               const own = message.sender_id === currentUserId;
               const sender = groupMembers.find(member => member.user_id === message.sender_id) || {
                 user_id: message.sender_id, display_name: own ? 'Ты' : 'Участник'
               };
+              const reply = message.reply_to_id ? messages.find(item => item.id === message.reply_to_id) : null;
+              const replySender = reply ? groupMembers.find(member => member.user_id === reply.sender_id) : null;
               const timestamp = message.created_at ? new Date(message.created_at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
-              return <div className={`chat-message-row ${own ? 'own' : 'incoming'}`} key={message.id}>
+              const isDeleted = Boolean(message.deleted_at);
+              return <div className={'chat-message-row ' + (own ? 'own' : 'incoming')} key={message.id}>
                 {!own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="?"/>}
-                <div className="chat-message-bubble" style={{ '--chat-user-color': personColor(sender) }}>
-                  <b>{own ? 'Ты' : (sender.display_name || 'Участник')}</b>
-                  <p>{message.body}</p>
-                  <time>{timestamp}</time>
+                <div className="chat-message-stack">
+                  <div className={'chat-message-bubble' + (isDeleted ? ' deleted' : '')} style={{ '--chat-user-color': personColor(sender) }}>
+                    <b>{own ? 'Ты' : (sender.display_name || 'Участник')}</b>
+                    {message.reply_to_id && <div className="chat-reply-quote">
+                      <strong>{replySender?.display_name || (reply?.sender_id === currentUserId ? 'Ты' : 'Ответ на сообщение')}</strong>
+                      <span>{reply ? (reply.deleted_at ? 'Сообщение удалено' : reply.message_type === 'place' ? 'Мак: ' + (reply.shared_place_name || 'Общее место') : reply.body) : 'Сообщение из переписки'}</span>
+                    </div>}
+                    {isDeleted
+                      ? <p className="chat-deleted-copy">Сообщение удалено</p>
+                      : message.message_type === 'place'
+                        ? <div className="chat-shared-place">
+                            <span className="chat-shared-eyebrow"><MapPin size={11}/> МАК ДЛЯ ПОСЕЩЕНИЯ</span>
+                            <strong>{message.shared_place_name || 'Мак'}</strong>
+                            {message.shared_place_location && <small>{message.shared_place_location}</small>}
+                            <button type="button" onClick={() => onOpenPlace?.(message.shared_place_id)}>Открыть место <ArrowRight size={13}/></button>
+                          </div>
+                        : <p>{message.body}</p>}
+                    <div className="chat-message-meta">
+                      <time>{timestamp}{message.edited_at && !isDeleted ? ' · изменено' : ''}</time>
+                      {!isDeleted && <div className="chat-message-actions">
+                        <button type="button" title="Ответить" aria-label="Ответить" onClick={() => beginReply(message)}><MessageCircle size={12}/></button>
+                        {own && message.message_type !== 'place' && <button type="button" title="Редактировать" aria-label="Редактировать" onClick={() => beginEdit(message)}><Pencil size={12}/></button>}
+                        {own && <button type="button" title="Удалить" aria-label="Удалить" onClick={() => {
+                          if (window.confirm('Удалить это сообщение?')) onDeleteMessage(message.id);
+                        }}><Trash2 size={12}/></button>}
+                      </div>}
+                    </div>
+                  </div>
                 </div>
                 {own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="Я"/>}
               </div>;
@@ -1099,14 +1235,30 @@ function GroupChatModal({
             </div>}
           </div>
 
+          {showPlacePicker && <div className="chat-place-picker">
+            <div className="chat-place-picker-head"><b>Поделиться маком</b><button type="button" onClick={() => setShowPlacePicker(false)} aria-label="Закрыть"><X size={15}/></button></div>
+            {shareablePlaces.length ? shareablePlaces.map(place => <button type="button" className="chat-place-option" key={place.id} onClick={() => sharePlace(place)}>
+              <span><strong>{place.custom_name || place.name || 'Мак'}</strong><small>{formatLocationLine(place) || 'Адрес не указан'}</small></span><Share2 size={14}/>
+            </button>) : <p className="chat-place-empty">Пока нет маков, которые ты уже посетил, а собеседник ещё нет.</p>}
+          </div>}
+
+          {typingName && <div className="chat-typing-composer"><i/><span>{typingName}</span></div>}
+          {(replyingTo || editingMessageId) && <div className="chat-composer-context">
+            <div><b>{editingMessageId ? 'Редактирование сообщения' : 'Ответ на сообщение'}</b>
+              <small>{editingMessageId ? 'Изменения увидит собеседник' : (replyingTo?.deleted_at ? 'Сообщение удалено' : replyingTo?.body || replyingTo?.shared_place_name || 'Мак')}</small>
+            </div>
+            <button type="button" onClick={cancelComposerMode} aria-label="Отменить"><X size={15}/></button>
+          </div>}
           <form className="chat-composer" onSubmit={submit}>
-            <textarea value={draft} onChange={event => setDraft(event.target.value)}
+            <textarea value={draft} onChange={handleDraftChange}
               onKeyDown={handleComposerKeyDown} rows={1} maxLength={2000}
-              placeholder="Написать сообщение…" aria-label="Текст сообщения"/>
+              placeholder={editingMessageId ? 'Измени сообщение…' : 'Написать сообщение…'} aria-label="Текст сообщения"/>
+            <button type="button" className="chat-share-place-button" title="Поделиться маком"
+              disabled={!shareablePlaces.length} onClick={() => setShowPlacePicker(old => !old)}><MapPin size={16}/><span>Мак</span></button>
             <button type="submit" className="button primary"
-              disabled={!draft.trim() || busy || !ready} title="Отправить сообщение">
-              {busy ? <LoaderCircle size={17} className="spin"/> : <Send size={17}/>}
-              <span>{busy ? 'Отправка…' : 'Отправить'}</span>
+              disabled={!draft.trim() || busy || !ready} title={editingMessageId ? 'Сохранить сообщение' : 'Отправить сообщение'}>
+              {busy ? <LoaderCircle size={17} className="spin"/> : editingMessageId ? <Check size={17}/> : <Send size={17}/>}
+              <span>{busy ? 'Сохранение…' : editingMessageId ? 'Сохранить' : 'Отправить'}</span>
             </button>
             <small className="chat-composer-hint">Enter — отправить <span>·</span> Shift + Enter — новая строка</small>
           </form>
@@ -1129,6 +1281,67 @@ function KeyboardShortcutsModal({ onClose }) {
       {rows.map(([key, label]) => <div className="hotkey-row" key={key}><kbd>{key}</kbd><span>{label}</span></div>)}
     </div>
   </Modal>;
+}
+
+function StatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
+  const visitedCount = new Set(visits.map(visit => visit.restaurant_id)).size;
+  const progress = totalPlaces ? Math.min(1, visitedCount / totalPlaces) : 0;
+  const circumference = 2 * Math.PI * 37;
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - (5 - index));
+    return {
+      key: date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0'),
+      label: date.toLocaleDateString('ru-RU', { month: 'short' }).replace('.', '')
+    };
+  });
+  const monthlyCounts = months.map(month => visits.filter(visit => {
+    const raw = visit.visited_on || visit.created_at;
+    return raw && String(raw).slice(0, 7) === month.key;
+  }).length);
+  const maxMonth = Math.max(1, ...monthlyCounts);
+  const ratingCounts = [1, 2, 3, 4, 5].map(score => ratings.filter(rating => {
+    const average = getRatingAverage(rating);
+    return average !== null && Math.round(average) === score;
+  }).length);
+  const maxRating = Math.max(1, ...ratingCounts);
+  const average = getGroupRatingSummary(ratings).average;
+
+  return <section className="stats-charts">
+    <div className="stats-chart-card stats-progress-card">
+      <div className="stats-chart-heading"><b>Карта посещений</b><small>Маки, в которых побывали</small></div>
+      <div className="stats-progress-layout">
+        <svg viewBox="0 0 100 100" role="img" aria-label={'Посещено ' + visitedCount + ' из ' + totalPlaces + ' маков'}>
+          <circle cx="50" cy="50" r="37" fill="none" stroke="rgba(255,255,255,.09)" strokeWidth="9"/>
+          <circle cx="50" cy="50" r="37" fill="none" stroke="#e9786c" strokeWidth="9" strokeLinecap="round"
+            strokeDasharray={String(circumference * progress) + ' ' + circumference} transform="rotate(-90 50 50)"/>
+          <text x="50" y="47" textAnchor="middle" className="stats-ring-value">{Math.round(progress * 100)}%</text>
+          <text x="50" y="60" textAnchor="middle" className="stats-ring-caption">посещено</text>
+        </svg>
+        <div><strong>{visitedCount} <small>из {totalPlaces}</small></strong><span>мест уже с отметкой о посещении</span></div>
+      </div>
+    </div>
+    <div className="stats-chart-card">
+      <div className="stats-chart-heading"><b>Посещения по месяцам</b><small>Последние полгода</small></div>
+      <div className="stats-month-bars">
+        {months.map((month, index) => <div className="stats-month-column" key={month.key}>
+          <span>{monthlyCounts[index] || ''}</span>
+          <div className="stats-month-track"><i style={{ height: Math.max(4, monthlyCounts[index] / maxMonth * 100) + '%' }}/></div>
+          <small>{month.label}</small>
+        </div>)}
+      </div>
+    </div>
+    <div className="stats-chart-card">
+      <div className="stats-chart-heading"><b>Распределение оценок</b><small>Средняя по маку</small></div>
+      <div className="stats-rating-bars">
+        {ratingCounts.map((count, index) => <div className="stats-rating-row" key={index}>
+          <b>{index + 1}</b><div><i style={{ width: count / maxRating * 100 + '%' }}/></div><small>{count}</small>
+        </div>)}
+      </div>
+      <div className="stats-chart-foot"><span>Средняя оценка</span><strong>{average === null ? '—' : average.toFixed(1) + ' / 5'}</strong></div>
+    </div>
+  </section>;
 }
 
 function InsightsModal({
@@ -1191,6 +1404,9 @@ function InsightsModal({
         <div className="insight-stat-card"><small>Общие посещения</small><b>{bothVisited}</b><span>посетили вместе</span></div>
         <div className="insight-stat-card"><small>Средняя оценка</small><b>{score(groupAverage)}</b><span>{viewRatings.length} оценок</span></div>
       </div>
+      <StatsCharts totalPlaces={viewRestaurants.length}
+        visits={selectedMember ? personalVisits : viewVisits}
+        ratings={selectedMember ? personalRatings : viewRatings}/>
       <div className="insight-section-title stats-people-title">Личная статистика</div>
       <div className="stats-member-picker">
         {viewMembers.map(member => <button type="button" className={`stats-member-choice ${selectedStatsUserId === member.user_id ? 'active' : ''}`}
@@ -1853,42 +2069,117 @@ function App() {
     loadAllGroupInsights();
   }, [showInsights, isDemo, allGroupInsights, allGroupInsightsLoading, availableGroups.length, loadAllGroupInsights]);
 
-  const sendGroupMessage = useCallback(async body => {
+  const sendChatPush = useCallback(async (messageId, direct, action = 'new') => {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) return;
+      await fetch('/api/push/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({
+          kind: direct ? 'direct' : 'group',
+          messageId,
+          collectionId: direct ? undefined : collection?.id,
+          action
+        })
+      });
+    } catch {
+      // A push failure must not undo an already saved message.
+    }
+  }, [collection?.id]);
+
+  const sendGroupMessage = useCallback(async (body, replyToId = null) => {
     const text = String(body || '').trim().slice(0, 2000);
     if (!text || !currentUser?.id || isDemo || !chatSchemaReady) return false;
     setChatBusy(true);
     try {
       const direct = chatMode === 'people' && chatTargetUserId;
+      const payload = direct
+        ? { sender_id: currentUser.id, recipient_id: chatTargetUserId, body: text, reply_to_id: replyToId }
+        : { collection_id: collection?.id, sender_id: currentUser.id, body: text, reply_to_id: replyToId };
       const { data, error } = direct
-        ? await supabase.from('direct_messages').insert({ sender_id: currentUser.id, recipient_id: chatTargetUserId, body: text }).select('*').single()
-        : await supabase.from('group_messages').insert({
-            collection_id: collection?.id,
-            sender_id: currentUser.id, body: text
-          }).select('*').single();
+        ? await supabase.from('direct_messages').insert(payload).select('*').single()
+        : await supabase.from('group_messages').insert(payload).select('*').single();
       if (error) throw error;
       setChatMessages(old => old.some(message => message.id === data.id) ? old : [...old, data]);
-      // Delivery is best-effort and must not hold the chat composer open after the message is saved.
-      void (async () => {
-        try {
-          const { data: sessionData } = await supabase.auth.getSession();
-          const accessToken = sessionData?.session?.access_token;
-          if (accessToken) {
-            await fetch('/api/push/send', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
-              body: JSON.stringify(direct
-                ? { kind: 'direct', messageId: data.id }
-                : { kind: 'group', messageId: data.id, collectionId: collection?.id })
-            });
-          }
-        } catch {
-          // A push failure must not undo a message that is already saved.
-        }
-      })();
+      void sendChatPush(data.id, Boolean(direct), 'new');
       return true;
     } catch (error) { notify(error.message || 'Не удалось отправить сообщение'); return false; }
     finally { setChatBusy(false); }
-  }, [collection?.id, chatTargetUserId, chatMode, currentUser?.id, isDemo, chatSchemaReady, notify]);
+  }, [collection?.id, chatTargetUserId, chatMode, currentUser?.id, isDemo, chatSchemaReady, notify, sendChatPush]);
+
+  const shareChatPlace = useCallback(async place => {
+    if (!place?.id || !currentUser?.id || isDemo || !chatSchemaReady) return false;
+    const recipient = chatMode === 'people' ? chatTargetUserId : null;
+    const direct = Boolean(recipient);
+    const name = String(place.custom_name || place.name || 'Мак').trim().slice(0, 120);
+    const location = formatLocationLine(place).slice(0, 240);
+    setChatBusy(true);
+    try {
+      const payload = {
+        body: name,
+        message_type: 'place',
+        shared_place_id: place.id,
+        shared_place_name: name,
+        shared_place_location: location,
+        sender_id: currentUser.id
+      };
+      if (direct) payload.recipient_id = recipient;
+      else payload.collection_id = collection?.id;
+      const { data, error } = direct
+        ? await supabase.from('direct_messages').insert(payload).select('*').single()
+        : await supabase.from('group_messages').insert(payload).select('*').single();
+      if (error) throw error;
+      setChatMessages(old => old.some(message => message.id === data.id) ? old : [...old, data]);
+      void sendChatPush(data.id, direct, 'new');
+      return true;
+    } catch (error) { notify(error.message || 'Не удалось поделиться маком'); return false; }
+    finally { setChatBusy(false); }
+  }, [collection?.id, chatMode, chatTargetUserId, currentUser?.id, isDemo, chatSchemaReady, notify, sendChatPush]);
+
+  const editChatMessage = useCallback(async (messageId, body) => {
+    const text = String(body || '').trim().slice(0, 2000);
+    if (!text || !currentUser?.id || isDemo || !chatSchemaReady) return false;
+    setChatBusy(true);
+    try {
+      const direct = chatMode === 'people' && chatTargetUserId;
+      const table = direct ? 'direct_messages' : 'group_messages';
+      let query = supabase.from(table).update({ body: text, edited_at: new Date().toISOString() })
+        .eq('id', messageId).eq('sender_id', currentUser.id);
+      if (!direct) query = query.eq('collection_id', collection?.id);
+      const { data, error } = await query.select('*').single();
+      if (error) throw error;
+      setChatMessages(old => old.map(message => message.id === messageId ? data : message));
+      void sendChatPush(messageId, Boolean(direct), 'edit');
+      return true;
+    } catch (error) { notify(error.message || 'Не удалось изменить сообщение'); return false; }
+    finally { setChatBusy(false); }
+  }, [collection?.id, chatTargetUserId, chatMode, currentUser?.id, isDemo, chatSchemaReady, notify, sendChatPush]);
+
+  const deleteChatMessage = useCallback(async messageId => {
+    if (!messageId || !currentUser?.id || isDemo || !chatSchemaReady) return false;
+    setChatBusy(true);
+    try {
+      const direct = chatMode === 'people' && chatTargetUserId;
+      const table = direct ? 'direct_messages' : 'group_messages';
+      const deletedAt = new Date().toISOString();
+      let query = supabase.from(table).update({
+        body: 'Сообщение удалено',
+        deleted_at: deletedAt,
+        shared_place_id: null,
+        shared_place_name: null,
+        shared_place_location: null
+      }).eq('id', messageId).eq('sender_id', currentUser.id);
+      if (!direct) query = query.eq('collection_id', collection?.id);
+      const { data, error } = await query.select('*').single();
+      if (error) throw error;
+      setChatMessages(old => old.map(message => message.id === messageId ? data : message));
+      void sendChatPush(messageId, Boolean(direct), 'delete');
+      return true;
+    } catch (error) { notify(error.message || 'Не удалось удалить сообщение'); return false; }
+    finally { setChatBusy(false); }
+  }, [collection?.id, chatTargetUserId, chatMode, currentUser?.id, isDemo, chatSchemaReady, notify, sendChatPush]);
 
   const logActivity = useCallback(async (groupIds, eventType, place, details = {}) => {
     const ids = [...new Set((groupIds || []).filter(Boolean))];
@@ -2017,18 +2308,25 @@ function App() {
     loadMessages();
     const channel = supabase.channel(direct ? 'mzs-dm-' + [currentUser.id, chatTargetUserId].sort().join('-') : 'mzs-chat-' + collection.id);
     if (direct) {
-      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, payload => {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, payload => {
         const message = payload?.new;
         if (!alive || !message || ![message.sender_id, message.recipient_id].includes(currentUser.id)
           || ![message.sender_id, message.recipient_id].includes(chatTargetUserId)) return;
-        setChatMessages(old => old.some(item => item.id === message.id) ? old : [...old, message].slice(-150));
+        if (payload.eventType === 'UPDATE') {
+          setChatMessages(old => old.map(item => item.id === message.id ? message : item));
+        } else if (payload.eventType === 'INSERT') {
+          setChatMessages(old => old.some(item => item.id === message.id) ? old : [...old, message].slice(-150));
+        }
       });
     } else {
-      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages', filter: 'collection_id=eq.' + collection.id }, payload => {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'group_messages', filter: 'collection_id=eq.' + collection.id }, payload => {
         if (!alive || !payload?.new) return;
         const message = payload.new;
-        setChatMessages(old => old.some(item => item.id === message.id) ? old : [...old, message].slice(-150));
-        if (message.sender_id === currentUser.id) return;
+        if (payload.eventType === 'UPDATE') {
+          setChatMessages(old => old.map(item => item.id === message.id ? message : item));
+        } else if (payload.eventType === 'INSERT') {
+          setChatMessages(old => old.some(item => item.id === message.id) ? old : [...old, message].slice(-150));
+        }
       });
     }
     channel.subscribe();
@@ -2043,7 +2341,7 @@ function App() {
     let alive = true;
     const channel = supabase.channel('mzs-inbox-' + currentUser.id);
 
-    const notifyIncoming = (message, kind, groupId = null) => {
+    const notifyIncoming = (message, kind, groupId = null, eventType = 'INSERT') => {
       if (!alive || !message || message.sender_id === currentUser.id) return;
       if (kind === 'direct' && message.recipient_id !== currentUser.id) return;
 
@@ -2059,10 +2357,16 @@ function App() {
       if (document.visibilityState === 'visible' && document.hasFocus()) return;
       if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
       const title = kind === 'direct' ? 'Личное сообщение · МЗС' : 'Новое сообщение · МЗС';
-      const body = String(message.body || '').trim().slice(0, 140) || 'Открой МЗС, чтобы посмотреть сообщение.';
+      const body = message.deleted_at ? 'Сообщение удалено'
+        : eventType === 'UPDATE' ? 'Изменено: ' + String(message.body || '').trim().slice(0, 120)
+        : message.message_type === 'place' ? 'Поделился маком: ' + String(message.shared_place_name || message.body || 'Мак').slice(0, 110)
+        : String(message.body || '').trim().slice(0, 140) || 'Открой МЗС, чтобы посмотреть сообщение.';
+      const notificationTag = kind === 'group'
+        ? 'mzs-chat-group-' + groupId
+        : 'mzs-chat-direct-' + [message.sender_id, message.recipient_id].sort().join('-');
       const options = {
-        body, icon: '/mzs-logo.png?v=8', badge: '/mzs-logo.png?v=8',
-        tag: 'mzs-' + kind + '-' + message.id, data: { url: '/' }, renotify: true
+        body, icon: '/mzs-logo.png?v=11', badge: '/mzs-logo.png?v=11',
+        tag: notificationTag, data: { url: '/' }, renotify: true
       };
       const show = async () => {
         try {
@@ -2082,13 +2386,13 @@ function App() {
 
     groupIds.forEach(groupId => {
       channel.on('postgres_changes', {
-        event: 'INSERT', schema: 'public', table: 'group_messages',
+        event: '*', schema: 'public', table: 'group_messages',
         filter: 'collection_id=eq.' + groupId
-      }, payload => notifyIncoming(payload?.new, 'group', groupId));
+      }, payload => notifyIncoming(payload?.new, 'group', groupId, payload?.eventType));
     });
     channel.on('postgres_changes', {
-      event: 'INSERT', schema: 'public', table: 'direct_messages'
-    }, payload => notifyIncoming(payload?.new, 'direct'));
+      event: '*', schema: 'public', table: 'direct_messages'
+    }, payload => notifyIncoming(payload?.new, 'direct', null, payload?.eventType));
     channel.subscribe();
     return () => { alive = false; supabase.removeChannel(channel); };
   }, [isDemo, currentUser?.id, collection?.id, availableGroups, notificationPushReady, notificationPreferences]);
@@ -2914,6 +3218,9 @@ function App() {
       messages={chatMessages} ready={chatSchemaReady} busy={chatBusy} isDemo={isDemo}
       notificationPermission={notificationPermission} notificationPushReady={notificationPushReady}
       notificationPreferences={notificationPreferences} onSend={sendGroupMessage}
+      onEditMessage={editChatMessage} onDeleteMessage={deleteChatMessage}
+      onSharePlace={shareChatPlace} onOpenPlace={placeId => { if (placeId) setSelectedId(placeId); setShowChat(false); }}
+      restaurants={restaurants} visits={visits}
       onEnableNotifications={enableBrowserNotifications} onClose={() => setShowChat(false)}
       mode={chatMode} onModeChange={mode => { setChatMode(mode); setChatTargetUserId(null); }}
       groups={availableGroups} groupMembers={profileDirectoryMembers.length ? profileDirectoryMembers : members.map(member => ({ ...member, collection_id: collection?.id }))}

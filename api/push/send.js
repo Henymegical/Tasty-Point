@@ -133,7 +133,7 @@ export default async function handler(req, res) {
       const messageId = String(body.messageId || '');
       if (!messageId) return res.status(400).json({ error: 'Не указано сообщение.' });
       const rows = await asRows(await adminRequest(
-        'group_messages?select=id,sender_id,collection_id,body&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
+        'group_messages?select=id,sender_id,collection_id,body,message_type,shared_place_name,shared_place_location,reply_to_id,edited_at,deleted_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
       ));
       const message = rows[0];
       if (!message || message.sender_id !== senderId ||
@@ -147,7 +147,14 @@ export default async function handler(req, res) {
       recipientIds = memberRows.map(member => member.user_id).filter(Boolean);
       const context = await getGroupContext(message.collection_id, senderId);
       title = context.groupName.slice(0, 120);
-      notificationBody = `${context.senderName}: ${cleanText(message.body, 320) || 'Отправил сообщение.'}`;
+      const action = body.action === 'edit' || body.action === 'delete' ? body.action : 'new';
+      notificationBody = message.deleted_at || action === 'delete'
+        ? `${context.senderName}: Сообщение удалено`
+        : action === 'edit'
+          ? `${context.senderName}: Изменил сообщение: ${cleanText(message.body, 300)}`
+          : message.message_type === 'place'
+            ? `${context.senderName}: Поделился маком «${cleanText(message.shared_place_name || message.body, 100)}»`
+            : `${context.senderName}: ${cleanText(message.body, 320) || 'Отправил сообщение.'}`;
       eventTag = 'mzs-chat-group-' + message.collection_id;
       body.url = '/?mzsChat=' + encodeURIComponent(message.collection_id);
       body.conversationId = 'group:' + message.collection_id;
@@ -157,7 +164,7 @@ export default async function handler(req, res) {
       const messageId = String(body.messageId || '');
       if (!messageId) return res.status(400).json({ error: 'Не указано сообщение.' });
       const rows = await asRows(await adminRequest(
-        'direct_messages?select=id,sender_id,recipient_id,body&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
+        'direct_messages?select=id,sender_id,recipient_id,body,message_type,shared_place_name,shared_place_location,reply_to_id,edited_at,deleted_at&id=eq.' + encodeURIComponent(messageId) + '&limit=1'
       ));
       const message = rows[0];
       if (!message || message.sender_id !== senderId || !message.recipient_id) {
@@ -166,7 +173,14 @@ export default async function handler(req, res) {
       recipientIds = [message.recipient_id];
       const senderName = await getSenderName(senderId);
       title = `Диалог · ${senderName}`.slice(0, 120);
-      notificationBody = `${senderName}: ${cleanText(message.body, 320) || 'Отправил сообщение.'}`;
+      const action = body.action === 'edit' || body.action === 'delete' ? body.action : 'new';
+      notificationBody = message.deleted_at || action === 'delete'
+        ? `${senderName}: Сообщение удалено`
+        : action === 'edit'
+          ? `${senderName}: Изменил сообщение: ${cleanText(message.body, 300)}`
+          : message.message_type === 'place'
+            ? `${senderName}: Поделился маком «${cleanText(message.shared_place_name || message.body, 100)}»`
+            : `${senderName}: ${cleanText(message.body, 320) || 'Отправил сообщение.'}`;
       eventTag = 'mzs-chat-direct-' + [senderId, message.recipient_id].sort().join('-');
       body.url = '/?mzsDirect=' + encodeURIComponent(senderId);
       body.conversationId = 'direct:' + [senderId, message.recipient_id].sort().join(':');
