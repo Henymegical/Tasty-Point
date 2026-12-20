@@ -107,6 +107,7 @@ async function fetchNominatim(lat, lon, cacheKey) {
       format: 'jsonv2',
       addressdetails: '1',
       zoom: '17',
+      layer: 'address',
       'accept-language': 'ru'
     });
     const response = await fetch(`${NOMINATIM_ENDPOINT}?${params.toString()}`, {
