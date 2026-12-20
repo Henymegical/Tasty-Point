@@ -589,10 +589,12 @@ function PlaceDetails({
   }));
   const [editingDetails, setEditingDetails] = useState(false);
   const [nameDraft, setNameDraft] = useState(place.custom_name || 'Мак');
+  const [locationDraft, setLocationDraft] = useState(formatLocationLine(place));
   const osmUrl = getOsmUrl(place);
 
   useEffect(() => {
     setNameDraft(place.custom_name || 'Мак');
+    setLocationDraft(formatLocationLine(place));
     setEditingDetails(false);
     setEditingMyImpression(false);
     setImpressionError('');
@@ -610,12 +612,13 @@ function PlaceDetails({
 
   function beginEditDetails() {
     setNameDraft(place.custom_name || 'Мак');
+    setLocationDraft(formatLocationLine(place));
     setEditingDetails(true);
   }
 
   async function savePlaceDetails(event) {
     event.preventDefault();
-    const saved = await onRename(place, nameDraft);
+    const saved = await onRename(place, { customName: nameDraft, locationLine: locationDraft });
     if (saved) setEditingDetails(false);
   }
 
@@ -723,7 +726,7 @@ function PlaceDetails({
     <div className="detail-title-row">
       <h3>{place.custom_name || 'Мак'}</h3>
       <div className="detail-title-actions">
-        {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название в этой группе" aria-label="Изменить название в этой группе" onClick={beginEditDetails}><Pencil size={14} /></button>}
+        {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
         <button className="detail-delete-inline" type="button" title="Убрать из моей коллекции" aria-label="Убрать из моей коллекции" onClick={() => onDelete(place)}><Trash2 size={14}/></button>
       </div>
     </div>
@@ -732,7 +735,11 @@ function PlaceDetails({
       <label>Название мака
         <input autoFocus maxLength={40} value={nameDraft} onChange={event => setNameDraft(event.target.value)} placeholder="Название этого мака" />
       </label>
-      <small className="place-location-locked">Адрес и положение мака фиксируются при добавлении и не меняются при редактировании названия.</small>
+      <label>Город и адрес
+        <input maxLength={240} value={locationDraft} onChange={event => setLocationDraft(event.target.value)}
+          placeholder="Улица, дом, город, регион" />
+      </label>
+      <small>Всю строку можно уточнить вручную. Координаты метки на карте при этом не меняются.</small>
       <div className="place-details-edit-actions">
         <button type="button" className="button ghost compact" onClick={() => setEditingDetails(false)}>Отмена</button>
         <button type="submit" className="button primary compact" disabled={busy || !nameDraft.trim()}>Сохранить</button>
@@ -2164,39 +2171,60 @@ function App() {
   }, [activeUser, isDemo, currentUser, ratingSchemaReady, saveSchemaReady, availableGroups, refreshGroup, logActivity, notify]);
 
 
-  const renamePlace = useCallback(async (place, value) => {
-    const customName = String(typeof value === 'string' ? value : value?.customName ?? place.custom_name ?? 'Мак')
-      .trim().slice(0, 40);
+  const renamePlace = useCallback(async (place, values) => {
+    const nextValues = typeof values === 'string'
+      ? { customName: values, locationLine: formatLocationLine(place) }
+      : (values || {});
+    const customName = String(nextValues.customName ?? place.custom_name ?? 'Мак').trim().slice(0, 40);
+    const location = parseLocationLine(nextValues.locationLine ?? formatLocationLine(place));
+    const address = location.address;
+    const city = location.city;
+    const region = location.region;
+    const nameChanged = customName !== (place.custom_name || 'Мак');
+    const locationChanged = address !== (place.address || '') ||
+      city !== (place.city || '') || region !== (place.region || '');
+
     if (!customName) {
       notify('Название не может быть пустым');
       return false;
     }
-    if (customName === (place.custom_name || 'Мак')) return true;
+    if (!nameChanged && !locationChanged) return true;
 
     setBusy(true);
     try {
       if (isDemo) {
         setRestaurants(old => old.map(item => item.id === place.id
-          ? { ...item, custom_name: customName }
+          ? { ...item, custom_name: customName, address, city, region }
           : item));
       } else {
-        const { error } = await supabase.from('collection_places')
-          .update({ custom_name: customName })
-          .eq('collection_id', collection.id)
-          .eq('restaurant_id', place.id);
-        if (error) {
-          if (/custom_name|schema cache/i.test(error.message || '')) {
-            throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
+        if (locationChanged) {
+          const { error: addressError } = await supabase.from('restaurant_catalog')
+            .update({ address, city, region })
+            .eq('id', place.id);
+          if (addressError) throw addressError;
+        }
+        if (nameChanged) {
+          const { error: nameError } = await supabase.from('collection_places')
+            .update({ custom_name: customName })
+            .eq('collection_id', collection.id)
+            .eq('restaurant_id', place.id);
+          if (nameError) {
+            if (/custom_name|schema cache/i.test(nameError.message || '')) {
+              throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
+            }
+            throw nameError;
           }
-          throw error;
         }
         await refreshGroup();
       }
-      await logActivity([collection?.id], 'place_updated', { ...place, custom_name: customName }, { name_changed: true });
-      notify('Название мака обновлено');
+      await logActivity([collection?.id], 'place_updated',
+        { ...place, custom_name: customName, address, city, region },
+        { name_changed: nameChanged, location_changed: locationChanged });
+      notify(nameChanged && locationChanged ? 'Название и адрес мака обновлены'
+        : locationChanged ? 'Адрес мака обновлён' : 'Название мака обновлено');
       return true;
     } catch (error) {
-      notify(error.message || 'Не удалось изменить название мака');
+      notify(error.message || 'Не удалось изменить мак');
       return false;
     } finally {
       setBusy(false);
@@ -2495,8 +2523,8 @@ function App() {
       <section className="workspace">
         <div className={cx('map-view', selectedPlace && !pickMode && 'has-selected-place')} style={{ '--detail-ui-height': `${detailPanelHeight}px` }}>
           {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}
-          <MapView restaurants={restaurants} visits={visits} ratings={ratings} members={members}
-            currentUserId={activeUser?.id} collectionId={collection?.id} selectedId={selectedId} onSelect={setSelectedId}
+          <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings} members={members}
+            currentUserId={activeUser?.id} collectionId={collection?.id} selectedId={selectedId} onSelect={setSelectedId>
             pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>

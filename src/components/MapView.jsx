@@ -170,7 +170,7 @@ function makeCurrentLocationMarker(location) {
 }
 
 export default function MapView({
-  restaurants, visits, ratings, members, currentUserId, collectionId,
+  restaurants, visibleRestaurants, visits, ratings, members, currentUserId, collectionId,
   selectedId, onSelect, pickMode, onPick, onAddPlace
 }) {
   const containerRef = useRef(null);
@@ -617,8 +617,8 @@ export default function MapView({
     placeMarkersRef.current.forEach(marker => marker.remove());
     placeMarkersRef.current = [];
 
-    // The map is the archive view: sidebar/search/rating filters must not hide saved points.
-    const located = (restaurants || []).filter(place => {
+    // Map pins mirror the current restaurant list filters.
+    const located = (visibleRestaurants || restaurants || []).filter(place => {
       if (place.lat == null || place.lng == null || place.lat === '' || place.lng === '') return false;
       const lat = Number(place.lat);
       const lng = Number(place.lng);
@@ -645,7 +645,7 @@ export default function MapView({
       placeMarkersRef.current.forEach(marker => marker.remove());
       placeMarkersRef.current = [];
     };
-  }, [mapReady, restaurants, visits, ratings, members, currentUserId, selectedId]);
+  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, members, currentUserId, selectedId]);
 
   useEffect(() => {
     const map = mapRef.current;

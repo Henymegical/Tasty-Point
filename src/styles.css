@@ -1,7 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Onest:wght@400..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
-  font-family: 'Onest', sans-serif;
+  font-family: 'Inter', sans-serif;
   color: #f3f0e9;
   background: #111210;
   font-synthesis: none;
@@ -1411,7 +1411,7 @@ button, input, textarea, select { font-family: inherit; }
    Inspired by the high-contrast visual language of music communities,
    while keeping the map itself bright and practical.
    ------------------------------------------------------------------ */
-.redesigned-app { --mzs-ink: #111217; --mzs-ink-soft: #1b1d24; --mzs-red: #e65d50; --mzs-red-soft: #fff0ed; font-family: 'Onest', sans-serif; }
+.redesigned-app { --mzs-ink: #111217; --mzs-ink-soft: #1b1d24; --mzs-red: #e65d50; --mzs-red-soft: #fff0ed; font-family: 'Inter', sans-serif; }
 .fries-mark.mzs-mark {
   display: grid; place-items: center; position: relative; flex: 0 0 auto;
   width: 34px; height: 34px; padding: 0; gap: 0; overflow: hidden;
@@ -1441,7 +1441,7 @@ button, input, textarea, select { font-family: inherit; }
   font-weight: 700; letter-spacing: -.025em; line-height: .95;
 }
 .redesigned-app .brand-name small {
-  margin-top: 5px; color: #a7a9b1; font-family: 'Onest', sans-serif;
+  margin-top: 5px; color: #a7a9b1; font-family: 'Inter', sans-serif;
   font-size: 7px; font-weight: 800; letter-spacing: .16em;
 }
 .redesigned-app .topbar {
@@ -3872,12 +3872,12 @@ body { color-scheme: dark; background: #0b0d12; }
 
 
 /* ── MЗС refresh: typography, shared avatar marker, chat, stats and map states ── */
-:root { font-family: 'Onest', sans-serif; font-optical-sizing: auto; }
+:root { font-family: 'Inter', sans-serif; font-optical-sizing: auto; }
 .redesigned-app,
 .redesigned-app button,
 .redesigned-app input,
 .redesigned-app textarea,
-.redesigned-app select { font-family: 'Onest', sans-serif; }
+.redesigned-app select { font-family: 'Inter', sans-serif; }
 .redesigned-app .brand-wordmark,
 .redesigned-app .brand-wordmark b { font-family: 'Caveat', cursive !important; }
 
@@ -4602,3 +4602,111 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 
 .settings-notification-status.muted { color: #9298a3; }
+
+
+/* Readability pass: neutral UI typography; preserve the hand-written MZS wordmark. */
+:root { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.redesigned-app,
+.redesigned-app button,
+.redesigned-app input,
+.redesigned-app textarea,
+.redesigned-app select {
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+.redesigned-app .brand-wordmark,
+.redesigned-app .brand-wordmark b,
+.redesigned-app .brand-name b,
+.auth-logo > span,
+.mobile-auth-logo > b,
+.setup-brand > span {
+  font-family: 'Caveat', cursive !important;
+}
+.redesigned-app .sidebar-head h1 { font-size: 20px; letter-spacing: -.035em; }
+.redesigned-app .collection-pill { font-size: 12px; }
+.redesigned-app .pair-person-copy b { font-size: 12px; }
+.redesigned-app .pair-person-copy small { font-size: 10px; }
+.redesigned-app .map-filter-row button { font-size: 11px; }
+.redesigned-app .map-filter-row button span { font-size: 9px; }
+.redesigned-app .rating-filter-row { font-size: 11px; }
+.redesigned-app .search-box input { font-size: 12px; }
+.redesigned-app .list-label { font-size: 9px; }
+.redesigned-app .restaurant-row-title,
+.redesigned-app .restaurant-row b,
+.redesigned-app .restaurant-card-title { font-size: 12px; }
+.redesigned-app .restaurant-row small,
+.redesigned-app .restaurant-row-meta { font-size: 10px; }
+.redesigned-app .modal-head h3 { font-size: 20px; letter-spacing: -.035em; }
+.redesigned-app .modal-head p { font-size: 12px; line-height: 1.5; }
+.redesigned-app .detail-title-row h3 { font-size: 21px; }
+.redesigned-app .detail-address { font-size: 12px; line-height: 1.55; }
+.redesigned-app .chat-message-bubble p { font-size: 12px; line-height: 1.55; }
+.redesigned-app .chat-message-bubble b { font-size: 10px; }
+.redesigned-app .chat-message-bubble time { font-size: 9px; }
+.redesigned-app .settings-profile-copy b { font-size: 14px; }
+.redesigned-app .settings-profile-copy small,
+.redesigned-app .settings-profile-copy span { font-size: 10px; }
+
+.settings-notifications-section {
+  display: grid;
+  gap: 8px;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.settings-notifications-section .settings-section-heading {
+  align-items: flex-start;
+  margin-bottom: 2px;
+}
+.settings-notifications-section .settings-section-heading > div { display: grid; gap: 4px; }
+.settings-notifications-section .settings-section-heading small {
+  max-width: 350px;
+  line-height: 1.45;
+}
+.settings-notification-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 11px;
+  border: 1px solid rgba(255,255,255,.075);
+  border-radius: 10px;
+  background: rgba(255,255,255,.025);
+  cursor: pointer;
+}
+.settings-notification-option > span { display: grid; gap: 4px; }
+.settings-notification-option b { color: var(--text); font-size: 12px; }
+.settings-notification-option small { color: var(--muted); font-size: 10px; line-height: 1.4; }
+.settings-notification-option input {
+  appearance: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  flex: 0 0 38px;
+  margin: 0;
+  border: 1px solid rgba(255,255,255,.17);
+  border-radius: 99px;
+  background: #343630;
+  cursor: pointer;
+  transition: background .18s, border-color .18s;
+}
+.settings-notification-option input::before {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  top: 2px;
+  left: 2px;
+  border-radius: 50%;
+  background: #c4c5be;
+  transition: transform .18s, background .18s;
+}
+.settings-notification-option input:checked {
+  border-color: rgba(242,139,61,.65);
+  background: rgba(242,139,61,.38);
+}
+.settings-notification-option input:checked::before {
+  transform: translateX(16px);
+  background: #ffbd82;
+}
+.settings-notification-option input:disabled { opacity: .48; cursor: not-allowed; }
+.settings-notification-option:has(input:disabled) { cursor: default; }
