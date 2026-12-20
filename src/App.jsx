@@ -33,7 +33,7 @@ function readNotificationPreferences() {
   } catch { return defaults; }
 }
 
-const EMPTY_PLACE = { name: 'Мак', customName: 'Мак', city: '', region: '', address: '', lat: '', lng: '', visitedOn: today(), note: '' };
+const EMPTY_PLACE = { name: 'Мак', customName: 'Мак', city: '', region: '', address: '', lat: '', lng: '', visitedOn: today(), visitCount: 1, note: '' };
 
 function normalizeLocationPart(value) {
   return String(value || '').trim().toLocaleLowerCase('ru')
@@ -334,6 +334,16 @@ function getRatingAverage(rating) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
+function getVisitCount(visit) {
+  return Math.max(1, Math.min(999, Math.floor(Number(visit?.visit_count) || 1)));
+}
+function formatVisitCount(value) {
+  const count = Math.max(0, Math.floor(Number(value) || 0));
+  const lastTwo = count % 100, last = count % 10;
+  const word = lastTwo >= 11 && lastTwo <= 14 ? 'посещений'
+    : last === 1 ? 'посещение' : last >= 2 && last <= 4 ? 'посещения' : 'посещений';
+  return count + ' ' + word;
+}
 function getGroupRatingSummary(ratingRows) {
   const values = ratingRows.map(getRatingAverage).filter(value => value !== null);
   return {
@@ -601,7 +611,20 @@ function Modal({ title, subtitle, onClose, children, wide = false, className = '
   </div>;
 }
 
-function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
+function VisitCountControl({ value = 1, onChange }) {
+  const count = Math.max(1, Math.min(999, Math.floor(Number(value) || 1)));
+  return <div className="visit-count-control-wrap">
+    <span>Количество посещений</span>
+    <div className="visit-count-control" role="group" aria-label="Количество посещений">
+      <button type="button" onClick={() => onChange(Math.max(1, count - 1))}
+        disabled={count <= 1} aria-label="Уменьшить количество посещений">−</button>
+      <output aria-live="polite">{count}</output>
+      <button type="button" onClick={() => onChange(Math.min(999, count + 1))}
+        disabled={count >= 999} aria-label="Увеличить количество посещений">+</button>
+    </div>
+  </div>;
+}
+function PlaceForm({ initial, onSave, onClose, onPick, busy })
   const [form, setForm] = useState(initial ? { ...EMPTY_PLACE, ...initial, customName: initial.customName || initial.custom_name || 'Мак' } : EMPTY_PLACE);
   const [formError, setFormError] = useState('');
   const [ratingDraft, setRatingDraft] = useState(() => ({
@@ -619,6 +642,11 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
       return;
     }
     if (!initial?.id && markVisited) {
+      const visitCount = Number(form.visitCount);
+      if (!Number.isInteger(visitCount) || visitCount < 1 || visitCount > 999) {
+        setFormError('Количество посещений должно быть от 1 до 999.');
+        return;
+      }
       const selectedScores = RATING_CATEGORIES.filter(category => Number(ratingDraft[category.key]) > 0).length;
       if (selectedScores > 0 && selectedScores < RATING_CATEGORIES.length) {
         setFormError('Для оценки заполни все четыре критерия или оставь их пустыми.');
@@ -630,7 +658,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
 
   return <Modal title={initial?.id ? 'Изменить место' : 'Добавить мак'}
     subtitle={initial?.id ? 'Адрес и координаты общие для всех групп. Название — только в этой группе.' : 'Один адрес — одна точка на вашей общей карте.'}
-    onClose={onClose}>
+    onClose={onClose} className="place-form-modal" fixedHeader>
     <form className="place-form place-form-simple" onSubmit={submit}>
 
       <label className="place-custom-name-field">Название мака в этой группе
@@ -662,17 +690,18 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
 
       {!initial?.id && <div className="impression-form-section place-add-mode-section">
         <div className="impression-form-heading">
-          <div><b>{markVisited ? 'Твои впечатления' : 'В список на будущее'}</b>
-            <small>{markVisited ? 'Место появится в общей карте вместе с твоим посещением' : 'Добавь место как рекомендацию, не отмечая посещение'}</small></div>
+          <div><b>{markVisited ? 'Впечатления' : 'В список на будущее'}</b>
+            <small>{markVisited ? 'Личная отметка о посещении' : 'Добавить место без отметки о посещении'}</small></div>
         </div>
-        <label className="visit-mark-toggle">
+        <label className={cx('visit-mark-toggle', markVisited && 'is-active')}>
           <input type="checkbox" checked={markVisited} onChange={event => setMarkVisited(event.target.checked)} />
-          <span><b>Я уже был(а) в этом месте</b><small>Если выключить, мак добавится во все твои группы без даты посещения, заметки и оценки.</small></span>
+          <span><b>Посетил</b></span>
         </label>
         {markVisited ? <>
           <label>Дата посещения
             <input type="date" value={form.visitedOn || today()} max={today()} onChange={event => set('visitedOn', event.target.value)} />
           </label>
+          <VisitCountControl value={form.visitCount || 1} onChange={value => set('visitCount', value)} />
           <label>Впечатления
             <textarea rows="3" value={form.note || ''} onChange={event => set('note', event.target.value)}
               placeholder="Что запомнилось? Что брали? Как вам это место?" />
@@ -693,7 +722,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
           </div>
           {RATING_CATEGORIES.some(category => category.key && ratingDraft[category.key] > 0) && <button type="button"
             className="text-button impression-clear-rating" onClick={() => setRatingDraft(emptyRatingDraft())}>Сбросить оценку</button>}
-        </> : <div className="place-suggestion-hint"><MapPin size={16}/><span><b>Мак будет отмечен серым</b><small>Он появится у всех участников твоих групп, но никто автоматически не будет считаться посетившим его. Позже можно открыть карточку и добавить свои впечатления.</small></span></div>}
+        </> : null}
       </div>}
 
       {formError && <div className="form-error">{formError}</div>}
@@ -721,10 +750,12 @@ function PlaceDetails({
   const myRating = placeRatings.find(rating => rating.user_id === currentUser?.id);
   const friendRating = friend ? placeRatings.find(rating => rating.user_id === friend.user_id) : null;
   const groupRating = getGroupRatingSummary(placeRatings);
+  const totalVisitCount = placeVisits.reduce((sum, visit) => sum + getVisitCount(visit), 0);
   const [editingMyImpression, setEditingMyImpression] = useState(false);
   const [impressionError, setImpressionError] = useState('');
   const [impressionDraft, setImpressionDraft] = useState(() => ({
     visitedOn: myVisit?.visited_on || today(),
+    visitCount: getVisitCount(myVisit),
     note: myVisit?.note || '',
     ratings: {
       ...emptyRatingDraft(),
@@ -748,6 +779,7 @@ function PlaceDetails({
     setImpressionError('');
     setImpressionDraft({
       visitedOn: myVisit?.visited_on || today(),
+      visitCount: getVisitCount(myVisit),
       note: myVisit?.note || '',
       ratings: {
         ...emptyRatingDraft(),
@@ -755,7 +787,7 @@ function PlaceDetails({
       },
       clearRating: false
     });
-  }, [place.id, place.custom_name, place.address, place.city, place.region, myVisit?.id, myVisit?.visited_on, myVisit?.note,
+  }, [place.id, place.custom_name, place.address, place.city, place.region, myVisit?.id, myVisit?.visited_on, myVisit?.visit_count, myVisit?.note,
       myRating?.updated_at, myRating?.room, myRating?.location, myRating?.food, myRating?.vibe]);
 
   async function handlePlacePhotoChange(event) {
@@ -804,6 +836,7 @@ function PlaceDetails({
   function beginEditImpression() {
     setImpressionDraft({
       visitedOn: myVisit?.visited_on || today(),
+      visitCount: getVisitCount(myVisit),
       note: myVisit?.note || '',
       ratings: {
         ...emptyRatingDraft(),
@@ -820,6 +853,10 @@ function PlaceDetails({
     const selectedScores = RATING_CATEGORIES.filter(category => Number(impressionDraft.ratings[category.key]) > 0).length;
     if (selectedScores > 0 && selectedScores < RATING_CATEGORIES.length) {
       setImpressionError('Заполни все четыре критерия или убери оценку целиком.');
+      return;
+    }
+    if (!Number.isInteger(Number(impressionDraft.visitCount)) || Number(impressionDraft.visitCount) < 1 || Number(impressionDraft.visitCount) > 999) {
+      setImpressionError('Количество посещений должно быть от 1 до 999.');
       return;
     }
     const saved = await onSaveImpression(place, impressionDraft);
@@ -841,7 +878,7 @@ function PlaceDetails({
           <ProfileAvatar member={member} className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')} role={isMe ? 'mine' : 'friend'} fallback={isMe ? 'Я' : 'Друг'} />
           <div className="rating-person-title">
             <b>{member?.display_name || (isMe ? 'Ты' : 'Друг')}{isMe ? <i>это ты</i> : null}</b>
-            <small>{visit ? `Посещение · ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
+            <small>{visit ? `${formatVisitCount(getVisitCount(visit))} · последний раз ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
           </div>
           <strong className="rating-person-average">{average !== null ? average.toFixed(1) : '—'}</strong>
           {isMe && !editingMyImpression && <button className="rating-edit-button" type="button"
@@ -888,8 +925,10 @@ function PlaceDetails({
           {!placeImagesSchemaReady && <small className="rating-person-photo-status error">Для фото выполни supabase/migrate-v23.sql.</small>}
           {isDemo && <small className="rating-person-photo-status">Загрузка фото доступна после входа в аккаунт.</small>}
           <div className="impression-editor-fields">
-            <label>Дата посещения<input type="date" max={today()} value={impressionDraft.visitedOn}
+            <label>Дата последнего посещения<input type="date" max={today()} value={impressionDraft.visitedOn}
               onChange={event => setImpressionDraft(old => ({ ...old, visitedOn: event.target.value }))}/></label>
+            <VisitCountControl value={impressionDraft.visitCount || 1}
+              onChange={value => setImpressionDraft(old => ({ ...old, visitCount: value }))}/>
             <label>Впечатления<textarea rows="3" value={impressionDraft.note}
               onChange={event => setImpressionDraft(old => ({ ...old, note: event.target.value }))}
               placeholder="Что запомнилось? Что брали?"/></label>
@@ -961,7 +1000,7 @@ function PlaceDetails({
     </div>
     <div className="detail-divider"/>
     <div className="impression-summary">
-      <div><b>Ваши впечатления</b><small>{placeVisits.length} из {members.length} посетили</small></div>
+      <div><b>Ваши впечатления</b><small>{placeVisits.length} из {members.length} посетили · {formatVisitCount(totalVisitCount)}</small></div>
       <strong><Star size={15} fill="currentColor"/>{groupRating.average !== null ? groupRating.average.toFixed(1) : '—'}</strong>
     </div>
     {!ratingSchemaReady && <p className="rating-migration-hint">Для оценок и исправления создания групп выполни supabase/migrate-v7.sql в Supabase SQL Editor.</p>}
@@ -979,6 +1018,7 @@ function RestaurantRow({
   ratingMode, active, onClick
 }) {
   const placeVisits = visits.filter(v => v.restaurant_id === place.id);
+  const totalVisitCount = placeVisits.reduce((sum, visit) => sum + getVisitCount(visit), 0);
   const mine = placeVisits.some(v => v.user_id === currentUserId);
   const friend = placeVisits.some(v => v.user_id !== currentUserId);
   const status = mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'planned';
@@ -995,8 +1035,8 @@ function RestaurantRow({
         : mineRated ? 'Ты оценил' : friendRated ? 'Друг оценил' : '';
   return <button className={cx('restaurant-row', active && 'active')} onClick={onClick}>
     <div className={cx('place-thumb', status)} title={
-      status === 'both' ? 'Были оба' : status === 'mine' ? 'Был(а) ты' : status === 'friend' ? 'Был(а) друг' : 'В списке · ты ещё не посещал(а)'
-    }><Store size={17} /></div>
+      status === 'both' ? `Были оба · ${formatVisitCount(totalVisitCount)}` : status === 'mine' ? `Был(а) ты · ${formatVisitCount(totalVisitCount)}` : status === 'friend' ? `Был(а) друг · ${formatVisitCount(totalVisitCount)}` : 'В списке · ещё не посещали'
+    }><Store size={17} />{totalVisitCount > 0 && <small className="place-thumb-visit-count">{totalVisitCount}</small>}</div>
     <div className="restaurant-main">
       <b>{place.custom_name || 'Мак'}</b>
       <span>{formatLocationLine(place) || 'Адрес не указан'}</span>
@@ -1719,10 +1759,10 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
       label: date.toLocaleDateString('ru-RU', { month: 'short' }).replace('.', '')
     };
   });
-  const monthlyCounts = months.map(month => visits.filter(visit => {
+  const monthlyCounts = months.map(month => visits.reduce((sum, visit) => {
     const raw = visit.visited_on || visit.created_at;
-    return raw && String(raw).slice(0, 7) === month.key;
-  }).length);
+    return raw && String(raw).slice(0, 7) === month.key ? sum + getVisitCount(visit) : sum;
+  }, 0));
   const maxMonth = Math.max(1, ...monthlyCounts);
   const ratingCounts = [1, 2, 3, 4, 5].map(score => ratings.filter(rating => {
     const average = getRatingAverage(rating);
@@ -1826,7 +1866,7 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
   const best=ownRatings.map(rating=>({place:restaurants.find(place=>place.id===rating.restaurant_id),score:getRatingAverage(rating)}))
     .filter(item=>item.place&&item.score!==null).sort((a,b)=>b.score-a.score)[0];
   const cityCounts=new Map();
-  ownVisits.forEach(visit=>{const place=restaurants.find(item=>item.id===visit.restaurant_id);if(place?.city)cityCounts.set(place.city,(cityCounts.get(place.city)||0)+1);});
+  ownVisits.forEach(visit=>{const place=restaurants.find(item=>item.id===visit.restaurant_id);if(place?.city)cityCounts.set(place.city,(cityCounts.get(place.city)||0)+getVisitCount(visit));});
   const topCity=[...cityCounts.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||'—';
   const groupCount=Array.isArray(member.groupIds)?member.groupIds.length:1;
   const score=value=>value===null||value===undefined?'—':value.toFixed(1);
@@ -1875,13 +1915,14 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
 
 function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,visits,ratings}) {
   const visitedCount=new Set(visits.map(row=>row.restaurant_id).filter(Boolean)).size;
+  const totalVisitCount=visits.reduce((sum,row)=>sum+getVisitCount(row),0);
   const ratedCount=new Set(ratings.map(row=>row.restaurant_id).filter(Boolean)).size;
   const average=getGroupRatingSummary(ratings).average;
   const months=Array.from({length:6},(_,index)=>{
     const date=new Date();date.setDate(1);date.setMonth(date.getMonth()-(5-index));
     return {key:date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0'),label:date.toLocaleDateString('ru-RU',{month:'short'}).replace('.','')};
   });
-  const byMonth=months.map(month=>visits.filter(row=>String(row.visited_on||row.created_at||'').slice(0,7)===month.key).length);
+  const byMonth=months.map(month=>visits.reduce((sum,row)=>String(row.visited_on||row.created_at||'').slice(0,7)===month.key?sum+getVisitCount(row):sum,0));
   const maxMonth=Math.max(1,...byMonth);
   const distribution=[1,2,3,4,5].map(score=>ratings.filter(row=>{const value=getRatingAverage(row);return value!==null&&Math.round(value)===score;}).length);
   const totalRatedReviews=distribution.reduce((sum,count)=>sum+count,0);
@@ -1899,7 +1940,7 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
     </div>
     <div className="stats-aggregate-kpis">
       <div className="stats-aggregate-kpi featured"><small>Маков в карте</small><strong>{restaurants.length}</strong><span>сохранено</span></div>
-      <div className="stats-aggregate-kpi"><small>Отметок посещения</small><strong>{visits.length}</strong><span>по всем участникам</span></div>
+      <div className="stats-aggregate-kpi"><small>Посещений</small><strong>{totalVisitCount}</strong><span>суммарно по участникам</span></div>
       <div className="stats-aggregate-kpi"><small>Уникальных мест</small><strong>{visitedCount}</strong><span>каждый мак считается один раз</span></div>
       <div className="stats-aggregate-kpi"><small>Средняя оценка</small><strong>{score(average)}<em>/ 5</em></strong><span>{ratedCount} оценённых мест</span></div>
     </div>
@@ -3497,6 +3538,7 @@ function App() {
   const handleAddPlace = useCallback(async (form) => {
     if (!form.name.trim()) { notify('Не указано название места'); return; }
     const markVisited = form.markVisited !== false;
+    const visitCount = markVisited ? Math.max(1, Math.min(999, Math.floor(Number(form.visitCount) || 1))) : 0;
     const personalNote = markVisited ? String(form.note || '').trim() : '';
     const lat = form.lat === '' || form.lat == null ? null : Number(form.lat);
     const lng = form.lng === '' || form.lng == null ? null : Number(form.lng);
@@ -3532,7 +3574,9 @@ function App() {
         note_changed: Boolean(personalNote),
         note: personalNote,
         visited_on_before: null,
-        visited_on: markVisited ? (form.visitedOn || today()) : null
+        visited_on: markVisited ? (form.visitedOn || today()) : null,
+        visit_count_before: 0,
+        visit_count: visitCount
       };
       if (markVisited && scoreCount > 0 && !hasCompleteRating) {
         notify('Для оценки заполни все четыре критерия или оставь их пустыми');
@@ -3548,7 +3592,7 @@ function App() {
           const place = { id, ...payload, custom_name: form.customName?.trim() || 'Мак', created_at: new Date().toISOString() };
           const nextRestaurants = [place, ...restaurants];
           const now = new Date().toISOString();
-          const newVisit = { id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), note: personalNote, created_at: now };
+          const newVisit = { id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), visit_count: visitCount, note: personalNote, created_at: now };
           const nextVisits = markVisited
             ? [newVisit, ...visits.filter(visit => !(visit.restaurant_id === id && visit.user_id === activeUser.id))]
             : visits;
@@ -3604,7 +3648,7 @@ function App() {
         if (markVisited) {
           const { error: visitError } = await supabase.from('place_visits').upsert({
             restaurant_id: place.id, user_id: currentUser.id,
-            visited_on: form.visitedOn || today(), note: personalNote
+            visited_on: form.visitedOn || today(), visit_count: visitCount, note: personalNote
           }, { onConflict: 'restaurant_id,user_id' });
           if (visitError) throw visitError;
         }
@@ -3634,7 +3678,12 @@ function App() {
       }
       setShowAdd(false); setPendingPlace(EMPTY_PLACE);
       notify(markVisited ? 'Место добавлено во все твои группы' : 'Мак добавлен в список во все твои группы');
-    } catch (err) { notify(err.message || 'Не удалось сохранить место'); }
+    } catch (err) {
+      const message = err.message || 'Не удалось сохранить место';
+      notify(/visit_count|schema cache|column .* does not exist/i.test(message)
+        ? 'Для счётчика посещений выполни supabase/migrate-v26.sql в SQL Editor Supabase.'
+        : message);
+    }
     finally { setBusy(false); }
   }, [isDemo, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, logActivity, notify]);
 
@@ -3660,6 +3709,11 @@ function App() {
       notify('Укажи корректную дату посещения');
       return false;
     }
+    const visitCount = Number(impression?.visitCount);
+    if (!Number.isInteger(visitCount) || visitCount < 1 || visitCount > 999) {
+      notify('Количество посещений должно быть от 1 до 999');
+      return false;
+    }
 
     const note = String(impression.note || '').trim();
     const previousVisit = visits.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id) || null;
@@ -3682,7 +3736,9 @@ function App() {
       note_changed: note !== String(previousVisit?.note || '').trim(),
       note,
       visited_on_before: previousVisit?.visited_on || null,
-      visited_on: impression.visitedOn
+      visited_on: impression.visitedOn,
+      visit_count_before: previousVisit ? getVisitCount(previousVisit) : 0,
+      visit_count: visitCount
     };
 
     setBusy(true);
@@ -3691,7 +3747,7 @@ function App() {
         const updatedAt = new Date().toISOString();
         setVisits(old => {
           const existing = old.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id);
-          const next = { id: existing?.id || crypto.randomUUID(), restaurant_id: place.id, user_id: activeUser.id, visited_on: impression.visitedOn, note, created_at: existing?.created_at || updatedAt };
+          const next = { id: existing?.id || crypto.randomUUID(), restaurant_id: place.id, user_id: activeUser.id, visited_on: impression.visitedOn, visit_count: visitCount, note, created_at: existing?.created_at || updatedAt };
           return [next, ...old.filter(item => !(item.restaurant_id === place.id && item.user_id === activeUser.id))];
         });
         if (hasCompleteRating) {
@@ -3708,6 +3764,7 @@ function App() {
           restaurant_id: place.id,
           user_id: currentUser.id,
           visited_on: impression.visitedOn,
+          visit_count: visitCount,
           note
         }, { onConflict: 'restaurant_id,user_id' });
         if (visitError) throw visitError;
@@ -3745,7 +3802,10 @@ function App() {
       notify('Впечатления сохранены');
       return true;
     } catch (error) {
-      notify(error.message || 'Не удалось сохранить впечатления');
+      const message = error.message || 'Не удалось сохранить впечатления';
+      notify(/visit_count|schema cache|column .* does not exist/i.test(message)
+        ? 'Для счётчика посещений выполни supabase/migrate-v26.sql в SQL Editor Supabase.'
+        : message);
       return false;
     } finally {
       setBusy(false);

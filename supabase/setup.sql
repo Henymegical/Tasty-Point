@@ -307,6 +307,7 @@ BEGIN
       restaurant_id uuid NOT NULL REFERENCES public.restaurant_catalog(id) ON DELETE CASCADE,
       user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
       visited_on date NOT NULL DEFAULT current_date,
+      visit_count integer NOT NULL DEFAULT 1 CHECK (visit_count BETWEEN 1 AND 999),
       note text NOT NULL DEFAULT '',
       created_at timestamptz NOT NULL DEFAULT now(),
       CONSTRAINT place_visits_user_restaurant_unique UNIQUE (restaurant_id, user_id)

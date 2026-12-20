@@ -7609,3 +7609,80 @@ body { color-scheme: dark; background: #0b0d12; }
   background:#191e28;
   scrollbar-color:#46505f transparent;
 }
+
+
+/* v29: repeat-visit count, cleaner visit toggle and fixed add-place header. */
+.redesigned-app .place-thumb { position:relative; overflow:visible; }
+.redesigned-app .place-thumb-visit-count {
+  position:absolute; right:-5px; bottom:-5px; min-width:15px; height:15px;
+  display:grid; place-items:center; padding:0 3px; border:1px solid #141720;
+  border-radius:999px; color:#fff; background:#e65d50;
+  box-shadow:0 2px 6px rgba(0,0,0,.32); font-size:8px; font-weight:850;
+  line-height:1; font-variant-numeric:tabular-nums;
+}
+.redesigned-app .visit-count-control-wrap {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  min-width:0; padding:2px 0;
+}
+.redesigned-app .visit-count-control-wrap > span { color:#c7cfda; font-size:10px; font-weight:650; }
+.redesigned-app .visit-count-control {
+  display:flex; align-items:center; overflow:hidden;
+  border:1px solid #3b4656; border-radius:9px; background:#202733;
+}
+.redesigned-app .visit-count-control button {
+  width:32px; height:31px; display:grid; place-items:center; padding:0; border:0;
+  color:#ffaaa0; background:rgba(230,93,80,.11); font-size:18px; line-height:1; cursor:pointer;
+  transition:background .15s ease,color .15s ease;
+}
+.redesigned-app .visit-count-control button:hover:not(:disabled) { color:#fff; background:#c94c48; }
+.redesigned-app .visit-count-control button:disabled { color:#657080; background:transparent; cursor:not-allowed; opacity:.65; }
+.redesigned-app .visit-count-control output {
+  min-width:34px; padding:0 5px; color:#f1f3f6; font-size:11px; font-weight:800;
+  text-align:center; font-variant-numeric:tabular-nums;
+}
+.redesigned-app .impression-editor-fields .visit-count-control-wrap { grid-column:1/-1; }
+.redesigned-app .visit-mark-toggle {
+  width:max-content; display:inline-flex; align-items:center; gap:9px;
+  padding:3px 0; border:0; border-radius:0; background:transparent; cursor:pointer;
+}
+.redesigned-app .visit-mark-toggle input {
+  appearance:none; position:relative; width:19px !important; min-width:19px;
+  height:19px !important; min-height:19px !important; margin:0 !important;
+  border:1px solid #6c7889; border-radius:6px; background:#202733;
+  accent-color:#e65d50; cursor:pointer;
+  transition:background .15s ease,border-color .15s ease,box-shadow .15s ease;
+}
+.redesigned-app .visit-mark-toggle input:checked {
+  border-color:#e65d50; background:#e65d50; box-shadow:0 0 0 3px rgba(230,93,80,.13);
+}
+.redesigned-app .visit-mark-toggle input:checked::after {
+  content:""; position:absolute; left:6px; top:2px; width:5px; height:9px;
+  border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+.redesigned-app .visit-mark-toggle input:focus-visible { outline:2px solid rgba(230,93,80,.55); outline-offset:3px; }
+.redesigned-app .visit-mark-toggle b { color:#edf0f4; font-size:11px; font-weight:750; }
+.redesigned-app .place-form-modal {
+  max-height:min(90dvh,840px); min-height:0; padding:0; overflow:hidden;
+  border:1px solid #303846; border-radius:17px; background:#191e28;
+}
+.redesigned-app .place-form-modal > .modal-head {
+  flex:0 0 auto; align-items:center; gap:14px; margin:0; padding:17px 20px 14px;
+  border-bottom:1px solid #303846; border-radius:17px 17px 0 0;
+  background:#191e28; box-shadow:none;
+}
+.redesigned-app .place-form-modal > .modal-head > div { min-width:0; }
+.redesigned-app .place-form-modal > .modal-head h3 { color:#eff1f4; font-size:19px; line-height:1.2; }
+.redesigned-app .place-form-modal > .modal-head p { margin-top:4px; color:#929dad; font-size:10px; }
+.redesigned-app .place-form-modal > .modal-head .icon-button {
+  flex:0 0 34px; width:34px; height:34px; color:#b8c0cc;
+  background:#242b37; border:1px solid #374150;
+}
+.redesigned-app .place-form-modal > .modal-scroll-body {
+  flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+  padding:15px 20px 20px; background:#191e28; scrollbar-color:#46505f transparent;
+}
+@media (max-width:760px) {
+  .redesigned-app .place-form-modal { max-height:92dvh; border-radius:15px; }
+  .redesigned-app .place-form-modal > .modal-head { padding:14px 16px 12px; border-radius:15px 15px 0 0; }
+  .redesigned-app .place-form-modal > .modal-scroll-body { padding:12px 16px 16px; }
+}
