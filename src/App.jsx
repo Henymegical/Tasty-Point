@@ -847,71 +847,75 @@ function ConfirmDelete({ place, onCancel, onConfirm, busy }) {
 
 
 function GroupChatModal({
-  collection, members, currentUserId, messages, ready, busy, isDemo,
-  notificationPermission, onSend, onEnableNotifications, onClose
+  collection, currentUserId, messages, ready, busy, isDemo,
+  notificationPermission, onSend, onEnableNotifications, onClose,
+  mode, onModeChange, groups, groupMembers, targetGroupId, onSelectGroup,
+  targetUserId, onSelectUser
 }) {
   const [draft, setDraft] = useState('');
   const messageListRef = useRef(null);
-  const friend = members.find(member => member.user_id !== currentUserId);
-
+  const people = [...new Map(groupMembers.filter(member => member.user_id !== currentUserId).map(member => [member.user_id, member])).values()];
+  const selectedPerson = people.find(member => member.user_id === targetUserId);
+  const canCompose = mode !== 'people' || Boolean(targetUserId);
   useEffect(() => {
     const node = messageListRef.current;
     if (node) node.scrollTop = node.scrollHeight;
-  }, [messages.length]);
-
+  }, [messages.length, mode, targetGroupId, targetUserId]);
   async function submit(event) {
     event.preventDefault();
     const value = draft.trim();
-    if (!value || busy || !ready) return;
+    if (!value || busy || !ready || !canCompose) return;
     const sent = await onSend(value);
     if (sent) setDraft('');
   }
-
-  return <Modal title={`Чат · ${collection?.name || 'МЗС'}`}
-    subtitle={friend ? `Вы с ${friend.display_name || 'другом'}` : 'Личная переписка группы'}
+  return <Modal title="Сообщения"
+    subtitle={mode === 'people' ? (selectedPerson?.display_name || 'Личные диалоги') : mode === 'all' ? 'Чаты всех групп' : (collection?.name || 'Эта группа')}
     onClose={onClose} wide>
     <div className="group-chat">
-      {!ready ? <div className="chat-unavailable">
-        <div className="chat-empty-icon"><MessageCircle size={25}/></div>
-        <b>{isDemo ? 'Чат работает в аккаунте' : 'Нужно подключить чат'}</b>
-        <p>{isDemo
-          ? 'Переписка синхронизируется через Supabase и доступна после входа в аккаунт.'
-          : 'Для существующей базы один раз выполни supabase/migrate-v13.sql в SQL Editor Supabase. Данные групп и посещений не затрагиваются.'}</p>
-      </div> : <>
-        <div className="chat-toolbar">
-          <span><span className="chat-online-dot"/> Сообщения синхронизируются между устройствами</span>
-          {notificationPermission === 'granted'
-            ? <span className="chat-notification-enabled"><Bell size={13}/> Уведомления включены</span>
-            : notificationPermission === 'unsupported' || notificationPermission === 'denied'
-              ? <span className="chat-notification-muted">Уведомления недоступны</span>
+      <div className="chat-section-tabs" role="group" aria-label="Раздел сообщений">
+        <button type="button" className={mode === 'group' ? 'active' : ''} onClick={() => onModeChange('group')}>Эта группа</button>
+        <button type="button" className={mode === 'all' ? 'active' : ''} onClick={() => onModeChange('all')}>Все группы</button>
+        <button type="button" className={mode === 'people' ? 'active' : ''} onClick={() => onModeChange('people')}>Другие пользователи</button>
+      </div>
+      {mode === 'all' && <div className="chat-target-list chat-group-list">
+        {groups.map(group => <button key={group.id} type="button" className={targetGroupId === group.id ? 'active' : ''}
+          onClick={() => onSelectGroup(group.id)}><Layers3 size={14}/><span>{group.name || 'Группа'}</span></button>)}
+      </div>}
+      {mode === 'people' && <div className="chat-target-list chat-people-list">
+        {people.length ? people.map(person => <button key={person.user_id} type="button"
+          className={targetUserId === person.user_id ? 'active' : ''} onClick={() => onSelectUser(person.user_id)}>
+          <ProfileAvatar member={person} className="chat-directory-avatar" fallback="?"/>
+          <span><b>{person.display_name || 'Участник'}</b><small>{groups.filter(group => groupMembers.some(row => row.collection_id === group.id && row.user_id === person.user_id)).map(group => group.name).filter(Boolean).join(' · ')}</small></span>
+        </button>) : <div className="chat-list-empty">В твоих группах пока нет других участников.</div>}
+      </div>}
+      {!canCompose ? <div className="chat-first-message"><Users size={22}/><b>Выбери собеседника</b><span>Можно написать участнику любой из твоих групп.</span></div> : <>
+        {!ready ? <div className="chat-unavailable">
+          <div className="chat-empty-icon"><MessageCircle size={25}/></div>
+          <b>{isDemo ? 'Чат работает в аккаунте' : 'Нужно подключить чат'}</b>
+          <p>{isDemo ? 'Переписка синхронизируется через Supabase и доступна после входа в аккаунт.' : 'Для чата групп выполни migrate-v13.sql, для личных сообщений — migrate-v14.sql в SQL Editor Supabase.'}</p>
+        </div> : <>
+          <div className="chat-toolbar">
+            <span><span className="chat-online-dot"/> Сообщения синхронизируются между устройствами</span>
+            {notificationPermission === 'granted' ? <span className="chat-notification-enabled"><Bell size={13}/> Уведомления включены</span>
+              : notificationPermission === 'unsupported' || notificationPermission === 'denied' ? <span className="chat-notification-muted">Уведомления недоступны</span>
               : <button type="button" className="chat-notification-button" onClick={onEnableNotifications}><Bell size={13}/> Включить уведомления</button>}
-        </div>
-        <div className="chat-message-list" ref={messageListRef}>
-          {messages.length ? messages.map(message => {
-            const own = message.sender_id === currentUserId;
-            const sender = members.find(member => member.user_id === message.sender_id);
-            const timestamp = message.created_at ? new Date(message.created_at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
-            return <div className={`chat-message-row ${own ? 'own' : 'incoming'}`} key={message.id}>
-              {!own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="?" />}
-              <div className="chat-message-bubble">
-                {!own && <b>{sender?.display_name || 'Участник'}</b>}
-                <p>{message.body}</p>
-                <time>{timestamp}</time>
-              </div>
-            </div>;
-          }) : <div className="chat-first-message">
-            <MessageCircle size={22}/>
-            <b>Пока тихо</b>
-            <span>Начни разговор — например, договоритесь, куда пойдёте за следующим маком.</span>
-          </div>}
-        </div>
-        <form className="chat-composer" onSubmit={submit}>
-          <textarea value={draft} onChange={event => setDraft(event.target.value)}
-            rows={2} maxLength={2000} placeholder="Написать сообщение…" />
-          <button type="submit" className="button primary" disabled={!draft.trim() || busy}>
-            {busy ? <LoaderCircle size={16} className="spin"/> : <Send size={16}/>} Отправить
-          </button>
-        </form>
+          </div>
+          <div className="chat-message-list" ref={messageListRef}>
+            {messages.length ? messages.map(message => {
+              const own = message.sender_id === currentUserId;
+              const sender = groupMembers.find(member => member.user_id === message.sender_id);
+              const timestamp = message.created_at ? new Date(message.created_at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
+              return <div className={`chat-message-row ${own ? 'own' : 'incoming'}`} key={message.id}>
+                {!own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="?"/>}
+                <div className="chat-message-bubble">{!own && <b>{sender?.display_name || 'Участник'}</b>}<p>{message.body}</p><time>{timestamp}</time></div>
+              </div>;
+            }) : <div className="chat-first-message"><MessageCircle size={22}/><b>Пока тихо</b><span>Начни разговор — например, договоритесь, куда пойдёте за следующим маком.</span></div>}
+          </div>
+          <form className="chat-composer" onSubmit={submit}>
+            <textarea value={draft} onChange={event => setDraft(event.target.value)} rows={2} maxLength={2000} placeholder="Написать сообщение…"/>
+            <button type="submit" className="button primary" disabled={!draft.trim() || busy}>{busy ? <LoaderCircle size={16} className="spin"/> : <Send size={16}/>} Отправить</button>
+          </form>
+        </>}
       </>}
     </div>
   </Modal>;
@@ -932,51 +936,70 @@ function KeyboardShortcutsModal({ onClose }) {
   </Modal>;
 }
 
-function InsightsModal({ initialTab, collection, restaurants, visits, ratings, members, currentUserId, events, activityReady, onClose }) {
+function InsightsModal({
+  initialTab, collection, restaurants, visits, ratings, members, currentUserId,
+  events, activityReady, allGroupInsights, allGroupInsightsLoading,
+  onLoadAllGroupInsights, onClose
+}) {
   const tab = initialTab === 'activity' ? 'activity' : 'stats';
+  const [scope, setScope] = useState('group');
   const [selectedStatsUserId, setSelectedStatsUserId] = useState(null);
-  const friend = members.find(member => member.user_id !== currentUserId);
-  const bothVisited = restaurants.filter(place => {
-    const ids = new Set(visits.filter(visit => visit.restaurant_id === place.id).map(visit => visit.user_id));
-    return ids.has(currentUserId) && friend && ids.has(friend.user_id);
-  }).length;
-  const groupAverage = getGroupRatingSummary(ratings).average;
-  const selectedMember = members.find(member => member.user_id === selectedStatsUserId) || null;
-  const personalVisits = selectedMember ? visits.filter(visit => visit.user_id === selectedMember.user_id) : [];
-  const personalRatings = selectedMember ? ratings.filter(rating => rating.user_id === selectedMember.user_id) : [];
+  const showingAll = scope === 'all';
+  const data = showingAll && allGroupInsights ? allGroupInsights : { restaurants, visits, ratings, members, events, collectionNames: {} };
+  const viewRestaurants = data.restaurants || [];
+  const viewVisits = data.visits || [];
+  const viewRatings = data.ratings || [];
+  const viewMembers = data.members || [];
+  const viewEvents = data.events || [];
+  const selectedMember = viewMembers.find(member => member.user_id === selectedStatsUserId) || null;
+  const friend = viewMembers.find(member => member.user_id !== currentUserId);
+  const placesWithPeople = new Map();
+  viewVisits.forEach(visit => placesWithPeople.set(visit.restaurant_id, (placesWithPeople.get(visit.restaurant_id) || new Set()).add(visit.user_id)));
+  const bothVisited = showingAll
+    ? [...placesWithPeople.values()].filter(ids => ids.size > 1).length
+    : viewRestaurants.filter(place => {
+        const ids = placesWithPeople.get(place.id) || new Set();
+        return ids.has(currentUserId) && friend && ids.has(friend.user_id);
+      }).length;
+  const groupAverage = getGroupRatingSummary(viewRatings).average;
+  const personalVisits = selectedMember ? viewVisits.filter(visit => visit.user_id === selectedMember.user_id) : [];
+  const personalRatings = selectedMember ? viewRatings.filter(rating => rating.user_id === selectedMember.user_id) : [];
   const personalAverage = getGroupRatingSummary(personalRatings).average;
   const bestPersonal = personalRatings.map(rating => ({
-    place: restaurants.find(place => place.id === rating.restaurant_id),
-    score: getRatingAverage(rating)
+    place: viewRestaurants.find(place => place.id === rating.restaurant_id), score: getRatingAverage(rating)
   })).filter(item => item.place && item.score !== null).sort((a, b) => b.score - a.score)[0];
   const cityCounts = new Map();
   personalVisits.forEach(visit => {
-    const place = restaurants.find(item => item.id === visit.restaurant_id);
+    const place = viewRestaurants.find(item => item.id === visit.restaurant_id);
     if (place?.city) cityCounts.set(place.city, (cityCounts.get(place.city) || 0) + 1);
   });
   const topCity = [...cityCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
-  const eventCopy = {
-    place_added: 'добавил мак в коллекцию',
-    place_removed: 'убрал мак из своей коллекции',
-    impression_saved: 'обновил посещение и оценку',
-    place_updated: 'изменил данные мака'
-  };
+  const eventCopy = { place_added: 'добавил мак в коллекцию', place_removed: 'убрал мак из своей коллекции', impression_saved: 'обновил посещение и оценку', place_updated: 'изменил данные мака' };
   const score = value => value === null || value === undefined ? '—' : value.toFixed(1);
-  return <Modal title={tab === 'stats' ? 'Статистика' : 'История'} subtitle={collection?.name || 'МЗС'} onClose={onClose} wide>
-    {tab === 'stats' ? <div className="insights-content">
-      <div className="insight-section-title">Общая статистика группы</div>
+  const changeScope = next => {
+    setScope(next); setSelectedStatsUserId(null);
+    if (next === 'all' && !allGroupInsights && !allGroupInsightsLoading) onLoadAllGroupInsights?.();
+  };
+  return <Modal title={tab === 'stats' ? 'Статистика' : 'История'}
+    subtitle={showingAll ? 'Все группы' : (collection?.name || 'Эта группа')} onClose={onClose} wide>
+    <div className="insights-scope-switch" role="group" aria-label="Область статистики и истории">
+      <button type="button" className={!showingAll ? 'active' : ''} onClick={() => changeScope('group')}>Эта группа</button>
+      <button type="button" className={showingAll ? 'active' : ''} onClick={() => changeScope('all')}>Все группы</button>
+    </div>
+    {showingAll && !allGroupInsights && allGroupInsightsLoading
+      ? <div className="insight-empty"><LoaderCircle size={20} className="spin"/><b>Собираю данные групп…</b></div>
+      : tab === 'stats' ? <div className="insights-content">
+      <div className="insight-section-title">{showingAll ? 'Общая статистика всех групп' : 'Общая статистика группы'}</div>
       <div className="insight-stat-grid group">
-        <div className="insight-stat-card"><small>Маков на карте</small><b>{restaurants.length}</b><span>в общей коллекции</span></div>
-        <div className="insight-stat-card"><small>Посещений</small><b>{visits.length}</b><span>всех участников</span></div>
-        <div className="insight-stat-card"><small>Общие посещения</small><b>{bothVisited}</b><span>были оба</span></div>
-        <div className="insight-stat-card"><small>Средняя оценка</small><b>{score(groupAverage)}</b><span>{ratings.length} оценок</span></div>
+        <div className="insight-stat-card"><small>Маков на карте</small><b>{viewRestaurants.length}</b><span>в коллекции</span></div>
+        <div className="insight-stat-card"><small>Посещений</small><b>{viewVisits.length}</b><span>всех участников</span></div>
+        <div className="insight-stat-card"><small>Общие посещения</small><b>{bothVisited}</b><span>посетили вместе</span></div>
+        <div className="insight-stat-card"><small>Средняя оценка</small><b>{score(groupAverage)}</b><span>{viewRatings.length} оценок</span></div>
       </div>
       <div className="insight-section-title stats-people-title">Личная статистика</div>
       <div className="stats-member-picker">
-        {members.map(member => <button type="button"
-          className={`stats-member-choice ${selectedStatsUserId === member.user_id ? 'active' : ''}`}
-          key={member.user_id} onClick={() => setSelectedStatsUserId(member.user_id)}
-          aria-pressed={selectedStatsUserId === member.user_id}>
+        {viewMembers.map(member => <button type="button" className={`stats-member-choice ${selectedStatsUserId === member.user_id ? 'active' : ''}`}
+          key={member.user_id} onClick={() => setSelectedStatsUserId(member.user_id)} aria-pressed={selectedStatsUserId === member.user_id}>
           <ProfileAvatar member={member} className="insight-member-avatar" role={member.user_id === currentUserId ? 'mine' : 'friend'} />
           <span>{member.user_id === currentUserId ? 'Ты' : (member.display_name || 'Друг')}</span>
         </button>)}
@@ -988,26 +1011,25 @@ function InsightsModal({ initialTab, collection, restaurants, visits, ratings, m
           <button className="text-button" onClick={() => setSelectedStatsUserId(null)}>Общая</button>
         </div>
         <div className="insight-stat-grid">
-          <div className="insight-stat-card"><small>Посещено</small><b>{personalVisits.length}</b><span>из {restaurants.length} маков</span></div>
+          <div className="insight-stat-card"><small>Посещено</small><b>{personalVisits.length}</b><span>из {viewRestaurants.length} маков</span></div>
           <div className="insight-stat-card"><small>Оценено</small><b>{personalRatings.length}</b><span>средняя {score(personalAverage)}</span></div>
           <div className="insight-stat-card"><small>Любимый город</small><b className="insight-stat-text">{topCity}</b><span>по числу посещений</span></div>
           <div className="insight-stat-card"><small>Лучший мак</small><b className="insight-stat-text">{bestPersonal?.place?.custom_name || bestPersonal?.place?.name || '—'}</b><span>{bestPersonal ? score(bestPersonal.score) + ' / 5' : 'пока без оценок'}</span></div>
         </div>
       </> : <div className="stats-person-hint"><Users size={18}/><span>Нажми на аватар участника, чтобы открыть его личную статистику.</span></div>}
     </div> : <div className="insights-content activity-content">
-      {!activityReady ? <div className="insight-empty">
-        <Activity size={22}/><b>История пока не подключена</b>
+      {!activityReady ? <div className="insight-empty"><Activity size={22}/><b>История пока не подключена</b>
         <p>Чтобы сохранять события, один раз выполни файл <code>supabase/migrate-v12.sql</code> в SQL Editor Supabase. Существующие посещения и оценки сохранятся.</p>
-      </div> : events.length ? <div className="activity-list">
-        {events.map(event => {
-          const actor = members.find(member => member.user_id === event.actor_id);
-          const when = event.created_at ? new Date(event.created_at).toLocaleString('ru-RU', {
-            day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
-          }) : '';
+      </div> : viewEvents.length ? <div className="activity-list">
+        {viewEvents.map(event => {
+          const actor = viewMembers.find(member => member.user_id === event.actor_id);
+          const when = event.created_at ? new Date(event.created_at).toLocaleString('ru-RU', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
+          const groupLabel = showingAll ? data.collectionNames?.[event.collection_id] : '';
           return <div className="activity-event" key={event.id}>
             <ProfileAvatar member={actor} className="activity-event-avatar" role={event.actor_id === currentUserId ? 'mine' : 'friend'} fallback="?"/>
             <div className="activity-event-copy">
               <p><b>{actor?.display_name || (event.actor_id === currentUserId ? 'Ты' : 'Участник')}</b> {eventCopy[event.event_type] || 'изменил данные'} <strong>{event.place_name || 'Мак'}</strong></p>
+              {groupLabel && <small className="activity-group-label">{groupLabel}</small>}
               {event.location_snapshot && <small>{event.location_snapshot}</small>}
               <time>{when}</time>
             </div>
@@ -1043,6 +1065,12 @@ function App() {
   const [saveSchemaReady, setSaveSchemaReady] = useState(true);
   const [activitySchemaReady, setActivitySchemaReady] = useState(true);
   const [activityEvents, setActivityEvents] = useState([]);
+  const [allGroupInsights, setAllGroupInsights] = useState(null);
+  const [allGroupInsightsLoading, setAllGroupInsightsLoading] = useState(false);
+  const [chatDirectoryMembers, setChatDirectoryMembers] = useState([]);
+  const [chatMode, setChatMode] = useState('group');
+  const [chatTargetGroupId, setChatTargetGroupId] = useState(null);
+  const [chatTargetUserId, setChatTargetUserId] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
   const [chatSchemaReady, setChatSchemaReady] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
@@ -1308,22 +1336,70 @@ function App() {
     try { await loadGroup(currentUser, collection?.id); } catch (err) { notify(err.message || 'Ошибка синхронизации'); }
   }, [isDemo, currentUser, collection?.id, loadGroup, notify]);
 
+  const loadAllGroupInsights = useCallback(async () => {
+    if (isDemo) {
+      setAllGroupInsights({ restaurants, visits, ratings, members, events: activityEvents, collectionNames: {} });
+      return;
+    }
+    const groupIds = [...new Set((availableGroups || []).map(group => group.id).filter(Boolean))];
+    if (!groupIds.length) return;
+    setAllGroupInsightsLoading(true);
+    try {
+      const [linkResult, memberResult, eventResult] = await Promise.all([
+        supabase.from('collection_places').select('collection_id, restaurant_id, custom_name, restaurant_catalog(*)').in('collection_id', groupIds),
+        supabase.from('members').select('*').in('collection_id', groupIds),
+        supabase.from('collection_activity').select('*').in('collection_id', groupIds).order('created_at', { ascending: false }).limit(400)
+      ]);
+      if (linkResult.error) throw linkResult.error;
+      if (memberResult.error) throw memberResult.error;
+      const memberById = new Map();
+      (memberResult.data || []).forEach(member => { if (!memberById.has(member.user_id)) memberById.set(member.user_id, member); });
+      const restaurantsById = new Map();
+      (linkResult.data || []).forEach(link => {
+        const place = link.restaurant_catalog;
+        if (place?.id && !restaurantsById.has(place.id)) restaurantsById.set(place.id, { ...place, custom_name: link.custom_name || 'Мак' });
+      });
+      const placeIds = [...restaurantsById.keys()];
+      const userIds = [...memberById.keys()];
+      let allVisits = [];
+      let allRatings = [];
+      if (placeIds.length && userIds.length) {
+        const [visitResult, ratingResult] = await Promise.all([
+          supabase.from('place_visits').select('*').in('restaurant_id', placeIds).in('user_id', userIds),
+          supabase.from('place_ratings').select('*').in('restaurant_id', placeIds).in('user_id', userIds)
+        ]);
+        if (visitResult.error) throw visitResult.error;
+        if (ratingResult.error && !/place_ratings|schema cache|does not exist/i.test(ratingResult.error.message || '')) throw ratingResult.error;
+        allVisits = visitResult.data || [];
+        allRatings = ratingResult.data || [];
+      }
+      setAllGroupInsights({
+        restaurants: [...restaurantsById.values()], visits: allVisits, ratings: allRatings,
+        members: [...memberById.values()], events: eventResult.error ? [] : (eventResult.data || []),
+        collectionNames: Object.fromEntries((availableGroups || []).map(group => [group.id, group.name || 'Группа']))
+      });
+    } catch (error) { notify(error.message || 'Не удалось собрать статистику всех групп'); }
+    finally { setAllGroupInsightsLoading(false); }
+  }, [isDemo, availableGroups, restaurants, visits, ratings, members, activityEvents, notify]);
+
   const sendGroupMessage = useCallback(async body => {
     const text = String(body || '').trim().slice(0, 2000);
-    if (!text || !collection?.id || !currentUser?.id || isDemo || !chatSchemaReady) return false;
+    if (!text || !currentUser?.id || isDemo || !chatSchemaReady) return false;
     setChatBusy(true);
     try {
-      const { data, error } = await supabase.from('group_messages').insert({
-        collection_id: collection.id, sender_id: currentUser.id, body: text
-      }).select('*').single();
+      const direct = chatMode === 'people' && chatTargetUserId;
+      const { data, error } = direct
+        ? await supabase.from('direct_messages').insert({ sender_id: currentUser.id, recipient_id: chatTargetUserId, body: text }).select('*').single()
+        : await supabase.from('group_messages').insert({
+            collection_id: (chatMode === 'all' ? chatTargetGroupId : collection?.id),
+            sender_id: currentUser.id, body: text
+          }).select('*').single();
       if (error) throw error;
       setChatMessages(old => old.some(message => message.id === data.id) ? old : [...old, data]);
       return true;
-    } catch (error) {
-      notify(error.message || 'Не удалось отправить сообщение');
-      return false;
-    } finally { setChatBusy(false); }
-  }, [collection?.id, currentUser?.id, isDemo, chatSchemaReady, notify]);
+    } catch (error) { notify(error.message || 'Не удалось отправить сообщение'); return false; }
+    finally { setChatBusy(false); }
+  }, [collection?.id, chatTargetGroupId, chatTargetUserId, chatMode, currentUser?.id, isDemo, chatSchemaReady, notify]);
 
   const logActivity = useCallback(async (groupIds, eventType, place, details = {}) => {
     const ids = [...new Set((groupIds || []).filter(Boolean))];
@@ -1353,51 +1429,87 @@ function App() {
 
   useEffect(() => {
     chatOpenRef.current = showChat;
-    if (showChat) setChatUnreadCount(0);
-  }, [showChat]);
+    if (showChat) { setChatUnreadCount(0); setChatTargetGroupId(collection?.id || null); }
+  }, [showChat, collection?.id]);
 
   useEffect(() => {
-    if (isDemo || !supabase || !currentUser?.id || !collection?.id) {
-      setChatMessages([]); setChatSchemaReady(false); setChatUnreadCount(0);
+    if (!showChat || isDemo || !supabase || !currentUser?.id || !collection?.id) {
+      if (!showChat || isDemo) { setChatMessages([]); setChatSchemaReady(false); }
       return undefined;
     }
     let alive = true;
     setChatMessages([]); setChatSchemaReady(false);
+    const direct = chatMode === 'people' && Boolean(chatTargetUserId);
+    const targetGroupId = chatMode === 'all' ? (chatTargetGroupId || collection.id) : collection.id;
+    if (chatMode === 'people' && !chatTargetUserId) { setChatSchemaReady(true); return undefined; }
     const loadMessages = async () => {
-      const { data, error } = await supabase.from('group_messages').select('*')
-        .eq('collection_id', collection.id).order('created_at', { ascending: true }).limit(150);
+      const query = direct
+        ? supabase.from('direct_messages').select('*')
+            .or(`and(sender_id.eq.${currentUser.id},recipient_id.eq.${chatTargetUserId}),and(sender_id.eq.${chatTargetUserId},recipient_id.eq.${currentUser.id})`)
+            .order('created_at', { ascending: true }).limit(150)
+        : supabase.from('group_messages').select('*').eq('collection_id', targetGroupId)
+            .order('created_at', { ascending: true }).limit(150);
+      const { data, error } = await query;
       if (!alive) return;
       if (error) {
         setChatSchemaReady(false);
-        if (!/group_messages|schema cache|does not exist|relation/i.test(error.message || '')) notify(error.message || 'Не удалось загрузить чат');
+        if (!/group_messages|direct_messages|schema cache|does not exist|relation/i.test(error.message || '')) notify(error.message || 'Не удалось загрузить чат');
         return;
       }
       setChatMessages(data || []); setChatSchemaReady(true);
     };
     loadMessages();
-    const channel = supabase.channel('mzs-chat-' + collection.id)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages', filter: 'collection_id=eq.' + collection.id }, payload => {
+    const channel = supabase.channel(direct ? 'mzs-dm-' + [currentUser.id, chatTargetUserId].sort().join('-') : 'mzs-chat-' + targetGroupId);
+    if (direct) {
+      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, payload => {
+        const message = payload?.new;
+        if (!alive || !message || ![message.sender_id, message.recipient_id].includes(currentUser.id)
+          || ![message.sender_id, message.recipient_id].includes(chatTargetUserId)) return;
+        setChatMessages(old => old.some(item => item.id === message.id) ? old : [...old, message].slice(-150));
+        if (message.sender_id !== currentUser.id && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          const sender = chatDirectoryMembers.find(member => member.user_id === message.sender_id);
+          const title = (sender?.display_name || 'Новое сообщение') + ' · МЗС';
+          const body = String(message.body || '').slice(0, 140);
+          if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(reg => reg.showNotification(title, {
+            body, icon:'/mzs-logo.png?v=8', badge:'/mzs-logo.png?v=8', tag:'mzs-dm-' + message.id, data:{url:'/'}
+          })).catch(() => {});
+          else try { new Notification(title, { body, tag:'mzs-dm-' + message.id }); } catch {}
+        }
+      });
+    } else {
+      channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages', filter: 'collection_id=eq.' + targetGroupId }, payload => {
         if (!alive || !payload?.new) return;
         const message = payload.new;
         setChatMessages(old => old.some(item => item.id === message.id) ? old : [...old, message].slice(-150));
         if (message.sender_id === currentUser.id) return;
         if (!chatOpenRef.current) setChatUnreadCount(old => old + 1);
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          const sender = members.find(member => member.user_id === message.sender_id);
+          const sender = chatDirectoryMembers.find(member => member.user_id === message.sender_id);
           const title = sender?.display_name ? sender.display_name + ' · МЗС' : 'Новое сообщение · МЗС';
           const body = String(message.body || '').slice(0, 140);
-          if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.ready.then(registration => registration.showNotification(title, {
-              body, icon: '/mzs-logo.png?v=8', badge: '/mzs-logo.png?v=8',
-              tag: 'mzs-message-' + message.id, data: { url: '/' }
-            })).catch(() => {});
-          } else {
-            try { new Notification(title, { body, tag: 'mzs-message-' + message.id }); } catch {}
-          }
+          if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(reg => reg.showNotification(title, {
+            body, icon:'/mzs-logo.png?v=8', badge:'/mzs-logo.png?v=8', tag:'mzs-message-' + message.id, data:{url:'/'}
+          })).catch(() => {});
+          else try { new Notification(title, { body, tag:'mzs-message-' + message.id }); } catch {}
         }
-      }).subscribe();
+      });
+    }
+    channel.subscribe();
     return () => { alive = false; supabase.removeChannel(channel); };
-  }, [isDemo, currentUser?.id, collection?.id, members, notify]);
+  }, [showChat, isDemo, currentUser?.id, collection?.id, chatMode, chatTargetGroupId, chatTargetUserId, chatDirectoryMembers, notify]);
+
+  useEffect(() => {
+    if (!showChat || isDemo || !supabase || !availableGroups.length) return undefined;
+    let alive = true;
+    const groupIds = availableGroups.map(group => group.id);
+    supabase.from('members').select('collection_id,user_id,display_name,role').in('collection_id', groupIds)
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) { notify(error.message || 'Не удалось загрузить участников групп'); return; }
+        setChatDirectoryMembers((data || []).map(member => ({ ...member, color_hex: getMemberColor(member.user_id) })));
+      });
+    return () => { alive = false; };
+  }, [showChat, isDemo, availableGroups, notify]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) { applyDemo(readDemoState()); return; }
@@ -1468,6 +1580,8 @@ function App() {
     notify('Ты присоединился к группе!');
     return data;
   }, [currentUser, loadGroup, notify]);
+
+  useEffect(() => { setAllGroupInsights(null); }, [availableGroups]);
 
   const switchGroup = useCallback(async (groupId) => {
     if (!currentUser || groupId === collection?.id) return;
@@ -1592,22 +1706,50 @@ function App() {
           }
         }
       } else if (editingPlace) {
-        const { error } = await supabase.from('restaurant_catalog').update(payload).eq('id', editingPlace.id);
-        if (error) throw error;
-        const nextCustomName = form.customName?.trim() || 'Мак';
-        if (nextCustomName !== (editingPlace.custom_name || 'Мак')) {
-          const { error: nameError } = await supabase.from('collection_places')
-            .update({ custom_name: nextCustomName })
-            .eq('collection_id', collection.id)
-            .eq('restaurant_id', editingPlace.id);
-          if (nameError) {
-            if (/custom_name|schema cache/i.test(nameError.message || '')) {
-              throw new Error('Для изменения названий выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
-            }
-            throw nameError;
-          }
+        // Detach this collection's marker from the shared catalogue row before editing it.
+        const forkPayload = {
+          ...payload,
+          source_id: `${payload.source_id}:collection:${collection.id}:${crypto.randomUUID()}`
+        };
+        const { data: privatePlace, error: forkError } = await supabase
+          .from('restaurant_catalog').insert(forkPayload).select('*').single();
+        if (forkError) throw forkError;
+
+        // Preserve every member's visits and ratings in this collection's fork.
+        const groupVisits = visits.filter(item => item.restaurant_id === editingPlace.id);
+        if (groupVisits.length) {
+          const { error: visitCopyError } = await supabase.from('place_visits').upsert(
+            groupVisits.map(item => ({
+              restaurant_id: privatePlace.id, user_id: item.user_id,
+              visited_on: item.visited_on, note: item.note || ''
+            })), { onConflict: 'restaurant_id,user_id' });
+          if (visitCopyError) throw visitCopyError;
         }
-        setSelectedId(editingPlace.id);
+        const groupRatings = ratings.filter(item => item.restaurant_id === editingPlace.id);
+        if (groupRatings.length) {
+          const { error: ratingCopyError } = await supabase.from('place_ratings').upsert(
+            groupRatings.map(item => ({
+              restaurant_id: privatePlace.id, user_id: item.user_id,
+              room: item.room, location: item.location, food: item.food,
+              vibe: item.vibe, updated_at: new Date().toISOString()
+            })), { onConflict: 'restaurant_id,user_id' });
+          if (ratingCopyError) throw ratingCopyError;
+        }
+        const { data: ownSave, error: saveReadError } = await supabase.from('collection_place_saves')
+          .select('user_id').eq('collection_id', collection.id).eq('restaurant_id', editingPlace.id)
+          .eq('user_id', currentUser.id).maybeSingle();
+        if (!saveReadError && ownSave) {
+          const { error: saveCopyError } = await supabase.from('collection_place_saves').upsert({
+            collection_id: collection.id, restaurant_id: privatePlace.id, user_id: currentUser.id
+          }, { onConflict: 'collection_id,restaurant_id,user_id', ignoreDuplicates: true });
+          if (saveCopyError) throw saveCopyError;
+        }
+        const nextCustomName = form.customName?.trim() || 'Мак';
+        const { error: relinkError } = await supabase.from('collection_places')
+          .update({ restaurant_id: privatePlace.id, custom_name: nextCustomName })
+          .eq('collection_id', collection.id).eq('restaurant_id', editingPlace.id);
+        if (relinkError) throw relinkError;
+        setSelectedId(privatePlace.id);
         await refreshGroup();
       } else {
         const { data: place, error: placeError } = await supabase
@@ -2006,7 +2148,6 @@ function App() {
   }, [pickMode, showAdd, showMobilePlaces, selectedId, cancelMapPick, startMapPick, toggleMapFullscreen]);
 
   if (booting) return <div className="loading-screen redesigned-app">
-    <div className="loading-orbit loading-orbit-one"/><div className="loading-orbit loading-orbit-two"/>
     <div className="loading-mark brand-mark"><FriesMark small /></div>
     <div className="loading-copy"><b>Собираем вашу карту</b><span>Подтягиваем маки и воспоминания</span></div>
     <div className="loading-progress"><i/></div>
@@ -2047,13 +2188,6 @@ function App() {
         }}><PanelLeft size={18}/></button>
       <button className="nav-rail-action nav-rail-add" type="button" title="Добавить мак" aria-label="Добавить мак"
         onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={20}/></button>
-      <button className="nav-rail-action" type="button" title="История активности" aria-label="История активности"
-        onClick={() => { setInsightsTab('activity'); setShowInsights(true); }}><Activity size={18}/></button>
-      <button className="nav-rail-action" type="button" title="Статистика" aria-label="Статистика"
-        onClick={() => { setInsightsTab('stats'); setShowInsights(true); }}><TrendingUp size={18}/></button>
-      <button className="nav-rail-action" type="button" title="Горячие клавиши" aria-label="Горячие клавиши"
-        onClick={() => setShowKeyboardHelp(true)}><CircleHelp size={18}/></button>
-      <div className="nav-rail-spacer"/>
       <button className="nav-rail-action nav-rail-group" type="button"
         title={`Группа: ${collection?.name || 'МЗС'} · Переключить группу`}
         aria-label="Переключить группу"
@@ -2063,6 +2197,18 @@ function App() {
       </button>
       <button className="nav-rail-action nav-rail-invite" type="button" title="Пригласить друга" aria-label="Пригласить друга"
         onClick={() => setShowShare(true)}><Share2 size={18}/></button>
+      <div className="nav-rail-section-divider"/>
+      <button className="nav-rail-action" type="button" title="Сообщения" aria-label="Сообщения"
+        onClick={() => { setChatMode('group'); setChatTargetUserId(null); setShowChat(true); setChatUnreadCount(0); }}>
+        <MessageCircle size={18}/>{chatUnreadCount > 0 && <span className="nav-rail-unread">{chatUnreadCount > 9 ? '9+' : chatUnreadCount}</span>}
+      </button>
+      <button className="nav-rail-action" type="button" title="История активности" aria-label="История активности"
+        onClick={() => { setInsightsTab('activity'); setShowInsights(true); }}><Activity size={18}/></button>
+      <button className="nav-rail-action" type="button" title="Статистика" aria-label="Статистика"
+        onClick={() => { setInsightsTab('stats'); setShowInsights(true); }}><TrendingUp size={18}/></button>
+      <div className="nav-rail-spacer"/>
+      <button className="nav-rail-action nav-rail-hotkeys" type="button" title="Горячие клавиши" aria-label="Горячие клавиши"
+        onClick={() => setShowKeyboardHelp(true)}><CircleHelp size={18}/></button>
     </aside>
 
     <main className={cx('main-grid', !(sidebarPinned || sidebarHoverOpen) && 'sidebar-collapsed')}>
@@ -2083,10 +2229,7 @@ function App() {
             <span className="pair-person-copy"><b>{activeMember?.display_name || 'Ты'}</b><small>{mineCount} {mineCount === 1 ? 'мак' : 'маков'}</small></span>
             <span className="pair-status-dot mine" style={{ backgroundColor: currentUserColor }} />
           </div>
-          {friendMember ? <button type="button" className="pair-chat-button" title="Открыть чат группы" aria-label="Открыть чат группы"
-            onClick={() => { setShowChat(true); setChatUnreadCount(0); }}>
-            <MessageCircle size={17}/>{chatUnreadCount > 0 && <span className="pair-chat-unread">{chatUnreadCount > 9 ? '9+' : chatUnreadCount}</span>}
-          </button> : <span className="pair-panel-divider" />}
+          <span className="pair-panel-divider" />}
           {friendMember ? <div className="pair-person">
             <ProfileAvatar member={friendMember} className="pair-person-avatar" role="friend" fallback="Друг" />
             <span className="pair-person-copy"><b>{friendMember.display_name || 'Друг'}</b><small>{friendCount} {friendCount === 1 ? 'мак' : 'маков'}</small></span>
@@ -2158,10 +2301,14 @@ function App() {
     </main>
     </div>
 
-    {showChat && <GroupChatModal collection={collection} members={members} currentUserId={activeUser?.id}
+    {showChat && <GroupChatModal collection={collection} currentUserId={activeUser?.id}
       messages={chatMessages} ready={chatSchemaReady} busy={chatBusy} isDemo={isDemo}
       notificationPermission={notificationPermission} onSend={sendGroupMessage}
-      onEnableNotifications={enableBrowserNotifications} onClose={() => setShowChat(false)} />}
+      onEnableNotifications={enableBrowserNotifications} onClose={() => setShowChat(false)}
+      mode={chatMode} onModeChange={mode => { setChatMode(mode); setChatTargetUserId(null); if (mode === 'all') setChatTargetGroupId(collection?.id || null); }}
+      groups={availableGroups} groupMembers={chatDirectoryMembers.length ? chatDirectoryMembers : members.map(member => ({ ...member, collection_id: collection?.id }))}
+      targetGroupId={chatTargetGroupId || collection?.id} onSelectGroup={id => setChatTargetGroupId(id)}
+      targetUserId={chatTargetUserId} onSelectUser={id => setChatTargetUserId(id)} />}
     {showKeyboardHelp && <KeyboardShortcutsModal onClose={() => setShowKeyboardHelp(false)} />}
     {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => { setShowAdd(false); setEditingPlace(null); }}
       onPick={startMapPick} onSave={handleAddPlace} />}
@@ -2172,7 +2319,9 @@ function App() {
       onClose={() => setShowShare(false)} onCopy={handleCopyInvite} />}
     {showInsights && <InsightsModal initialTab={insightsTab} collection={collection} restaurants={restaurants}
       visits={visits} ratings={ratings} members={members} currentUserId={activeUser?.id}
-      events={activityEvents} activityReady={activitySchemaReady} onClose={() => setShowInsights(false)} />}
+      events={activityEvents} activityReady={activitySchemaReady}
+      allGroupInsights={allGroupInsights} allGroupInsightsLoading={allGroupInsightsLoading}
+      onLoadAllGroupInsights={loadAllGroupInsights} onClose={() => setShowInsights(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember} avatarSchemaReady={avatarSchemaReady} isDemo={isDemo}
       onSaveAvatar={saveProfileAvatar} onRemoveAvatar={removeProfileAvatar}
       onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)} />}

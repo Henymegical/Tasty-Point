@@ -4193,3 +4193,81 @@ body { color-scheme: dark; background: #0b0d12; }
     animation: none !important; transition: none !important;
   }
 }
+
+
+/* Navigation hierarchy: group actions stay above the section divider. */
+.redesigned-app .nav-rail-section-divider {
+  width: 25px; height: 1px; flex: 0 0 1px; margin: 7px auto;
+  background: linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent);
+}
+.redesigned-app .nav-rail-unread {
+  position:absolute; top:1px; right:0; min-width:15px; height:15px;
+  display:grid; place-items:center; padding:0 3px; border-radius:99px;
+  background:#ed786d; color:#1b1719; border:1.5px solid #171c26;
+  font-size:8px; font-weight:850;
+}
+.redesigned-app .nav-rail-hotkeys { display:grid; }
+.redesigned-app .stats-member-picker { gap:5px; }
+.redesigned-app .stats-member-choice {
+  min-width:0 !important; width:64px; flex:0 0 64px;
+  padding:7px 5px !important; gap:5px; border-radius:11px;
+}
+.redesigned-app .stats-member-choice .insight-member-avatar { width:34px !important; height:34px !important; }
+.redesigned-app .loading-screen .loading-orbit { display:none !important; }
+
+.redesigned-app .insights-scope-switch {
+  display:flex; gap:4px; padding:4px; margin:0 0 12px;
+  border:1px solid rgba(255,255,255,.07); border-radius:12px;
+  background:rgba(255,255,255,.025);
+}
+.redesigned-app .insights-scope-switch button {
+  flex:1; min-height:31px; border:0; border-radius:8px;
+  background:transparent; color:#8994a4; font-size:10px; font-weight:700;
+}
+.redesigned-app .insights-scope-switch button.active {
+  background:rgba(230,105,91,.13); color:#f0a096;
+  box-shadow:inset 0 0 0 1px rgba(230,105,91,.2);
+}
+.redesigned-app .activity-group-label { color:#e1a094 !important; font-weight:700; }
+
+.redesigned-app .chat-section-tabs {
+  display:flex; gap:4px; padding:4px; border-radius:12px;
+  background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.07);
+}
+.redesigned-app .chat-section-tabs button {
+  flex:1; min-width:0; padding:8px 6px; border:0; border-radius:8px;
+  background:transparent; color:#929dad; font-size:10px; font-weight:700;
+}
+.redesigned-app .chat-section-tabs button.active {
+  color:#f0a096; background:rgba(230,105,91,.13);
+  box-shadow:inset 0 0 0 1px rgba(230,105,91,.18);
+}
+.redesigned-app .chat-target-list {
+  display:flex; gap:6px; max-width:100%; overflow:auto; padding:3px 1px;
+  scrollbar-width:thin;
+}
+.redesigned-app .chat-target-list > button {
+  display:flex; align-items:center; gap:7px; flex:0 0 auto;
+  max-width:230px; padding:7px 10px; border:1px solid rgba(255,255,255,.08);
+  border-radius:10px; background:rgba(255,255,255,.025); color:#aab3c0;
+  font-size:10px; text-align:left;
+}
+.redesigned-app .chat-target-list > button.active {
+  border-color:rgba(230,105,91,.32); background:rgba(230,105,91,.1); color:#f1b0a6;
+}
+.redesigned-app .chat-people-list > button { min-width:170px; }
+.redesigned-app .chat-people-list > button > span:last-child { display:grid; gap:2px; }
+.redesigned-app .chat-people-list small { color:#8490a1; font-size:8px; }
+.redesigned-app .chat-directory-avatar { width:27px; height:27px; flex:0 0 27px; }
+.redesigned-app .chat-list-empty { padding:10px; color:#8994a4; font-size:10px; }
+
+@media (max-width:760px) {
+  .redesigned-app .nav-rail-hotkeys { display:none !important; }
+  .redesigned-app .nav-rail-section-divider {
+    height:25px; width:1px; flex:0 0 1px; margin:0 3px;
+    background:linear-gradient(180deg,transparent,rgba(255,255,255,.2),transparent);
+  }
+  .redesigned-app .nav-rail { gap:3px; }
+  .redesigned-app .stats-member-choice { width:56px; flex-basis:56px; }
+  .redesigned-app .chat-section-tabs button { font-size:9px; padding:7px 4px; }
+}

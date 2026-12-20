@@ -1,4 +1,4 @@
-const CACHE_NAME = 'our-macs-shell-v5';
+const CACHE_NAME = 'our-macs-shell-v6';
 const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=8', '/manifest.webmanifest'];
 
 self.addEventListener('install', event => {

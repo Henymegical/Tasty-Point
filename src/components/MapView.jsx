@@ -615,7 +615,7 @@ export default function MapView({
             data,
             cluster: true,
             clusterRadius: 48,
-            clusterMaxZoom: 12,
+            clusterMaxZoom: 8,
             clusterProperties: {
               mineCount: ['+', ['get', 'mineCount']],
               friendCount: ['+', ['get', 'friendCount']],
@@ -691,7 +691,7 @@ export default function MapView({
           if (map.getLayer(layer)) map.setLayoutProperty(layer, 'visibility', pickMode ? 'none' : 'visible');
         });
         if (map.getLayer(PLACE_UNCLUSTERED_LAYER)) {
-          map.setLayoutProperty(PLACE_UNCLUSTERED_LAYER, 'visibility', pickMode || zoom > 12.25 ? 'none' : 'visible');
+          map.setLayoutProperty(PLACE_UNCLUSTERED_LAYER, 'visibility', pickMode || zoom > 9.25 ? 'none' : 'visible');
         }
       } catch {
         // Wait for MapLibre to finish applying its style.
@@ -732,7 +732,7 @@ export default function MapView({
     placeMarkersRef.current.forEach(marker => marker.remove());
     placeMarkersRef.current = [];
 
-    if (zoom <= 12.25) return undefined;
+    if (zoom <= 9.25) return undefined;
     const visible = (visibleRestaurants || restaurants).filter(place =>
       place.lat != null && place.lng != null
     );
