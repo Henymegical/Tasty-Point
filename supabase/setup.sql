@@ -1211,9 +1211,13 @@ BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.user_profiles (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  display_name text,
   avatar_path text,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.user_profiles
+  ADD COLUMN IF NOT EXISTS display_name text;
 
 ALTER TABLE public.user_profiles ENABLE ROW LEVEL SECURITY;
 
@@ -1412,9 +1416,17 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $function$
 BEGIN
-  INSERT INTO public.user_profiles (user_id, color_hex)
-  VALUES (NEW.id, public.mzs_default_member_color(NEW.id))
-  ON CONFLICT (user_id) DO NOTHING;
+  INSERT INTO public.user_profiles (user_id, color_hex, display_name)
+  VALUES (
+    NEW.id,
+    public.mzs_default_member_color(NEW.id),
+    NULLIF(BTRIM(NEW.raw_user_meta_data->>'display_name'), '')
+  )
+  ON CONFLICT (user_id) DO UPDATE
+  SET display_name = COALESCE(
+    NULLIF(public.user_profiles.display_name, ''),
+    EXCLUDED.display_name
+  );
   RETURN NEW;
 END;
 $function$;

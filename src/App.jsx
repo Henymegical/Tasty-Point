@@ -216,6 +216,7 @@ function AuthScreen() {
   const [isSignup, setIsSignup] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [accountName, setAccountName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -233,8 +234,14 @@ function AuthScreen() {
     event.preventDefault(); setError(''); setMessage(''); setBusy(true);
     try {
       if (isSignup) {
+        const displayName = accountName.trim().replace(/\s+/g, ' ').slice(0, 24);
+        if (!displayName) throw new Error('Введи имя, которое будет видно в группах.');
         if (avatarData) localStorage.setItem(AVATAR_PENDING_KEY, JSON.stringify({ email: email.trim().toLowerCase(), data: avatarData }));
-        const { data, error: authError } = await supabase.auth.signUp({ email: email.trim(), password });
+        const { data, error: authError } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { display_name: displayName } }
+        });
         if (authError) throw authError;
         if (data.session && avatarData) {
           try {
@@ -275,6 +282,11 @@ function AuthScreen() {
         <h2>{isSignup ? 'Создать аккаунт' : 'С возвращением'}</h2>
         <p className="muted">{isSignup ? 'Создай аккаунт, открой свою первую группу и пригласи одного человека.' : 'Войдите, чтобы продолжить отмечать ваши места.'}</p>
         <form onSubmit={submit} className="auth-fields">
+          {isSignup && <label>Как тебя называть
+            <input type="text" autoComplete="nickname" required maxLength={24}
+              placeholder="Например, Егор" value={accountName}
+              onChange={event => setAccountName(event.target.value)} />
+          </label>}
           <label>Электронная почта<input type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} /></label>
           <label>Пароль<input type="password" autoComplete={isSignup ? 'new-password' : 'current-password'} required minLength={6} placeholder="Не менее 6 символов" value={password} onChange={e => setPassword(e.target.value)} /></label>
           {isSignup && <div className="signup-avatar-field">
@@ -306,8 +318,9 @@ function FriesMark({ small = false }) {
 function GroupSetup({ user, onCreate, onJoin, onSignOut }) {
   const [tab, setTab] = useState('create');
   const [name, setName] = useState('МЗС');
-  const [displayName, setDisplayName] = useState(user?.email?.split('@')[0] || 'Я');
   const [code, setCode] = useState('');
+  const displayName = String(user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Я')
+    .trim().replace(/\s+/g, ' ').slice(0, 24);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -315,8 +328,8 @@ function GroupSetup({ user, onCreate, onJoin, onSignOut }) {
   async function run() {
     setBusy(true); setError(''); setInfo('');
     try {
-      if (tab === 'create') await onCreate(name.trim() || 'МЗС', displayName.trim() || 'Я');
-      else await onJoin(code.trim().toUpperCase(), displayName.trim() || 'Друг');
+      if (tab === 'create') await onCreate(name.trim() || 'МЗС', displayName);
+      else await onJoin(code.trim().toUpperCase(), displayName);
     } catch (err) { setError(err.message || 'Не получилось выполнить действие.'); }
     finally { setBusy(false); }
   }
@@ -327,13 +340,12 @@ function GroupSetup({ user, onCreate, onJoin, onSignOut }) {
       <div className="setup-icon"><Users size={23} /></div>
       <div className="form-kicker">ПОЧТИ ГОТОВО</div>
       <h1>Соберём вашу<br /><em>общую коллекцию</em></h1>
-      <p className="muted">Каждая группа — это ты и ещё один человек. Создай свою или вступи по коду.</p>
+      <p className="muted">Имя «{displayName}» уже сохранено в аккаунте. Создай свою группу или вступи по коду.</p>
       <div className="segmented">
         <button className={tab === 'create' ? 'active' : ''} onClick={() => { setTab('create'); setError(''); }}>Создать новую</button>
         <button className={tab === 'join' ? 'active' : ''} onClick={() => { setTab('join'); setError(''); }}>Ввести код</button>
       </div>
       <div className="setup-fields">
-        <label>Как тебя называть<input value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="Например, Егор" maxLength={24} /></label>
         {tab === 'create' ? <label>Название коллекции<input value={name} onChange={e => setName(e.target.value)} maxLength={40} /></label> : <label>Код приглашения друга<input className="invite-input" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="Например, 8F2KQ9" maxLength={10} /></label>}
         {error && <div className="form-error">{error}</div>}
         {info && <div className="form-success">{info}</div>}
@@ -1302,8 +1314,14 @@ function App() {
     let hasProfileColors = true;
     if (profileUserIds.length) {
       let profileResult = await supabase.from('user_profiles')
-        .select('user_id, avatar_path, updated_at, color_hex').in('user_id', profileUserIds);
-      // Keep older installs working until the v11 color migration is applied.
+        .select('user_id, avatar_path, updated_at, color_hex, display_name').in('user_id', profileUserIds);
+      let profileNameAvailable = true;
+      if (profileResult.error && /display_name/i.test(profileResult.error.message || '')) {
+        profileNameAvailable = false;
+        profileResult = await supabase.from('user_profiles')
+          .select('user_id, avatar_path, updated_at, color_hex').in('user_id', profileUserIds);
+      }
+      // Older installs can still load avatars/colors until the corresponding migrations are applied.
       if (profileResult.error && /color_hex/i.test(profileResult.error.message || '')) {
         hasProfileColors = false;
         profileResult = await supabase.from('user_profiles')
@@ -1314,7 +1332,10 @@ function App() {
         setColorSchemaReady(false);
         if (!isMissingAvatarSchema(profileResult.error)) throw profileResult.error;
       } else {
-        profileRows = profileResult.data || [];
+        profileRows = (profileResult.data || []).map(profile => ({
+          ...profile,
+          display_name: profileNameAvailable ? profile.display_name : null
+        }));
         setAvatarSchemaReady(true);
         setColorSchemaReady(hasProfileColors);
       }
@@ -1342,6 +1363,7 @@ function App() {
       const profile = profileByUser.get(member.user_id);
       return {
         ...member,
+        display_name: profile?.display_name?.trim() || member.display_name,
         avatar_path: profile?.avatar_path || null,
         avatar_updated_at: profile?.updated_at || null,
         color_hex: profile?.color_hex || getMemberColor(member.user_id),
@@ -1774,7 +1796,7 @@ function App() {
     const { error } = await supabase.rpc('update_my_display_name', { p_display_name: displayName });
     if (error) {
       if (/update_my_display_name|schema cache|could not find the function/i.test(error.message || '')) {
-        throw new Error('Для изменения имени выполни supabase/migrate-v16.sql в Supabase SQL Editor.');
+        throw new Error('Для изменения имени выполни supabase/migrate-v17.sql в Supabase SQL Editor.');
       }
       throw error;
     }

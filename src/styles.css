@@ -3334,11 +3334,9 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app.is-picking .main-grid { width: 100%; }
 .redesigned-app.is-picking .sidebar { display: none !important; }
 
-/* MapLibre positions the marker root itself. Only the inner content may be relative. */
-.mzs-map-marker {
-  position: absolute !important;
-  overflow: visible !important;
-}
+/* The MapLibre root is a separate wrapper; the visible pin is its centered child. */
+.mzs-map-marker-root { overflow: visible !important; }
+.mzs-map-marker { position: relative !important; overflow: visible !important; }
 .mzs-map-marker-content {
   position: relative;
   display: grid;
@@ -4588,12 +4586,18 @@ body { color-scheme: dark; background: #0b0d12; }
   }
 }
 
-/* MapLibre owns the marker transform; keep every pin root absolutely positioned. */
-.maplibregl-marker.mzs-map-marker {
+/* Explicit MapLibre wrapper. The avatar button remains a normal child element. */
+.maplibregl-marker.mzs-map-marker-root {
   position: absolute !important;
-  display: grid !important;
+  display: block !important;
   visibility: visible !important;
   opacity: 1 !important;
   pointer-events: auto !important;
   z-index: 5;
+}
+.mzs-map-marker-root > .mzs-map-marker {
+  display: grid !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
 }

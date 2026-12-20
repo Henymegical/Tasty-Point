@@ -64,11 +64,16 @@ function ratingAverageForPlace(place, ratings) {
 }
 
 function makePlaceMarker(place, status, active, onSelect, members, visits, ratings, currentUserId, map) {
+  // MapLibre controls the outer node's absolute positioning and transform.
+  // Keep the visible pin as a child so app CSS cannot override MapLibre's marker root.
+  const markerRoot = document.createElement('div');
+  markerRoot.className = 'mzs-map-marker-root';
   const element = document.createElement('button');
   element.type = 'button';
   element.className = 'mzs-map-marker ' + status + (active ? ' active' : '');
   element.setAttribute('aria-label', place.custom_name || 'Мак');
   element.title = place.custom_name || 'Мак';
+  markerRoot.appendChild(element);
 
   const content = document.createElement('span');
   content.className = 'mzs-map-marker-content';
@@ -133,7 +138,7 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
     element.addEventListener('focus', () => popup.addTo(map));
     element.addEventListener('blur', () => popup.remove());
   }
-  return new MapLibreMarker({ element, anchor: 'center' }).setLngLat(lngLat);
+  return new MapLibreMarker({ element: markerRoot, anchor: 'center' }).setLngLat(lngLat);
 }
 
 function makeCurrentLocationMarker(location) {
@@ -598,12 +603,8 @@ export default function MapView({
       const marker = makePlaceMarker(place, status, selectedId === place.id,
         id => onSelectRef.current(id), members, visits, ratings || [], currentUserId, map);
       const element = marker.getElement();
-      // MapLibre positions the marker root with translate() and requires an absolute root.
-      // Keep this inline so later theme rules cannot switch it to relative positioning.
-      element.style.position = 'absolute';
-      element.style.top = '0px';
-      element.style.left = '0px';
-      element.style.display = 'grid';
+      // Keep MapLibre's own marker root visible; leave its position/top/left/transform untouched.
+      element.style.display = 'block';
       element.style.visibility = 'visible';
       element.style.opacity = '1';
       element.style.pointerEvents = 'auto';
@@ -617,9 +618,13 @@ export default function MapView({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !collectionId || fittedCollectionRef.current === collectionId) return;
-    const points = (restaurants || []).filter(place =>
-      Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng))
-    );
+    const points = (restaurants || []).filter(place => {
+      if (place.lat == null || place.lng == null || place.lat === '' || place.lng === '') return false;
+      const lat = Number(place.lat);
+      const lng = Number(place.lng);
+      return Number.isFinite(lat) && Math.abs(lat) <= 90 &&
+        Number.isFinite(lng) && Math.abs(lng) <= 180;
+    });
     if (!points.length) return;
 
     fittedCollectionRef.current = collectionId;
