@@ -8176,3 +8176,20 @@ body { color-scheme: dark; background: #0b0d12; }
   -webkit-mask-image:none;
   mask-image:none;
 }
+
+
+/* v41: use the whole photo half for a continuous centre-to-edge blend.
+   This overlays the photo; it never clips or resizes the underlying image. */
+.redesigned-app .rating-person-photo-background::after {
+  inset:0;
+  background:linear-gradient(90deg,
+    #191e28 0%,
+    rgba(25,30,40,.97) 12%,
+    rgba(25,30,40,.90) 26%,
+    rgba(25,30,40,.79) 40%,
+    rgba(25,30,40,.63) 54%,
+    rgba(25,30,40,.45) 68%,
+    rgba(25,30,40,.27) 82%,
+    rgba(25,30,40,.11) 94%,
+    rgba(25,30,40,0) 100%);
+}
