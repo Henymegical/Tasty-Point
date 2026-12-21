@@ -33,7 +33,6 @@ export default async function handler(req, res) {
       directMessages,
       activity,
       placeImages,
-      sessions,
       savedPlaces
     ] = await Promise.all([
       readAuthUsers(),
@@ -54,7 +53,7 @@ export default async function handler(req, res) {
       readAdminRows('members', 'collection_id,user_id,display_name,role,joined_at', warnings),
       readAdminRows('group_messages', 'id,collection_id,sender_id,created_at', warnings),
       readAdminRows('direct_messages', 'id,sender_id,recipient_id,created_at', warnings),
-      readAdminRows('collection_activity', 'id,collection_id,actor_id,event_type,restaurant_id,created_at', warnings),
+      readAdminRows('collection_activity', 'id,collection_id,actor_id,event_type,restaurant_id,place_name,location_snapshot,created_at', warnings, ['id,collection_id,actor_id,event_type,restaurant_id,created_at']),
       readAdminRows('place_card_images', 'restaurant_id,user_id,byte_size,updated_at', warnings),
       readAdminRows('app_usage_sessions', 'user_id,session_key,started_at,last_seen_at,active_seconds', warnings),
       readAdminRows('collection_place_saves', 'collection_id,restaurant_id,user_id,created_at', warnings)
@@ -80,7 +79,10 @@ export default async function handler(req, res) {
     const groupCounts = countBy(memberships, 'user_id');
     const messageCounts = new Map();
     for (const message of groupMessages) messageCounts.set(message.sender_id, (messageCounts.get(message.sender_id) || 0) + 1);
-    for (const message of directMessages) messageCounts.set(message.sender_id, (messageCounts.get(message.sender_id) || 0) + 1);
+    for (const message of directMessages) {
+      messageCounts.set(message.sender_id, (messageCounts.get(message.sender_id) || 0) + 1);
+      messageCounts.set(message.recipient_id, (messageCounts.get(message.recipient_id) || 0) + 1);
+    }
 
     const sessionStats = new Map();
     for (const row of sessions) {
@@ -122,6 +124,20 @@ export default async function handler(req, res) {
     const active7d = new Set(sessions.filter(row => now - Date.parse(row.last_seen_at || '') <= 604800000).map(row => row.user_id));
     const visitedPlaces = new Set(visits.map(row => row.restaurant_id));
     const usersWhoVisited = new Set(visits.map(row => row.user_id));
+    const userNames = new Map(userRows.map(user => [user.user_id, user.display_name]));
+    const placeNames = new Map(places.map(place => [place.id, place.name]));
+    const groupNames = new Map(collections.map(group => [group.id, group.name]));
+    const recentActivity = [...activity]
+      .sort((a, b) => Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0))
+      .slice(0, 40)
+      .map(event => ({
+        id: event.id,
+        event_type: event.event_type,
+        actor_name: userNames.get(event.actor_id) || 'Участник',
+        place_name: event.restaurant_id ? placeNames.get(event.restaurant_id) || event.place_name : event.place_name,
+        group_name: groupNames.get(event.collection_id) || '',
+        created_at: event.created_at
+      }));
 
     return res.status(200).json({
       generated_at: new Date().toISOString(),
@@ -129,6 +145,7 @@ export default async function handler(req, res) {
       places,
       visits: visits.map(row => ({ ...row, visit_count: Number(row.visit_count) || 1 })),
       ratings,
+      recent_activity: recentActivity,
       groups: collections.map(group => ({
         ...group,
         members_count: memberships.filter(member => member.collection_id === group.id).length,
