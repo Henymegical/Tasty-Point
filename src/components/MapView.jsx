@@ -16,7 +16,7 @@ function candidateKeyFor(place) {
 }
 
 function displayCandidateName(name) {
-  return !name || /вкусно\s*(?:[—–-]\s*)?и\s*точка/i.test(name) ? 'Мака' : name;
+  return !name || /вкусно\s*(?:[—–-]\s*)?и\s*точка/i.test(name) ? 'Мак' : name;
 }
 
 function addressDetailScore(value) {
@@ -188,8 +188,6 @@ export default function MapView({
   const fittedCollectionRef = useRef(null);
   const candidateByKeyRef = useRef(new Map());
   const onCandidateSelectRef = useRef(null);
-  const onCandidateAddRef = useRef(null);
-  const selectedCandidatePopupRef = useRef(null);
   const userLocationMarkerRef = useRef(null);
   const pickModeRef = useRef(pickMode);
   const onPickRef = useRef(onPick);
@@ -475,7 +473,7 @@ export default function MapView({
     }
     onPick({
       ...selected,
-      name: selected.name || 'Мака',
+      name: selected.name || 'Мак',
       source: selected.source || (selected.osm_id ? 'osm' : 'manual'),
       source_id: selected.source_id || (selected.osm_id
         ? `${selected.osm_type || 'node'}:${selected.osm_id}`
@@ -484,7 +482,7 @@ export default function MapView({
   }, [onPick]);
 
   const handleMapPick = useCallback(point => {
-    completePick({ ...point, name: 'Мака', source: 'manual' });
+    completePick({ ...point, name: 'Мак', source: 'manual' });
   }, [completePick]);
 
   const findOsmRestaurants = useCallback(async () => {
@@ -715,8 +713,7 @@ export default function MapView({
 
   useEffect(() => {
     onCandidateSelectRef.current = focusOsmPlace;
-    onCandidateAddRef.current = addOsmPlace;
-  }, [focusOsmPlace, addOsmPlace]);
+  }, [focusOsmPlace]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -802,59 +799,30 @@ export default function MapView({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !pickMode || !selectedCandidateKey) {
-      selectedCandidatePopupRef.current?.remove();
-      selectedCandidatePopupRef.current = null;
-      return undefined;
-    }
+    if (!map || !mapReady || !pickMode || !selectedCandidateKey) return undefined;
 
     const place = candidateByKeyRef.current.get(selectedCandidateKey)
       || osmCandidates.find(candidate => candidateKeyFor(candidate) === selectedCandidateKey);
-    if (!place || existingKeys.has(`osm:${selectedCandidateKey}`)) {
-      selectedCandidatePopupRef.current?.remove();
-      selectedCandidatePopupRef.current = null;
-      return undefined;
-    }
+    if (!place) return undefined;
 
-    const card = document.createElement('div');
-    card.className = 'mzs-osm-candidate-card';
+    // Keep the selected candidate aligned with the saved-place active marker:
+    // a slightly larger coral core with a soft repeating pulse around it.
+    const markerElement = document.createElement('div');
+    markerElement.className = 'mzs-osm-candidate-selected-marker';
+    markerElement.setAttribute('aria-hidden', 'true');
 
-    const title = document.createElement('b');
-    title.className = 'mzs-osm-candidate-title';
-    title.textContent = displayCandidateName(place.name);
+    const core = document.createElement('span');
+    core.className = 'mzs-osm-candidate-selected-core';
+    markerElement.appendChild(core);
 
-    const address = document.createElement('span');
-    address.className = 'mzs-osm-candidate-address';
-    address.textContent = [place.address, place.city, place.region].filter(Boolean).join(' · ')
-      || 'Адрес уточняется по карте';
+    const marker = new MapLibreMarker({ element: markerElement, anchor: 'center' })
+      .setLngLat([Number(place.lng), Number(place.lat)])
+      .addTo(map);
+    marker.getElement().style.zIndex = '30';
+    marker.getElement().style.pointerEvents = 'none';
 
-    const addButton = document.createElement('button');
-    addButton.type = 'button';
-    addButton.className = 'mzs-osm-candidate-add';
-    addButton.textContent = 'Добавить мак';
-    addButton.setAttribute('aria-label', `Добавить ${displayCandidateName(place.name)}`);
-    addButton.addEventListener('click', event => {
-      event.preventDefault();
-      event.stopPropagation();
-      onCandidateAddRef.current?.(place);
-    });
-
-    card.append(title, address, addButton);
-    const popup = new MapLibrePopup({
-      closeButton: true,
-      closeOnClick: false,
-      offset: 22,
-      maxWidth: '260px',
-      className: 'mzs-osm-candidate-popup'
-    }).setLngLat([Number(place.lng), Number(place.lat)]).setDOMContent(card).addTo(map);
-
-    selectedCandidatePopupRef.current?.remove();
-    selectedCandidatePopupRef.current = popup;
-    return () => {
-      popup.remove();
-      if (selectedCandidatePopupRef.current === popup) selectedCandidatePopupRef.current = null;
-    };
-  }, [mapReady, pickMode, selectedCandidateKey, osmCandidates, existingKeys]);
+    return () => marker.remove();
+  }, [mapReady, pickMode, selectedCandidateKey, osmCandidates]);
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'} ref={shellRef}>
     <div className="maplibre-host" ref={containerRef} />
