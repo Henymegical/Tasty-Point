@@ -8520,3 +8520,42 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .restaurant-row-visits { font-size: 8px; }
   .redesigned-app .restaurant-row-visits svg { width: 9px; height: 9px; }
 }
+
+
+/* v54: keep the place-card micro-header pinned while its content scrolls. */
+.redesigned-app .detail-overlay .place-detail .detail-topline {
+  position: sticky;
+  top: -17px;
+  z-index: 6;
+  margin: -17px -17px 10px;
+  padding: 8px 17px;
+  min-height: 48px;
+  box-sizing: border-box;
+  background: linear-gradient(135deg, rgba(38,45,59,.98), rgba(14,18,27,.98));
+  border-bottom: 1px solid rgba(213,226,246,.12);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  backdrop-filter: blur(24px) saturate(155%);
+}
+.redesigned-app .detail-overlay .detail-tag {
+  color: #f1a097 !important;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .01em;
+}
+.redesigned-app .detail-overlay .detail-topline .icon-button {
+  width: 34px;
+  height: 34px;
+}
+@media (max-width: 760px) {
+  .redesigned-app .detail-overlay .place-detail .detail-topline {
+    top: -17px;
+    margin: -17px -16px 10px;
+    padding: 8px 16px;
+  }
+  .redesigned-app .detail-sheet-handle {
+    width: 44px !important;
+    height: 20px !important;
+    top: 0 !important;
+    z-index: 4 !important;
+  }
+}
