@@ -9,6 +9,7 @@ import {
   Users, X, LoaderCircle, Maximize2, Minimize2
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
+import AdminPanel from './components/AdminPanel.jsx';
 import { formatActivity } from '../lib/activity-format.js';
 import {
   DEMO_STORAGE_KEY, formatDate, getOsmUrl, isSupabaseConfigured, readDemoState,
@@ -500,6 +501,28 @@ function AuthScreen() {
     finally { event.target.value = ''; }
   }
 
+  async function requestPasswordReset() {
+    setError('');
+    setMessage('');
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail) {
+      setError('Сначала введи почту, на которую зарегистрирован аккаунт.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo: window.location.origin + '/?resetPassword=1'
+      });
+      if (resetError) throw resetError;
+      setMessage('Если аккаунт с этой почтой существует, письмо со ссылкой для сброса пароля отправлено.');
+    } catch (resetError) {
+      setError(resetError.message || 'Не удалось отправить письмо для сброса пароля.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event) {
     event.preventDefault(); setError(''); setMessage(''); setBusy(true);
     try {
@@ -559,6 +582,7 @@ function AuthScreen() {
           </label>}
           <label>Электронная почта<input type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} /></label>
           <label>Пароль<input type="password" autoComplete={isSignup ? 'new-password' : 'current-password'} required minLength={6} placeholder="Не менее 6 символов" value={password} onChange={e => setPassword(e.target.value)} /></label>
+          {!isSignup && <div className="auth-forgot-row"><button type="button" onClick={requestPasswordReset} disabled={busy}>Забыл пароль?</button></div>}
           {isSignup && <div className="signup-avatar-field">
             <div className="signup-avatar-copy"><b>Фото профиля</b><small>Необязательно. Его можно добавить позже в настройках.</small></div>
             <div className="signup-avatar-controls">
@@ -574,11 +598,65 @@ function AuthScreen() {
           <button className="button primary full" disabled={busy}>{busy ? 'Подожди…' : isSignup ? 'Создать аккаунт' : 'Войти'} <ArrowRight size={17} /></button>
         </form>
         <div className="auth-switch">{isSignup ? 'Уже есть аккаунт?' : 'Впервые здесь?'} <button onClick={() => { setIsSignup(!isSignup); setError(''); setMessage(''); if (isSignup) setAvatarData(''); }}>{isSignup ? 'Войти' : 'Создать аккаунт'}</button></div>
-        <div className="auth-security"><ShieldCheck size={15} /> Данные доступны только участникам вашей коллекции</div>
+        <div className="auth-security"><ShieldCheck size={15} /> Данные коллекции доступны её участникам и техническому администратору сервиса.</div>
       </div>
     </div>
   </div>;
 }
+
+function PasswordRecoveryScreen({ hasSession }) {
+  const [password, setPassword] = useState('');
+  const [passwordAgain, setPasswordAgain] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setError('');
+    if (password.length < 6) { setError('Пароль должен содержать не менее 6 символов.'); return; }
+    if (password !== passwordAgain) { setError('Пароли не совпадают.'); return; }
+    setBusy(true);
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError) throw updateError;
+      setDone(true);
+    } catch (updateError) {
+      setError(updateError.message || 'Не удалось обновить пароль. Запроси новую ссылку.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function returnToApp() {
+    window.location.replace(window.location.pathname);
+  }
+
+  return <div className="auth-screen">
+    <div className="auth-form-side" style={{ gridColumn: '1 / -1' }}>
+      <div className="auth-form-wrap">
+        <div className="mobile-auth-logo"><FriesMark /><b>Мака за строчество</b></div>
+        <div className="form-kicker">ВОССТАНОВЛЕНИЕ ДОСТУПА</div>
+        <h2>{done ? 'Пароль обновлён' : 'Новый пароль'}</h2>
+        <p className="muted">{done
+          ? 'Теперь можно войти в аккаунт с новым паролем.'
+          : 'Придумай новый пароль для своего аккаунта.'}</p>
+        {!hasSession && !done
+          ? <div className="form-error">Ссылка недействительна или устарела. Вернись ко входу и запроси новое письмо.</div>
+          : done
+            ? <div className="auth-recovery-actions"><div className="form-success">Пароль успешно изменён.</div><button className="button primary full" type="button" onClick={returnToApp}>Продолжить <ArrowRight size={17} /></button></div>
+            : <form className="auth-fields" onSubmit={submit}>
+              <label>Новый пароль<input type="password" autoComplete="new-password" minLength={6} required value={password} onChange={event => setPassword(event.target.value)} placeholder="Не менее 6 символов" /></label>
+              <label>Повтори новый пароль<input type="password" autoComplete="new-password" minLength={6} required value={passwordAgain} onChange={event => setPasswordAgain(event.target.value)} placeholder="Ещё раз" /></label>
+              {error && <div className="form-error">{error}</div>}
+              <button className="button primary full" type="submit" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить новый пароль'} <ArrowRight size={17} /></button>
+            </form>}
+        {!done && <div className="auth-switch"><button type="button" onClick={returnToApp}>Вернуться ко входу</button></div>}
+      </div>
+    </div>
+  </div>;
+}
+
 function FriesMark({ small = false }) {
   return <div className={cx('fries-mark mzs-mark', small && 'small')} aria-label="МЗС">
     <img src="/mzs-logo.png?v=8" alt="" draggable="false" />
