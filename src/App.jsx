@@ -1085,7 +1085,7 @@ function PlaceDetails({
   };
   return <div className="place-detail">
     <div className="detail-topline">
-      <span className="detail-tag"><Store size={13}/> МАК НА КАРТЕ</span>
+      <span className="detail-tag"><Store size={13}/> Мак на карте</span>
       <div className="detail-actions">
         <button className="icon-button" title="Закрыть" onClick={onClose}><X size={18}/></button>
       </div>
