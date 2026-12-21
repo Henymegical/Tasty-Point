@@ -8125,3 +8125,54 @@ body { color-scheme: dark; background: #0b0d12; }
   -webkit-mask-image:none;
   mask-image:none;
 }
+
+
+/* v39: the avatar and message track the same touch movement during swipe-to-reply. */
+.redesigned-app .chat-message-avatar {
+  transition:transform .2s cubic-bezier(.2,.72,.25,1);
+}
+.redesigned-app .chat-message-row.reply-swipe-active .chat-message-stack,
+.redesigned-app .chat-message-row.reply-swipe-active .chat-message-avatar {
+  transition:none;
+  transform:translate3d(var(--chat-reply-swipe-offset,0px),0,0);
+}
+@media (max-width:560px) {
+  .redesigned-app .chat-message-avatar { transition-duration:.22s; }
+}
+
+/* v39: a tiny reduction of the left overlay keeps the text legible while revealing more photo. */
+.redesigned-app .rating-person-photo-background::after {
+  background:linear-gradient(90deg,
+    #191e28 0%,
+    #191e28 36%,
+    rgba(25,30,40,.91) 45%,
+    rgba(25,30,40,.77) 53%,
+    rgba(25,30,40,.52) 63%,
+    rgba(25,30,40,.21) 76%,
+    rgba(25,30,40,.04) 89%,
+    rgba(25,30,40,0) 100%);
+}
+
+/* v39: keep every photo pixel flush to the far edge of the card. */
+.redesigned-app .rating-person-photo-background {
+  top:-2px;
+  right:-2px;
+  bottom:-2px;
+  left:50%;
+  padding:0;
+  background:#191e28;
+}
+.redesigned-app .rating-person-photo-background img {
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:none;
+  height:100%;
+  margin:0;
+  border:0;
+  object-fit:cover;
+  object-position:right center;
+  transform:none;
+  -webkit-mask-image:none;
+  mask-image:none;
+}

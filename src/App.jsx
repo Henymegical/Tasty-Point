@@ -205,15 +205,15 @@ async function compressPlaceCardImage(file) {
       canvas.height = target.height;
       const context = canvas.getContext('2d', { alpha: false });
       if (!context) throw new Error('Браузер не смог обработать изображение.');
-      context.fillStyle = '#191e28';
-      context.fillRect(0, 0, canvas.width, canvas.height);
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = 'high';
-      // Fit the complete original image inside the card canvas; never crop its edges.
-      const scale = Math.min(canvas.width / bitmap.width, canvas.height / bitmap.height);
+      // Fill the thumbnail edge-to-edge. Never bake empty card-colour margins into the photo.
+      const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height);
       const drawWidth = bitmap.width * scale;
       const drawHeight = bitmap.height * scale;
-      context.drawImage(bitmap, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
+      const offsetX = (canvas.width - drawWidth) / 2;
+      const offsetY = (canvas.height - drawHeight) / 2;
+      context.drawImage(bitmap, offsetX, offsetY, drawWidth, drawHeight);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', target.quality));
       if (!blob || blob.type !== 'image/webp') continue;
       if (!best || blob.size < best.size) best = blob;
@@ -309,6 +309,85 @@ function ProfileAvatar({ member, className = '', role = '', fallback = '' }) {
     title={member?.display_name || fallback || ''}>
     {member?.avatar_url ? <img src={member.avatar_url} alt="" draggable="false" /> : <span>{name.slice(0, 1).toUpperCase()}</span>}
   </span>;
+}
+
+function ImpressionPhoto({ src }) {
+  const [displaySrc, setDisplaySrc] = useState(src);
+  const normalizedSourceRef = useRef('');
+
+  useEffect(() => {
+    setDisplaySrc(src);
+    normalizedSourceRef.current = '';
+  }, [src]);
+
+  function normalizeLegacyMatte() {
+    if (!src || normalizedSourceRef.current === src) return;
+    normalizedSourceRef.current = src;
+
+    // Keep the original visible immediately. A CORS-enabled probe only trims
+    // the exact card-colour padding used by the legacy thumbnail compressor.
+    const probe = new Image();
+    probe.crossOrigin = 'anonymous';
+    probe.onload = () => {
+      const width = probe.naturalWidth;
+      const height = probe.naturalHeight;
+      if (!width || !height || width * height > 1200000) return;
+
+      try {
+        const scan = document.createElement('canvas');
+        scan.width = width;
+        scan.height = height;
+        const scanContext = scan.getContext('2d', { willReadFrequently: true });
+        if (!scanContext) return;
+        scanContext.drawImage(probe, 0, 0);
+        const pixels = scanContext.getImageData(0, 0, width, height).data;
+        const isCardFill = (x, y) => {
+          const index = (y * width + x) * 4;
+          return pixels[index + 3] > 240
+            && Math.abs(pixels[index] - 25)
+              + Math.abs(pixels[index + 1] - 30)
+              + Math.abs(pixels[index + 2] - 40) <= 42;
+        };
+        const isBlankColumn = x => {
+          let count = 0;
+          for (let y = 0; y < height; y++) if (isCardFill(x, y)) count++;
+          return count / height >= 0.985;
+        };
+        const isBlankRow = y => {
+          let count = 0;
+          for (let x = 0; x < width; x++) if (isCardFill(x, y)) count++;
+          return count / width >= 0.985;
+        };
+
+        let left = 0, right = width - 1, top = 0, bottom = height - 1;
+        while (left < width * 0.28 && isBlankColumn(left)) left++;
+        while (right > width * 0.72 && isBlankColumn(right)) right--;
+        while (top < height * 0.28 && isBlankRow(top)) top++;
+        while (bottom > height * 0.72 && isBlankRow(bottom)) bottom--;
+
+        const cropWidth = right - left + 1;
+        const cropHeight = bottom - top + 1;
+        const hasLegacyMargins = left + (width - right - 1) + top + (height - bottom - 1) >= 4;
+        if (!hasLegacyMargins || cropWidth < width * 0.6 || cropHeight < height * 0.6) return;
+
+        const cropped = document.createElement('canvas');
+        cropped.width = cropWidth;
+        cropped.height = cropHeight;
+        const cropContext = cropped.getContext('2d');
+        if (!cropContext) return;
+        cropContext.imageSmoothingEnabled = true;
+        cropContext.imageSmoothingQuality = 'high';
+        cropContext.drawImage(probe, left, top, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+        setDisplaySrc(cropped.toDataURL('image/webp', 0.96));
+      } catch {
+        // If storage CORS or canvas access is unavailable, the original still renders.
+      }
+    };
+    probe.onerror = () => {};
+    probe.src = src;
+  }
+
+  return <img src={displaySrc} alt="" draggable="false" loading="lazy" onLoad={normalizeLegacyMatte}/>;
 }
 
 function brandPlaceName(name) {
@@ -872,7 +951,7 @@ function PlaceDetails({
     return (
       <div className={cx('rating-person-card', isMe ? 'mine' : 'friend', photo?.image_url && 'has-photo', editingMyImpression && 'is-editing')}>
         {photo?.image_url && <div className="rating-person-photo-background" aria-hidden="true">
-          <img src={photo.image_url} alt="" loading="lazy"/>
+          <ImpressionPhoto src={photo.image_url}/>
         </div>}
         <div className="rating-person-head">
           <ProfileAvatar member={member} className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')} role={isMe ? 'mine' : 'friend'} fallback={isMe ? 'Я' : 'Друг'} />
@@ -1746,6 +1825,7 @@ function GroupChatModal({
                 + (message.id === animatedMessageId ? ' message-enter' : '')
                 + (swipeDistance > 0 ? ' reply-swipe-active' : '')} key={message.id}
                 data-message-id={message.id}
+                style={{ '--chat-reply-swipe-offset': String(-swipeDistance) + 'px' }}
                 onTouchStart={event => startMessageTouch(event, message)}
                 onTouchMove={moveMessageTouch}
                 onTouchEnd={event => endMessageTouch(event, message)}
@@ -1755,7 +1835,7 @@ function GroupChatModal({
                   setReplySwipe(null);
                 }}>
                 <ProfileAvatar member={sender} className="chat-message-avatar" fallback={own ? 'Я' : '?'}/>
-                <div className="chat-message-stack" style={{ '--chat-reply-swipe-offset': String(-swipeDistance) + 'px' }}>
+                <div className="chat-message-stack">
                   <span className="chat-swipe-reply-indicator" aria-hidden="true"
                     style={{ opacity: Math.min(1, swipeDistance / 48), transform: 'translateY(-50%) scale(' + (0.72 + Math.min(1, swipeDistance / 48) * 0.28) + ')' }}>
                     <Reply size={15}/>
