@@ -3803,7 +3803,7 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 
 
-/* Mobile sheets: visible grips are real swipe targets, and detail cards dock above the bottom rail. */
+/* Mobile sheets: keep swipe-to-dismiss touch zones without a visible grabber. */
 .redesigned-app .mobile-sheet-handle { display: none; }
 
 @media (max-width: 760px) {
@@ -3819,11 +3819,10 @@ body { color-scheme: dark; background: #0b0d12; }
     left: 50%;
     transform: translateX(-50%);
     z-index: 4;
-    width: 54px;
+    width: 100%;
     height: 22px;
     padding: 0;
-    display: grid;
-    place-items: center;
+    display: block;
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -3833,16 +3832,7 @@ body { color-scheme: dark; background: #0b0d12; }
     cursor: grab;
   }
   .redesigned-app .mobile-sheet-handle span {
-    display: block;
-    width: 34px;
-    height: 4px;
-    border-radius: 99px;
-    background: rgba(156,168,184,.58);
-    transition: background .16s ease, width .16s ease;
-  }
-  .redesigned-app .mobile-sheet-handle:active span {
-    width: 42px;
-    background: rgba(190,201,216,.85);
+    display: none;
   }
   .redesigned-app .detail-overlay {
     left: 0 !important;
