@@ -3620,10 +3620,17 @@ function App() {
       const { error: schemaError } = await supabase.from(schemaTable)
         .select('reply_to_id,message_type,shared_place_id,edited_at,deleted_at').limit(1);
       if (!alive) return;
-      if (schemaError) {
+      const isMissingChatStructure = error => {
+        const message = String(error?.message || '').toLowerCase();
+        const code = String(error?.code || '');
+        return ['42P01','42703','PGRST204','PGRST205','PGRST200'].includes(code)
+          || /does not exist|could not find the .*column|schema cache|relation .* not found|column .* not found/.test(message);
+      };
+      if (schemaError && isMissingChatStructure(schemaError)) {
         setChatSchemaReady(false);
         return;
       }
+      if (schemaError) console.warn('Chat schema probe failed for a non-schema reason:', schemaError);
       const { error: readStateError } = await supabase.from('chat_read_states')
         .select('conversation_key,read_cursor_version').eq('user_id', currentUser.id).limit(1);
       if (!alive) return;
@@ -3637,8 +3644,14 @@ function App() {
       const { data, error } = await query;
       if (!alive) return;
       if (error) {
-        setChatSchemaReady(false);
-        if (!/group_messages|direct_messages|schema cache|does not exist|relation/i.test(error.message || '')) notify(error.message || 'Не удалось загрузить чат');
+        if (['42P01','42703','PGRST204','PGRST205','PGRST200'].includes(String(error.code || ''))
+          || /group_messages|direct_messages|schema cache|does not exist|relation|column .* not found/i.test(error.message || '')) {
+          setChatSchemaReady(false);
+        } else {
+          setChatSchemaReady(true);
+          notify('Не удалось загрузить сообщения. Проверь соединение и попробуй открыть чат ещё раз.');
+          console.warn('Chat messages failed to load:', error);
+        }
         return;
       }
       setChatMessages(data || []); setChatSchemaReady(true);
