@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, Bell, CalendarDays, Check,
@@ -2369,10 +2369,6 @@ function App() {
   const [filter, setFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
 
-  const [detailOrigin, setDetailOrigin] = useState(null);
-
-  const [detailClosing, setDetailClosing] = useState(false);
-
   const [showAdd, setShowAdd] = useState(false);
   const [showMobilePlaces, setShowMobilePlaces] = useState(false);
   const [showShare, setShowShare] = useState(false);
@@ -2384,48 +2380,14 @@ function App() {
   const [pendingPlace, setPendingPlace] = useState(EMPTY_PLACE);
   const noticeTimer = useRef(null);
   const detailOverlayRef = useRef(null);
-  const detailCloseTimerRef = useRef(null);
 
-  const selectPlace = useCallback((id, anchor = null) => {
-    window.clearTimeout(detailCloseTimerRef.current);
-    setDetailClosing(false);
-    setDetailOrigin(anchor);
+  const selectPlace = useCallback(id => {
     setSelectedId(id);
   }, []);
 
   const closeSelectedPlace = useCallback(() => {
-    if (!selectedId || detailClosing) return;
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) {
-      setSelectedId(null);
-      setDetailClosing(false);
-      setDetailOrigin(null);
-      return;
-    }
-    setDetailClosing(true);
-    window.clearTimeout(detailCloseTimerRef.current);
-    detailCloseTimerRef.current = window.setTimeout(() => {
-      setSelectedId(null);
-      setDetailClosing(false);
-      setDetailOrigin(null);
-      detailCloseTimerRef.current = null;
-    }, 460);
-  }, [selectedId, detailClosing]);
-
-  const finishDetailClose = useCallback(event => {
-    if (event.target !== event.currentTarget || event.animationName !== 'mzs-card-collapse') return;
-    window.clearTimeout(detailCloseTimerRef.current);
-    detailCloseTimerRef.current = null;
     setSelectedId(null);
-    setDetailClosing(false);
-    setDetailOrigin(null);
   }, []);
-
-  const updateDetailOrigin = useCallback(anchor => {
-    if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)) setDetailOrigin(anchor);
-  }, []);
-
-  useEffect(() => () => window.clearTimeout(detailCloseTimerRef.current), []);
   const [detailPanelHeight, setDetailPanelHeight] = useState(0);
   const mobileSheetDragRef = useRef(null);
 
@@ -4377,16 +4339,6 @@ function App() {
   }, [restaurants, visits, ratings, members, search, filter, ratingFilter, activeUser?.id]);
   const selectedPlace = restaurants.find(place => place.id === selectedId) || null;
 
-  useLayoutEffect(() => {
-    const node = detailOverlayRef.current;
-    const stage = node?.parentElement;
-    if (!node || !stage || !detailOrigin) return;
-    const overlayRect = node.getBoundingClientRect();
-    const stageRect = stage.getBoundingClientRect();
-    node.style.setProperty('--detail-origin-x', (detailOrigin.x - overlayRect.left + stageRect.left) + 'px');
-    node.style.setProperty('--detail-origin-y', (detailOrigin.y - overlayRect.top + stageRect.top) + 'px');
-  }, [selectedPlace?.id, detailOrigin]);
-
 useEffect(() => {
     const node = detailOverlayRef.current;
     if (!selectedPlace || !node) {
@@ -4604,13 +4556,12 @@ useEffect(() => {
           {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}
           <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings} members={members}
             currentUserId={activeUser?.id} collectionId={collection?.id} selectedId={selectedId} onSelect={selectPlace}
-             onSelectionAnchor={updateDetailOrigin} isSelectionClosing={detailClosing}
             pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
-          {selectedPlace && !pickMode && <div key={selectedPlace.id} className={cx('detail-overlay', detailClosing && 'is-closing')}
-             ref={detailOverlayRef} onAnimationEnd={finishDetailClose}>
+          {selectedPlace && !pickMode && <div key={selectedPlace.id} className="detail-overlay"
+             ref={detailOverlayRef}>
             <button className="mobile-sheet-handle detail-sheet-handle" type="button" aria-label="Скрыть карточку мака свайпом вниз"
               onPointerDown={event => beginMobileSheetDrag(event, 'detail')} onPointerUp={finishMobileSheetDrag}
               onPointerCancel={cancelMobileSheetDrag} onClick={closeSelectedPlace}><span /></button>
