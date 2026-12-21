@@ -1177,44 +1177,46 @@ function PlaceDetails({
         <button className="icon-button" title="Закрыть" onClick={onClose}><X size={18}/></button>
       </div>
     </div>
-    <div className="detail-title-row">
-      <h3>{place.custom_name || 'Мак'}</h3>
-      <div className="detail-title-actions">
-        {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
-        <button type="button" className="detail-share-inline" onClick={() => onShareToGroup?.(place)}
-          title="Поделиться в сообщениях группы" aria-label="Поделиться в сообщениях группы"><MessageCircle size={14}/></button>
-        <button className="detail-delete-inline" type="button" title="Убрать из моей коллекции" aria-label="Убрать из моей коллекции" onClick={() => onDelete(place)}><Trash2 size={14}/></button>
+    <div className="detail-scroll-content">
+      <div className="detail-title-row">
+        <h3>{place.custom_name || 'Мак'}</h3>
+        <div className="detail-title-actions">
+          {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
+          <button type="button" className="detail-share-inline" onClick={() => onShareToGroup?.(place)}
+            title="Поделиться в сообщениях группы" aria-label="Поделиться в сообщениях группы"><MessageCircle size={14}/></button>
+          <button className="detail-delete-inline" type="button" title="Убрать из моей коллекции" aria-label="Убрать из моей коллекции" onClick={() => onDelete(place)}><Trash2 size={14}/></button>
+        </div>
       </div>
-    </div>
-    <p className="detail-address">{formatLocationLine(place) || 'Адрес пока не указан'}</p>
-    {editingDetails && <form className="place-details-edit" onSubmit={savePlaceDetails}>
-      <label>Название мака
-        <input autoFocus maxLength={40} value={nameDraft} onChange={event => setNameDraft(event.target.value)} placeholder="Название этого мака" />
-      </label>
-      <label>Город и адрес
-        <input maxLength={240} value={locationDraft} onChange={event => setLocationDraft(event.target.value)}
-          placeholder="Улица, дом, город, регион" />
-      </label>
-      <small>Всю строку можно уточнить вручную. Координаты метки на карте при этом не меняются.</small>
-      <div className="place-details-edit-actions">
-        <button type="button" className="button ghost compact" onClick={() => setEditingDetails(false)}>Отмена</button>
-        <button type="submit" className="button primary compact" disabled={busy || !nameDraft.trim()}>Сохранить</button>
+      <p className="detail-address">{formatLocationLine(place) || 'Адрес пока не указан'}</p>
+      {editingDetails && <form className="place-details-edit" onSubmit={savePlaceDetails}>
+        <label>Название мака
+          <input autoFocus maxLength={40} value={nameDraft} onChange={event => setNameDraft(event.target.value)} placeholder="Название этого мака" />
+        </label>
+        <label>Город и адрес
+          <input maxLength={240} value={locationDraft} onChange={event => setLocationDraft(event.target.value)}
+            placeholder="Улица, дом, город, регион" />
+        </label>
+        <small>Всю строку можно уточнить вручную. Координаты метки на карте при этом не меняются.</small>
+        <div className="place-details-edit-actions">
+          <button type="button" className="button ghost compact" onClick={() => setEditingDetails(false)}>Отмена</button>
+          <button type="submit" className="button primary compact" disabled={busy || !nameDraft.trim()}>Сохранить</button>
+        </div>
+      </form>}
+      <div className="detail-place-actions">
+        <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14}/> Открыть карту <ExternalLink size={13}/></a>
       </div>
-    </form>}
-    <div className="detail-place-actions">
-      <a className="detail-yandex" href={osmUrl} target="_blank" rel="noreferrer"><MapPin size={14}/> Открыть карту <ExternalLink size={13}/></a>
+      <div className="detail-divider"/>
+      <div className="impression-summary">
+        <div><b>Ваши впечатления</b><small><AnimatedNumber value={placeVisits.length}/> из <AnimatedNumber value={members.length}/> посетили · <AnimatedNumber value={totalVisitCount}/> {formatVisitCount(totalVisitCount).replace(/^\d+\s*/, '')}</small></div>
+        <strong><Star size={15} fill="currentColor"/>{groupRating.average !== null ? <AnimatedNumber value={groupRating.average} decimals={1}/> : '—'}</strong>
+      </div>
+      {!ratingSchemaReady && <p className="rating-migration-hint">Для оценок и исправления создания групп выполни supabase/migrate-v7.sql в Supabase SQL Editor.</p>}
+      <div className="rating-people-list">
+        {impressionPersonCard(members.find(member => member.user_id === currentUser?.id), myVisit, myRating, true)}
+        {friend && impressionPersonCard(friend, friendVisit, friendRating, false)}
+      </div>
+      <div className="detail-coords"><MapPin size={12}/> {Number(place.lat).toFixed(4)}, {Number(place.lng).toFixed(4)}</div>
     </div>
-    <div className="detail-divider"/>
-    <div className="impression-summary">
-      <div><b>Ваши впечатления</b><small><AnimatedNumber value={placeVisits.length}/> из <AnimatedNumber value={members.length}/> посетили · <AnimatedNumber value={totalVisitCount}/> {formatVisitCount(totalVisitCount).replace(/^\d+\s*/, '')}</small></div>
-      <strong><Star size={15} fill="currentColor"/>{groupRating.average !== null ? <AnimatedNumber value={groupRating.average} decimals={1}/> : '—'}</strong>
-    </div>
-    {!ratingSchemaReady && <p className="rating-migration-hint">Для оценок и исправления создания групп выполни supabase/migrate-v7.sql в Supabase SQL Editor.</p>}
-    <div className="rating-people-list">
-      {impressionPersonCard(members.find(member => member.user_id === currentUser?.id), myVisit, myRating, true)}
-      {friend && impressionPersonCard(friend, friendVisit, friendRating, false)}
-    </div>
-    <div className="detail-coords"><MapPin size={12}/> {Number(place.lat).toFixed(4)}, {Number(place.lng).toFixed(4)}</div>
   </div>;
 }
 
