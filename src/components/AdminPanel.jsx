@@ -267,6 +267,7 @@ export default function AdminPanel({ onClose }) {
   const [selectedPlaceId, setSelectedPlaceId] = useState(null);
   const [userSearch, setUserSearch] = useState('');
   const [mapSearch, setMapSearch] = useState('');
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
@@ -278,11 +279,13 @@ export default function AdminPanel({ onClose }) {
       const token = authData?.session?.access_token;
       if (!token) throw new Error('Сессия закончилась. Войди в аккаунт заново.');
       const response = await fetch('/api/admin/overview', {
-        headers: { Authorization: 'Bearer ' + token }
+        headers: { Authorization: 'Bearer ' + token },
+        cache: 'no-store'
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'Нет доступа к статистике.');
       setData(payload);
+      setLastUpdatedAt(new Date());
     } catch (loadError) {
       setError(loadError.message || 'Не удалось загрузить статистику.');
     } finally {
@@ -383,7 +386,8 @@ export default function AdminPanel({ onClose }) {
         </div>
         <div className="mzs-admin-head-actions">
           <span className="mzs-admin-readonly">Только просмотр</span>
-          <button type="button" className="mzs-admin-icon-button" onClick={() => load(true)} disabled={refreshing} title="Обновить статистику">
+          <button type="button" className="mzs-admin-icon-button" onClick={() => load(true)} disabled={refreshing || loading}
+            title={refreshing ? 'Обновляем статистику…' : 'Запросить свежую статистику'}>
             <RefreshCw size={16} className={refreshing ? 'mzs-admin-spinning' : ''} />
           </button>
           <button type="button" className="mzs-admin-icon-button" onClick={onClose} title="Закрыть админ-панель"><X size={18} /></button>
@@ -404,7 +408,7 @@ export default function AdminPanel({ onClose }) {
         {!loading && !error && data && tab === 'overview' && <>
           <div className="mzs-admin-section-title">
             <div><h2>Вся активность приложения</h2><p>Сводка по всем аккаунтам, группам и посещениям.</p></div>
-            <small>Обновлено {dateTime(data.generated_at)}</small>
+            <small>Обновлено {dateTime(lastUpdatedAt || data.generated_at)}</small>
           </div>
           <div className="mzs-admin-metrics">
             <article><span><Users size={15} /> Аккаунты</span><b>{number(summary.users_count)}</b><small>{number(summary.active_users_24h)} активны за 24 часа · {number(summary.active_users_7d)} за неделю</small></article>
