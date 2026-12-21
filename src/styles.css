@@ -9382,3 +9382,11 @@ body { color-scheme: dark; background: #0b0d12; }
     left:-340px !important;
   }
 }
+
+
+/* Mobile place card: remove the gap directly below the fixed glass header. */
+@media (max-width:760px) {
+  .redesigned-app .detail-overlay .detail-scroll-content {
+    padding-top:0 !important;
+  }
+}
