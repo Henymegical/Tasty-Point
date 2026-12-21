@@ -4169,17 +4169,10 @@ body { color-scheme: dark; background: #0b0d12; }
 @keyframes loading-logo-float { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
 @keyframes loading-progress { 0% { transform: translateX(-120%); } 100% { transform: translateX(360%); } }
 
-/* Card reveal and reduced-motion accessibility. */
-.redesigned-app .detail-overlay { animation: mzs-card-reveal .28s cubic-bezier(.18,.78,.24,1) both; transform-origin: bottom center; }
-.redesigned-app .place-detail { animation: mzs-card-content .32s ease both; }
-@keyframes mzs-card-reveal {
-  from { opacity: 0; transform: translateY(16px) scale(.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes mzs-card-content { from { opacity: .45; } to { opacity: 1; } }
+/* Reduced-motion accessibility for map markers and loading state. */
 @media (prefers-reduced-motion: reduce) {
   .mzs-map-marker,.mzs-map-marker.active::before,.redesigned-app.loading-screen .loading-mark,
-  .loading-progress i,.redesigned-app .detail-overlay,.redesigned-app .place-detail {
+  .loading-progress i {
     animation: none !important; transition: none !important;
   }
 }
@@ -8223,26 +8216,7 @@ body { color-scheme: dark; background: #0b0d12; }
     box-shadow var(--mzs-motion-standard) var(--mzs-ease-standard),
     border-color var(--mzs-motion-standard) var(--mzs-ease-standard);
 }
-.redesigned-app .detail-overlay {
-  --detail-origin-x: 50%;
-  --detail-origin-y: 50%;
-  transform-origin: var(--detail-origin-x) var(--detail-origin-y);
-  clip-path: circle(120vmax at var(--detail-origin-x) var(--detail-origin-y));
-  animation: mzs-marker-card-expand var(--mzs-motion-panel) var(--mzs-ease-out) both !important;
-  will-change: clip-path, transform, opacity;
-}
-.redesigned-app .detail-overlay.is-closing {
-  pointer-events: none;
-  animation: mzs-card-collapse 340ms var(--mzs-ease-out) both !important;
-}
-@keyframes mzs-marker-card-expand {
-  from { opacity: .58; clip-path: circle(0 at var(--detail-origin-x) var(--detail-origin-y)); transform: scale(.94); filter: blur(3px); }
-  to { opacity: 1; clip-path: circle(120vmax at var(--detail-origin-x) var(--detail-origin-y)); transform: scale(1); filter: blur(0); }
-}
-@keyframes mzs-card-collapse {
-  from { opacity: 1; clip-path: circle(120vmax at var(--detail-origin-x) var(--detail-origin-y)); transform: scale(1); filter: blur(0); }
-  to { opacity: 0; clip-path: circle(0 at var(--detail-origin-x) var(--detail-origin-y)); transform: scale(.94); filter: blur(3px); }
-}
+
 .mzs-animated-number { display: inline-block; font-variant-numeric: tabular-nums; transform-origin: center; }
 .redesigned-app .rating-score-buttons button {
   transition:
