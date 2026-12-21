@@ -8456,3 +8456,18 @@ body { color-scheme: dark; background: #0b0d12; }
 @media (prefers-reduced-motion: reduce) {
   .redesigned-app .chat-person-unread i { animation: none !important; }
 }
+
+
+/* v47: selected chat tab reaches the outer left/right edges. */
+.redesigned-app .chat-section-tabs {
+  gap: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+.redesigned-app .chat-section-tabs > button {
+  flex: 1 1 50%;
+  min-width: 0;
+  margin: 0;
+}
+.redesigned-app .chat-section-tabs > button:first-child { border-radius: 10px 0 0 10px; }
+.redesigned-app .chat-section-tabs > button:last-child { border-radius: 0 10px 10px 0; }
