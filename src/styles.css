@@ -8309,32 +8309,71 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .place-form-modal .visit-mark-toggle {
   display:inline-flex;
   align-items:center;
-  gap:10px;
+  gap:11px;
+  min-height:32px;
+  padding:4px 0;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
 }
 .redesigned-app .place-form-modal .visit-mark-toggle input {
   appearance:none;
   -webkit-appearance:none;
+  position:relative;
   display:block;
   box-sizing:border-box;
-  flex:0 0 19px !important;
-  width:19px !important;
-  min-width:19px !important;
-  max-width:19px !important;
-  height:19px !important;
-  min-height:19px !important;
-  max-height:19px !important;
+  flex:0 0 20px !important;
+  width:20px !important;
+  min-width:20px !important;
+  max-width:20px !important;
+  height:20px !important;
+  min-height:20px !important;
+  max-height:20px !important;
   aspect-ratio:1 / 1;
   padding:0 !important;
   margin:0 !important;
-  border:1px solid #6c7889;
-  border-radius:5px;
-  background:#202733;
+  border:1px solid #596678;
+  border-radius:6px;
+  background:#171d27;
+  box-shadow:inset 0 1px 1px rgba(0,0,0,.22);
+  cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+.redesigned-app .place-form-modal .visit-mark-toggle input:hover {
+  border-color:#8995a7;
+  background:#202837;
+}
+.redesigned-app .place-form-modal .visit-mark-toggle input:checked {
+  border-color:#e7796d;
+  background:#e7796d;
+  box-shadow:0 0 0 3px rgba(231,121,109,.12);
+}
+.redesigned-app .place-form-modal .visit-mark-toggle input::after {
+  content:"";
+  position:absolute;
+  left:6px;
+  top:2px;
+  width:5px;
+  height:9px;
+  border:solid #fff;
+  border-width:0 2px 2px 0;
+  opacity:0;
+  transform:rotate(45deg) scale(.65);
+  transition:opacity .12s ease,transform .16s ease;
+}
+.redesigned-app .place-form-modal .visit-mark-toggle input:checked::after {
+  opacity:1;
+  transform:rotate(45deg) scale(1);
+}
+.redesigned-app .place-form-modal .visit-mark-toggle input:focus-visible {
+  outline:2px solid rgba(231,121,109,.58);
+  outline-offset:3px;
 }
 .redesigned-app .place-form-modal .visit-mark-toggle b {
-  color:#edf0f4;
-  font-size:12px;
-  line-height:1.25;
-  font-weight:750;
+  color:#e9edf3;
+  font-size:13px;
+  line-height:1.3;
+  font-weight:600;
+  letter-spacing:-.012em;
 }
 .redesigned-app .place-form-modal .impression-rating-heading {
   display:grid;
