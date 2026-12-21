@@ -188,6 +188,8 @@ export default function MapView({
   const fittedCollectionRef = useRef(null);
   const candidateByKeyRef = useRef(new Map());
   const onCandidateSelectRef = useRef(null);
+  const onCandidateAddRef = useRef(null);
+  const selectedCandidatePopupRef = useRef(null);
   const userLocationMarkerRef = useRef(null);
   const pickModeRef = useRef(pickMode);
   const onPickRef = useRef(onPick);
@@ -319,16 +321,30 @@ export default function MapView({
 
       const candidateLayers = map.getLayer(OSM_CANDIDATE_CORE_LAYER)
         ? [OSM_CANDIDATE_CORE_LAYER] : [];
-      const candidateFeature = candidateLayers.length
-        ? map.queryRenderedFeatures(event.point, { layers: candidateLayers })[0]
-        : null;
-      const candidateKey = candidateFeature?.properties?.candidateKey;
-      const candidate = candidateKey != null
-        ? candidateByKeyRef.current.get(String(candidateKey))
-        : null;
+      const touchLike = window.matchMedia?.('(pointer: coarse)').matches;
+      const hitRadius = touchLike ? 27 : 18;
+      const candidateFeatures = candidateLayers.length
+        ? map.queryRenderedFeatures([
+            [event.point.x - hitRadius, event.point.y - hitRadius],
+            [event.point.x + hitRadius, event.point.y + hitRadius]
+          ], { layers: candidateLayers })
+        : [];
+      const nearestCandidate = candidateFeatures
+        .map(feature => {
+          const key = feature.properties?.candidateKey;
+          const place = key != null ? candidateByKeyRef.current.get(String(key)) : null;
+          if (!place) return null;
+          const screenPoint = map.project([Number(place.lng), Number(place.lat)]);
+          return {
+            place,
+            distance: Math.hypot(screenPoint.x - event.point.x, screenPoint.y - event.point.y)
+          };
+        })
+        .filter(item => item && item.distance <= hitRadius + 7)
+        .sort((a, b) => a.distance - b.distance)[0]?.place;
 
-      if (candidate) {
-        onCandidateSelectRef.current?.(candidate);
+      if (nearestCandidate) {
+        onCandidateSelectRef.current?.(nearestCandidate);
         return;
       }
 
@@ -492,7 +508,7 @@ export default function MapView({
       setOsmCandidates(places);
       setSelectedCandidateKey(null);
       setSearchMessage(places.length
-        ? `Найдено точек: ${places.length}. Нажми на строку, чтобы посмотреть точку; повторное нажатие или плюс добавит её.`
+        ? `Найдено точек: ${places.length}. Выбери точку на карте или в списке, затем нажми «Добавить мак».`
         : 'В этой области OSM пока не содержит отмеченных ресторанов сети. Можно поставить точку вручную.');
     } catch (error) {
       setSearchMessage(error.message || 'Не удалось связаться с OpenStreetMap.');
@@ -512,10 +528,6 @@ export default function MapView({
 
   const focusOsmPlace = useCallback(place => {
     const key = candidateKeyFor(place);
-    if (selectedCandidateKey === key) {
-      addOsmPlace(place);
-      return;
-    }
     setSelectedCandidateKey(key);
     const map = mapRef.current;
     if (map) {
@@ -525,8 +537,8 @@ export default function MapView({
         duration: 650
       });
     }
-    setSearchMessage(`${displayCandidateName(place.name)} выбрана. Нажми на строку ещё раз или на плюс, чтобы добавить.`);
-  }, [selectedCandidateKey, addOsmPlace]);
+    setSearchMessage(`${displayCandidateName(place.name)} выбрана. Нажми «Добавить мак» в карточке на карте или на плюс в списке.`);
+  }, []);
 
   const locateMe = useCallback(() => {
     if (!navigator.geolocation) {
@@ -703,7 +715,8 @@ export default function MapView({
 
   useEffect(() => {
     onCandidateSelectRef.current = focusOsmPlace;
-  }, [focusOsmPlace]);
+    onCandidateAddRef.current = addOsmPlace;
+  }, [focusOsmPlace, addOsmPlace]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -743,9 +756,9 @@ export default function MapView({
             source: OSM_CANDIDATE_SOURCE,
             paint: {
               'circle-color': '#ff5964',
-              'circle-radius': 12,
-              'circle-blur': 0.35,
-              'circle-opacity': 0.42
+              'circle-radius': 14,
+              'circle-blur': 0.38,
+              'circle-opacity': 0.38
             }
           });
         }
@@ -756,9 +769,9 @@ export default function MapView({
             source: OSM_CANDIDATE_SOURCE,
             paint: {
               'circle-color': '#ff5964',
-              'circle-radius': 5,
+              'circle-radius': 6,
               'circle-stroke-color': '#fff4f2',
-              'circle-stroke-width': 1.5,
+              'circle-stroke-width': 2,
               'circle-opacity': 1
             }
           });
@@ -786,6 +799,62 @@ export default function MapView({
       map.off('mouseleave', OSM_CANDIDATE_CORE_LAYER, onLeave);
     };
   }, [mapReady, pickMode, osmCandidates]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !pickMode || !selectedCandidateKey) {
+      selectedCandidatePopupRef.current?.remove();
+      selectedCandidatePopupRef.current = null;
+      return undefined;
+    }
+
+    const place = candidateByKeyRef.current.get(selectedCandidateKey)
+      || osmCandidates.find(candidate => candidateKeyFor(candidate) === selectedCandidateKey);
+    if (!place || existingKeys.has(`osm:${selectedCandidateKey}`)) {
+      selectedCandidatePopupRef.current?.remove();
+      selectedCandidatePopupRef.current = null;
+      return undefined;
+    }
+
+    const card = document.createElement('div');
+    card.className = 'mzs-osm-candidate-card';
+
+    const title = document.createElement('b');
+    title.className = 'mzs-osm-candidate-title';
+    title.textContent = displayCandidateName(place.name);
+
+    const address = document.createElement('span');
+    address.className = 'mzs-osm-candidate-address';
+    address.textContent = [place.address, place.city, place.region].filter(Boolean).join(' · ')
+      || 'Адрес уточняется по карте';
+
+    const addButton = document.createElement('button');
+    addButton.type = 'button';
+    addButton.className = 'mzs-osm-candidate-add';
+    addButton.textContent = 'Добавить мак';
+    addButton.setAttribute('aria-label', `Добавить ${displayCandidateName(place.name)}`);
+    addButton.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      onCandidateAddRef.current?.(place);
+    });
+
+    card.append(title, address, addButton);
+    const popup = new MapLibrePopup({
+      closeButton: true,
+      closeOnClick: false,
+      offset: 22,
+      maxWidth: '260px',
+      className: 'mzs-osm-candidate-popup'
+    }).setLngLat([Number(place.lng), Number(place.lat)]).setDOMContent(card).addTo(map);
+
+    selectedCandidatePopupRef.current?.remove();
+    selectedCandidatePopupRef.current = popup;
+    return () => {
+      popup.remove();
+      if (selectedCandidatePopupRef.current === popup) selectedCandidatePopupRef.current = null;
+    };
+  }, [mapReady, pickMode, selectedCandidateKey, osmCandidates, existingKeys]);
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'} ref={shellRef}>
     <div className="maplibre-host" ref={containerRef} />
