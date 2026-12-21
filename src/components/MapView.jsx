@@ -31,8 +31,9 @@ function preferDetailedAddress(current, next) {
   return addressDetailScore(next) > addressDetailScore(current) ? String(next || '') : String(current || next || '');
 }
 
-function statusForPlace(place, visits, currentUserId) {
+function statusForPlace(place, visits, currentUserId, adminMode = false) {
   const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
+  if (adminMode) return placeVisits.length ? 'admin-visited' : 'planned';
   const mine = placeVisits.some(visit => visit.user_id === currentUserId);
   const friend = placeVisits.some(visit => visit.user_id !== currentUserId);
   return mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'planned';
@@ -78,7 +79,11 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
   const content = document.createElement('span');
   content.className = 'mzs-map-marker-content';
 
-  if (status === 'mine' || status === 'friend') {
+  if (status === 'admin-visited') {
+    const visitorCount = new Set(visits.filter(visit => visit.restaurant_id === place.id).map(visit => visit.user_id)).size;
+    content.textContent = visitorCount > 99 ? '99+' : String(visitorCount);
+    element.setAttribute('aria-label', (place.custom_name || place.name || 'Мак') + ', посещали пользователей: ' + visitorCount);
+  } else if (status === 'mine' || status === 'friend') {
     const member = status === 'mine'
       ? members.find(item => item.user_id === currentUserId)
       : members.find(item => item.user_id !== currentUserId && visits.some(visit => visit.restaurant_id === place.id && visit.user_id === item.user_id));
@@ -116,7 +121,8 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
     preview.className = 'mzs-place-preview-content';
     const eyebrow = document.createElement('span');
     eyebrow.className = 'mzs-place-preview-eyebrow';
-    eyebrow.textContent = status === 'both' ? 'БЫЛИ ВМЕСТЕ' : status === 'mine' ? 'ТВОЙ МАК' : status === 'friend' ? 'МАК ДРУГА' : 'В СПИСКЕ · НЕ ПОСЕЩАЛИ';
+    const visitorCount = new Set(visits.filter(visit => visit.restaurant_id === place.id).map(visit => visit.user_id)).size;
+    eyebrow.textContent = status === 'admin-visited' ? 'ПОСЕЩАЛИ · ' + visitorCount : status === 'both' ? 'БЫЛИ ВМЕСТЕ' : status === 'mine' ? 'ТВОЙ МАК' : status === 'friend' ? 'МАК ДРУГА' : 'В СПИСКЕ · НЕ ПОСЕЩАЛИ';
     const title = document.createElement('b');
     title.textContent = place.custom_name || place.name || 'Мак';
     preview.append(eyebrow, title);
@@ -172,7 +178,7 @@ function makeCurrentLocationMarker(location) {
 export default function MapView({
   restaurants, visibleRestaurants, visits, ratings, members, currentUserId, collectionId,
   selectedId, onSelect,
-  pickMode, onPick, onAddPlace
+  pickMode, onPick, onAddPlace, adminMode = false
 }) {
   const containerRef = useRef(null);
   const shellRef = useRef(null);
@@ -661,7 +667,7 @@ export default function MapView({
         Number.isFinite(lng) && Math.abs(lng) <= 180;
     });
     located.forEach(place => {
-      const status = statusForPlace(place, visits, currentUserId);
+      const status = statusForPlace(place, visits, currentUserId, adminMode);
       const marker = makePlaceMarker(place, status, selectedId === place.id,
         id => onSelectRef.current(id), members, visits, ratings || [], currentUserId, previewPopupRef);
       const element = marker.getElement();
@@ -680,7 +686,7 @@ export default function MapView({
       placeMarkersRef.current.forEach(marker => marker.remove());
       placeMarkersRef.current = [];
     };
-  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, members, currentUserId, selectedId]);
+  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, members, currentUserId, selectedId, adminMode]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -810,7 +816,7 @@ export default function MapView({
       <button type="button" onClick={retryMap}>Повторить</button>
     </div>}
 
-    {!pickMode && mapReady && restaurants.length === 0 && <div className="map-empty-state">
+    {!adminMode && !pickMode && mapReady && restaurants.length === 0 && <div className="map-empty-state">
       <div className="map-empty-art"><span/><span/><span/><Compass size={28}/><i/></div>
       <div className="map-empty-copy"><small>ТВОЯ ИСТОРИЯ НАЧИНАЕТСЯ ЗДЕСЬ</small><b>Карта пока чистая</b>
         <p>Добавь первое место, чтобы начать собирать свою карту поездок и впечатлений.</p></div>
