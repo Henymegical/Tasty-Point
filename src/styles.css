@@ -6958,6 +6958,51 @@ body { color-scheme: dark; background: #0b0d12; }
   flex:0 0 34px;
 }
 
+/* v52: fit the full status emoji palette and save control inside mobile settings. */
+.redesigned-app .settings-status-editor,
+.redesigned-app .settings-status-emojis,
+.redesigned-app .settings-status-input-row {
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+}
+.redesigned-app .settings-status-emojis {
+  flex-wrap:wrap;
+  overflow:visible;
+  row-gap:5px;
+  scrollbar-width:none;
+}
+.redesigned-app .settings-status-emojis button {
+  box-sizing:border-box;
+}
+.redesigned-app .settings-status-input-row {
+  width:100%;
+}
+.redesigned-app .settings-status-input-row input {
+  width:0;
+  max-width:100%;
+  box-sizing:border-box;
+}
+.redesigned-app .settings-status-input-row .settings-icon-action {
+  width:34px;
+  min-width:34px;
+  max-width:34px;
+  box-sizing:border-box;
+}
+@media (max-width:560px) {
+  .redesigned-app .settings-status-emojis {
+    gap:4px;
+    row-gap:5px;
+  }
+  .redesigned-app .settings-status-emojis button {
+    width:28px;
+    height:28px;
+    flex-basis:28px;
+    font-size:14px;
+  }
+}
+
+
 /* Profile details opened from a participant's statistics. */
 .stats-personal-popup .stats-profile-hero {
   position:relative;
