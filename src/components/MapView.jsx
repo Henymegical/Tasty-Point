@@ -535,7 +535,7 @@ export default function MapView({
         duration: 650
       });
     }
-    setSearchMessage(`${displayCandidateName(place.name)} выбрана. Нажми «Добавить мак» в карточке на карте или на плюс в списке.`);
+    setSearchMessage(`${displayCandidateName(place.name)} выбрана. Нажми на плюс в списке, чтобы добавить её.`);
   }, []);
 
   const locateMe = useCallback(() => {
