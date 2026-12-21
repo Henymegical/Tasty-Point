@@ -4846,8 +4846,7 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .chat-message-bubble b { font-size: 10px; }
 .redesigned-app .chat-message-bubble p { font-size: 13px; line-height: 1.5; }
 .redesigned-app .chat-message-bubble time { font-size: 9px; }
-.redesigned-app .chat-message-row { animation: mzs-message-appear .2s ease both; }
-.redesigned-app .chat-message-row:nth-last-child(1) { animation-duration: .26s; }
+.redesigned-app .chat-message-row.message-enter { animation: mzs-message-appear .24s cubic-bezier(.18,.82,.28,1) both; }
 .redesigned-app .chat-first-message { gap: 10px; color: #a0acbd; }
 .redesigned-app .chat-first-message b { color: #eff1f5; font-size: 14px; }
 .redesigned-app .chat-first-message span { max-width: 350px; font-size: 11px; line-height: 1.6; }
@@ -5017,8 +5016,10 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .chat-composer-hint { font-size: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .redesigned-app .chat-message-row,
+  .redesigned-app .chat-message-row.message-enter,
+  .redesigned-app .chat-new-messages-button,
   .redesigned-app .chat-presence-dot.online { animation: none !important; }
+  .redesigned-app .chat-message-list { scroll-behavior:auto !important; }
 }
 
 /* Final roster alignment: names and presence stay on separate compact rows. */
@@ -7859,4 +7860,67 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .account-settings-modal .settings-media-delete-menu button svg {
   flex:0 0 auto;
   color:#aeb8c7;
+}
+
+
+/* v35: message arrival motion and a floating jump-to-latest control. */
+.redesigned-app .chat-message-viewport {
+  position:relative;
+  display:flex;
+  flex:1 1 auto;
+  min-height:0;
+  overflow:hidden;
+}
+.redesigned-app .chat-message-viewport > .chat-message-list {
+  width:100%;
+  height:100%;
+  min-height:0;
+  flex:1 1 auto;
+}
+.redesigned-app .chat-new-messages-button {
+  position:absolute;
+  z-index:5;
+  left:50%;
+  bottom:12px;
+  transform:translateX(-50%);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:36px;
+  padding:0 13px;
+  border:1px solid rgba(239,145,132,.34);
+  border-radius:999px;
+  background:rgba(38,31,38,.94);
+  color:#ffd0c8;
+  box-shadow:0 8px 26px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.07);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  font:inherit;
+  font-size:10px;
+  font-weight:750;
+  white-space:nowrap;
+  cursor:pointer;
+  animation:mzs-new-message-chip .2s ease both;
+}
+.redesigned-app .chat-new-messages-button svg { color:#ff9f91; }
+@keyframes mzs-mobile-message-arrive {
+  0% { opacity:0; transform:translate3d(0,15px,0) scale(.975); filter:blur(2px); }
+  65% { opacity:1; transform:translate3d(0,-2px,0) scale(1.006); filter:blur(0); }
+  100% { opacity:1; transform:translate3d(0,0,0) scale(1); filter:blur(0); }
+}
+@keyframes mzs-new-message-chip {
+  from { opacity:0; transform:translate(-50%,7px) scale(.96); }
+  to { opacity:1; transform:translate(-50%,0) scale(1); }
+}
+@media (max-width:560px) {
+  .redesigned-app .chat-message-row.message-enter {
+    animation:mzs-mobile-message-arrive .36s cubic-bezier(.18,.84,.24,1) both;
+  }
+  .redesigned-app .chat-new-messages-button {
+    bottom:9px;
+    min-height:38px;
+    padding:0 14px;
+    font-size:10px;
+  }
 }

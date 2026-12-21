@@ -1340,6 +1340,10 @@ function GroupChatModal({
   const messageTouchRef = useRef(null);
   const longPressTimerRef = useRef(null);
   const messageListRef = useRef(null);
+  const messageListStateRef = useRef({ conversationKey: null, knownMessageIds: new Set(), initialized: false });
+  const wasNearBottomRef = useRef(true);
+  const [animatedMessageId, setAnimatedMessageId] = useState(null);
+  const [showNewMessagesButton, setShowNewMessagesButton] = useState(false);
   const typingChannelRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const people = [...new Map(groupMembers.filter(member => member.user_id !== currentUserId).map(member => [member.user_id, member])).values()];
@@ -1357,6 +1361,13 @@ function GroupChatModal({
   const ownVisitedIds = new Set(visits.filter(visit => visit.user_id === currentUserId).map(visit => visit.restaurant_id));
   const targetVisitedIds = new Set(visits.filter(visit => visit.user_id === shareTarget?.user_id).map(visit => visit.restaurant_id));
   const shareablePlaces = restaurants.filter(place => ownVisitedIds.has(place.id) && !targetVisitedIds.has(place.id));
+  const visibleMessages = messages.filter(message => !message.deleted_at);
+  const conversationKey = mode === 'people'
+    ? 'people:' + (targetUserId || '')
+    : 'group:' + (collection?.id || '');
+  const selectedReply = replyingTo
+    ? (messages.find(message => message.id === replyingTo.id) || replyingTo)
+    : null;
 
   const typingTopic = mode === 'people'
     ? (targetUserId ? 'dm-' + [currentUserId, targetUserId].sort().join('-') : '')
@@ -1364,8 +1375,72 @@ function GroupChatModal({
 
   useEffect(() => {
     const node = messageListRef.current;
-    if (node) node.scrollTop = node.scrollHeight;
-  }, [messages.length, mode, targetUserId]);
+    if (!node) return;
+
+    const tracker = messageListStateRef.current;
+    if (tracker.conversationKey !== conversationKey) {
+      messageListStateRef.current = {
+        conversationKey,
+        knownMessageIds: new Set(),
+        initialized: false
+      };
+      wasNearBottomRef.current = true;
+      setAnimatedMessageId(null);
+      setShowNewMessagesButton(false);
+      return;
+    }
+
+    const state = messageListStateRef.current;
+    if (!ready) {
+      state.knownMessageIds = new Set();
+      state.initialized = false;
+      return;
+    }
+
+    // Initial history load and conversation switches should land at the end
+    // without animating every historical message.
+    if (!state.initialized) {
+      state.knownMessageIds = new Set(visibleMessages.map(message => message.id));
+      state.initialized = true;
+      wasNearBottomRef.current = true;
+      requestAnimationFrame(() => {
+        if (messageListRef.current === node) node.scrollTop = node.scrollHeight;
+      });
+      return;
+    }
+
+    const newMessages = visibleMessages.filter(message => !state.knownMessageIds.has(message.id));
+    state.knownMessageIds = new Set(visibleMessages.map(message => message.id));
+    if (!newMessages.length) return;
+
+    const newestMessage = newMessages[newMessages.length - 1];
+    setAnimatedMessageId(newestMessage.id);
+    if (wasNearBottomRef.current || newestMessage.sender_id === currentUserId) {
+      wasNearBottomRef.current = true;
+      setShowNewMessagesButton(false);
+      requestAnimationFrame(() => {
+        const list = messageListRef.current;
+        if (list) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+      });
+    } else {
+      setShowNewMessagesButton(true);
+    }
+  }, [messages, ready, conversationKey, currentUserId]);
+
+  function handleMessageListScroll(event) {
+    const node = event.currentTarget;
+    const nearBottom = node.scrollHeight - node.clientHeight - node.scrollTop < 78;
+    wasNearBottomRef.current = nearBottom;
+    if (nearBottom) setShowNewMessagesButton(false);
+  }
+
+  function scrollToLatestMessage() {
+    const node = messageListRef.current;
+    if (!node) return;
+    wasNearBottomRef.current = true;
+    setShowNewMessagesButton(false);
+    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
+  }
 
   useEffect(() => {
     if (!ready || isDemo || !supabase || !currentUserId || !typingTopic) {
@@ -1632,8 +1707,9 @@ function GroupChatModal({
 
           {typingName && <div className="chat-typing-line"><i/><span>{typingName}</span></div>}
 
-          <div className="chat-message-list" ref={messageListRef}>
-            {messages.length ? messages.map(message => {
+          <div className="chat-message-viewport">
+            <div className="chat-message-list" ref={messageListRef} onScroll={handleMessageListScroll}>
+            {visibleMessages.length ? visibleMessages.map(message => {
               const own = message.sender_id === currentUserId;
               const sender = groupMembers.find(member => member.user_id === message.sender_id) || {
                 user_id: message.sender_id, display_name: own ? 'Ты' : 'Участник'
@@ -1641,8 +1717,7 @@ function GroupChatModal({
               const reply = message.reply_to_id ? messages.find(item => item.id === message.reply_to_id) : null;
               const replySender = reply ? groupMembers.find(member => member.user_id === reply.sender_id) : null;
               const timestamp = message.created_at ? new Date(message.created_at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
-              const isDeleted = Boolean(message.deleted_at);
-              return <div className={'chat-message-row ' + (own ? 'own' : 'incoming')} key={message.id}
+              return <div className={'chat-message-row ' + (own ? 'own' : 'incoming') + (message.id === animatedMessageId ? ' message-enter' : '')} key={message.id}
                 data-message-id={message.id}
                 onTouchStart={event => startMessageTouch(event, message)}
                 onTouchMove={moveMessageTouch}
@@ -1653,24 +1728,24 @@ function GroupChatModal({
                 }}>
                 {!own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="?"/>}
                 <div className="chat-message-stack">
-                  <div className={'chat-message-bubble' + (isDeleted ? ' deleted' : '')} style={{ '--chat-user-color': personColor(sender) }}>
+                  <div className="chat-message-bubble" style={{ '--chat-user-color': personColor(sender) }}>
                     <b>{own ? 'Ты' : (sender.display_name || 'Участник')}</b>
                     {message.reply_to_id && <div className="chat-reply-quote">
                       <strong>{replySender?.display_name || (reply?.sender_id === currentUserId ? 'Ты' : 'Ответ на сообщение')}</strong>
-                      <span>{reply ? (reply.deleted_at ? 'Сообщение удалено' : reply.message_type === 'place' ? 'Мак: ' + (reply.shared_place_name || 'Общее место') : reply.body) : 'Сообщение из переписки'}</span>
+                      {reply && !reply.deleted_at
+                        ? <span>{reply.message_type === 'place' ? 'Мак: ' + (reply.shared_place_name || 'Общее место') : reply.body}</span>
+                        : !reply ? <span>Сообщение из переписки</span> : null}
                     </div>}
-                    {isDeleted
-                      ? <p className="chat-deleted-copy">Сообщение удалено</p>
-                      : message.message_type === 'place'
-                        ? <div className="chat-shared-place">
-                            <span className="chat-shared-eyebrow"><MapPin size={11}/> МАК ДЛЯ ПОСЕЩЕНИЯ</span>
-                            <strong>{message.shared_place_name || 'Мак'}</strong>
-                            {message.shared_place_location && <small>{message.shared_place_location}</small>}
-                            <button type="button" onClick={() => onOpenPlace?.(message.shared_place_id)}>Открыть место <ArrowRight size={13}/></button>
-                          </div>
-                        : <p>{message.body}</p>}
+                    {message.message_type === 'place'
+                      ? <div className="chat-shared-place">
+                          <span className="chat-shared-eyebrow"><MapPin size={11}/> МАК ДЛЯ ПОСЕЩЕНИЯ</span>
+                          <strong>{message.shared_place_name || 'Мак'}</strong>
+                          {message.shared_place_location && <small>{message.shared_place_location}</small>}
+                          <button type="button" onClick={() => onOpenPlace?.(message.shared_place_id)}>Открыть место <ArrowRight size={13}/></button>
+                        </div>
+                      : <p>{message.body}</p>}
                     <div className="chat-message-meta">
-                      <time>{timestamp}{message.edited_at && !isDeleted ? ' · изменено' : ''}</time>
+                      <time>{timestamp}{message.edited_at ? ' · изменено' : ''}</time>
 
                     </div>
                   </div>
@@ -1682,6 +1757,10 @@ function GroupChatModal({
               <b>Пока тихо</b>
               <span>Напиши первым. Возможно, именно здесь начнётся план следующей поездки за маком.</span>
             </div>}
+            </div>
+            {showNewMessagesButton && <button type="button" className="chat-new-messages-button" onClick={scrollToLatestMessage}>
+              <ChevronDown size={15}/><span>Новое сообщение</span>
+            </button>}
           </div>
 
           {contextMenu && typeof document !== 'undefined' && createPortal(
@@ -1717,7 +1796,7 @@ function GroupChatModal({
 
           {(replyingTo || editingMessageId) && <div className="chat-composer-context">
             <div><b>{editingMessageId ? 'Редактирование сообщения' : 'Ответ на сообщение'}</b>
-              <small>{editingMessageId ? 'Изменения увидит собеседник' : (replyingTo?.deleted_at ? 'Сообщение удалено' : replyingTo?.body || replyingTo?.shared_place_name || 'Мак')}</small>
+              {(editingMessageId || !selectedReply?.deleted_at) && <small>{editingMessageId ? 'Изменения увидит собеседник' : selectedReply?.body || selectedReply?.shared_place_name || 'Мак'}</small>}
             </div>
             <button type="button" onClick={cancelComposerMode} aria-label="Отменить"><X size={15}/></button>
           </div>}
@@ -2917,7 +2996,7 @@ function App() {
       const table = direct ? 'direct_messages' : 'group_messages';
       const deletedAt = new Date().toISOString();
       let query = supabase.from(table).update({
-        body: 'Сообщение удалено',
+        body: '',
         deleted_at: deletedAt,
         shared_place_id: null,
         shared_place_name: null,
