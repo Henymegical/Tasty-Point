@@ -33,6 +33,7 @@ export default async function handler(req, res) {
       directMessages,
       activity,
       placeImages,
+      sessions,
       savedPlaces
     ] = await Promise.all([
       readAuthUsers(),
