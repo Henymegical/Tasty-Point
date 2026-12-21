@@ -1929,7 +1929,7 @@ function GroupChatModal({
         {!ready ? <div className="chat-unavailable">
           <div className="chat-empty-icon"><MessageCircle size={25}/></div>
           <b>{isDemo ? 'Чат работает в аккаунте' : 'Нужно обновить структуру чата'}</b>
-          <p>{isDemo ? 'Переписка синхронизируется через Supabase и доступна после входа в аккаунт.' : 'Для новых функций чата выполни supabase/migrate-v20.sql в SQL Editor Supabase.'}</p>
+          <p>{isDemo ? 'Переписка синхронизируется через Supabase и доступна после входа в аккаунт.' : 'Чат пока недоступен. Попробуй открыть его позже или сообщи администратору.'}</p>
         </div> : <>
           <div className="chat-toolbar">
             <div className="chat-context">
