@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AttributionControl, Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Maximize2, Minimize2, Compass } from 'lucide-react';
@@ -104,13 +104,19 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
     element.setAttribute('aria-label', `${place.custom_name || 'Мак'}, оценка ${rating.toFixed(1)}`);
   }
   element.appendChild(content);
+  const lngLat = [Number(place.lng), Number(place.lat)];
   element.addEventListener('click', event => {
     event.stopPropagation();
     previewPopupRef.current?.remove();
     previewPopupRef.current = null;
-    onSelect(place.id);
+    const point = map.project(lngLat);
+    const mapRect = map.getContainer().getBoundingClientRect();
+    const stageRect = map.getContainer().closest('.map-view')?.getBoundingClientRect() || mapRect;
+    onSelect(place.id, {
+      x: mapRect.left - stageRect.left + point.x,
+      y: mapRect.top - stageRect.top + point.y
+    });
   });
-  const lngLat = [Number(place.lng), Number(place.lat)];
   if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) {
     const preview = document.createElement('div');
     preview.className = 'mzs-place-preview-content';
@@ -171,7 +177,8 @@ function makeCurrentLocationMarker(location) {
 
 export default function MapView({
   restaurants, visibleRestaurants, visits, ratings, members, currentUserId, collectionId,
-  selectedId, onSelect, pickMode, onPick, onAddPlace
+  selectedId, onSelect, onSelectionAnchor, isSelectionClosing = false,
+  pickMode, onPick, onAddPlace
 }) {
   const containerRef = useRef(null);
   const shellRef = useRef(null);
@@ -185,6 +192,9 @@ export default function MapView({
   const pickModeRef = useRef(pickMode);
   const onPickRef = useRef(onPick);
   const onSelectRef = useRef(onSelect);
+  const onSelectionAnchorRef = useRef(onSelectionAnchor);
+  const preSelectionCameraRef = useRef(null);
+  const cameraReturnStartedRef = useRef(false);
   const mapReadyRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState('');
@@ -219,7 +229,8 @@ export default function MapView({
     pickModeRef.current = pickMode;
     onPickRef.current = onPick;
     onSelectRef.current = onSelect;
-  }, [pickMode, onPick, onSelect]);
+    onSelectionAnchorRef.current = onSelectionAnchor;
+  }, [pickMode, onPick, onSelect, onSelectionAnchor]);
 
   useEffect(() => {
     const closePreview = () => {
@@ -379,15 +390,77 @@ export default function MapView({
     }
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || selectedPlace?.lat == null || selectedPlace?.lng == null) return;
-    map.flyTo({
-      center: [Number(selectedPlace.lng), Number(selectedPlace.lat)],
-      zoom: Math.max(map.getZoom(), 13),
-      duration: 650
+    const point = map.project([Number(selectedPlace.lng), Number(selectedPlace.lat)]);
+    const mapRect = map.getContainer().getBoundingClientRect();
+    const stageRect = map.getContainer().closest('.map-view')?.getBoundingClientRect() || mapRect;
+    onSelectionAnchorRef.current?.({
+      x: mapRect.left - stageRect.left + point.x,
+      y: mapRect.top - stageRect.top + point.y
     });
   }, [mapReady, selectedPlace?.id, selectedPlace?.lat, selectedPlace?.lng]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    if (isSelectionClosing) {
+      const previous = preSelectionCameraRef.current;
+      if (previous && !cameraReturnStartedRef.current) {
+        map.flyTo({
+          center: previous.center,
+          zoom: previous.zoom,
+          bearing: previous.bearing,
+          pitch: previous.pitch,
+          duration: 680,
+          essential: true,
+          easing: value => 1 - Math.pow(1 - value, 3)
+        });
+        cameraReturnStartedRef.current = true;
+      }
+      return;
+    }
+
+    if (selectedPlace?.lat != null && selectedPlace?.lng != null) {
+      if (!preSelectionCameraRef.current) {
+        const center = map.getCenter();
+        preSelectionCameraRef.current = {
+          center: center.toArray(),
+          zoom: map.getZoom(),
+          bearing: map.getBearing(),
+          pitch: map.getPitch()
+        };
+      }
+      cameraReturnStartedRef.current = false;
+      map.flyTo({
+        center: [Number(selectedPlace.lng), Number(selectedPlace.lat)],
+        zoom: Math.max(map.getZoom(), 14),
+        duration: 860,
+        essential: true,
+        easing: value => 1 - Math.pow(1 - value, 3)
+      });
+      return;
+    }
+
+    if (preSelectionCameraRef.current) {
+      const previous = preSelectionCameraRef.current;
+      if (!cameraReturnStartedRef.current) {
+        map.flyTo({
+          center: previous.center,
+          zoom: previous.zoom,
+          bearing: previous.bearing,
+          pitch: previous.pitch,
+          duration: 680,
+          essential: true,
+          easing: value => 1 - Math.pow(1 - value, 3)
+        });
+      }
+      preSelectionCameraRef.current = null;
+      cameraReturnStartedRef.current = false;
+    }
+  }, [mapReady, selectedPlace?.id, selectedPlace?.lat, selectedPlace?.lng, isSelectionClosing]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -628,7 +701,7 @@ export default function MapView({
     located.forEach(place => {
       const status = statusForPlace(place, visits, currentUserId);
       const marker = makePlaceMarker(place, status, selectedId === place.id,
-        id => onSelectRef.current(id), members, visits, ratings || [], currentUserId, map, previewPopupRef);
+        (id, anchor) => onSelectRef.current(id, anchor), members, visits, ratings || [], currentUserId, map, previewPopupRef);
       const element = marker.getElement();
       // Keep MapLibre's own marker root visible; leave its position/top/left/transform untouched.
       element.style.display = 'block';

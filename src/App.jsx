@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, Bell, CalendarDays, Check,
@@ -411,6 +411,47 @@ function getRatingAverage(rating) {
   const values = RATING_CATEGORIES.map(category => Number(rating[category.key]))
     .filter(value => Number.isFinite(value) && value >= 1 && value <= 5);
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+}
+
+function AnimatedNumber({ value = 0, decimals = 0, suffix = '' }) {
+  const numericValue = Number(value);
+  const target = Number.isFinite(numericValue) ? numericValue : 0;
+  const [displayValue, setDisplayValue] = useState(target);
+  const displayValueRef = useRef(target);
+
+  useEffect(() => {
+    const from = displayValueRef.current;
+    if (Math.abs(from - target) < 0.0001) return undefined;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion || typeof window.requestAnimationFrame !== 'function') {
+      displayValueRef.current = target;
+      setDisplayValue(target);
+      return undefined;
+    }
+
+    let frame = 0;
+    let startedAt = 0;
+    const duration = Math.min(560, Math.max(260, 260 + Math.abs(target - from) * 18));
+    const animate = now => {
+      if (!startedAt) startedAt = now;
+      const progress = Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const nextValue = from + (target - from) * eased;
+      displayValueRef.current = nextValue;
+      setDisplayValue(nextValue);
+      if (progress < 1) frame = window.requestAnimationFrame(animate);
+      else {
+        displayValueRef.current = target;
+        setDisplayValue(target);
+      }
+    };
+    frame = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(frame);
+  }, [target]);
+
+  return <span className="mzs-animated-number" aria-label={target.toFixed(decimals) + suffix}>
+    {displayValue.toFixed(decimals)}{suffix}
+  </span>;
 }
 
 function getVisitCount(visit) {
@@ -959,7 +1000,7 @@ function PlaceDetails({
             <b>{member?.display_name || (isMe ? 'Ты' : 'Друг')}{isMe ? <i>это ты</i> : null}</b>
             <small>{visit ? `${formatVisitCount(getVisitCount(visit))} · последний раз ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
           </div>
-          <strong className="rating-person-average">{average !== null ? average.toFixed(1) : '—'}</strong>
+          <strong className="rating-person-average">{average !== null ? <AnimatedNumber value={average} decimals={1}/> : '—'}</strong>
           {isMe && !editingMyImpression && <button className="rating-edit-button" type="button"
             title="Изменить мои впечатления" aria-label="Изменить мои впечатления"
             onClick={beginEditImpression}><Pencil size={13}/></button>}
@@ -971,7 +1012,7 @@ function PlaceDetails({
 
         {rating && !editingMyImpression && <div className="rating-criteria-values">
           {RATING_CATEGORIES.map(category => <span key={category.key}>
-            <small>{category.label}</small><b>{rating[category.key]}/5</b>
+            <small>{category.label}</small><b><AnimatedNumber value={rating[category.key]}/>/5</b>
           </span>)}
         </div>}
         {!rating && !editingMyImpression && <p className="rating-not-set">Оценка пока не добавлена</p>}
@@ -1079,8 +1120,8 @@ function PlaceDetails({
     </div>
     <div className="detail-divider"/>
     <div className="impression-summary">
-      <div><b>Ваши впечатления</b><small>{placeVisits.length} из {members.length} посетили · {formatVisitCount(totalVisitCount)}</small></div>
-      <strong><Star size={15} fill="currentColor"/>{groupRating.average !== null ? groupRating.average.toFixed(1) : '—'}</strong>
+      <div><b>Ваши впечатления</b><small><AnimatedNumber value={placeVisits.length}/> из <AnimatedNumber value={members.length}/> посетили · <AnimatedNumber value={totalVisitCount}/> {formatVisitCount(totalVisitCount).replace(/^\d+\s*/, '')}</small></div>
+      <strong><Star size={15} fill="currentColor"/>{groupRating.average !== null ? <AnimatedNumber value={groupRating.average} decimals={1}/> : '—'}</strong>
     </div>
     {!ratingSchemaReady && <p className="rating-migration-hint">Для оценок и исправления создания групп выполни supabase/migrate-v7.sql в Supabase SQL Editor.</p>}
     <div className="rating-people-list">
@@ -1115,12 +1156,12 @@ function RestaurantRow({
   return <button className={cx('restaurant-row', active && 'active')} onClick={onClick}>
     <div className={cx('place-thumb', status)} title={
       status === 'both' ? `Были оба · ${formatVisitCount(totalVisitCount)}` : status === 'mine' ? `Был(а) ты · ${formatVisitCount(totalVisitCount)}` : status === 'friend' ? `Был(а) друг · ${formatVisitCount(totalVisitCount)}` : 'В списке · ещё не посещали'
-    }><Store size={17} />{totalVisitCount > 0 && <small className="place-thumb-visit-count">{totalVisitCount}</small>}</div>
+    }><Store size={17} />{totalVisitCount > 0 && <small className="place-thumb-visit-count"><AnimatedNumber value={totalVisitCount}/></small>}</div>
     <div className="restaurant-main">
       <b>{place.custom_name || 'Мак'}</b>
       <span>{formatLocationLine(place) || 'Адрес не указан'}</span>
       {ratingAverage !== null && <div className="restaurant-row-meta">
-        <span className="restaurant-row-rating"><Star size={11} fill="currentColor"/>{ratingAverage.toFixed(1)}</span>
+        <span className="restaurant-row-rating"><Star size={11} fill="currentColor"/><AnimatedNumber value={ratingAverage} decimals={1}/></span>
         <span className="restaurant-row-rating-source">{ratingSource}</span>
       </div>}
     </div>
@@ -1982,7 +2023,7 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
           <text x="50" y="60" textAnchor="middle" className="stats-ring-caption">посещено</text>
         </svg>
         <div>
-          <strong>{visitedCount} <small>из {totalPlaces}</small></strong>
+          <strong><AnimatedNumber value={visitedCount}/> <small>из <AnimatedNumber value={totalPlaces}/></small></strong>
           <span>{totalPlaces ? 'мест из списка посещено' : 'В этой карте пока нет маков'}</span>
         </div>
       </div>
@@ -1991,7 +2032,7 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
       <div className="stats-chart-heading"><b>Ритм посещений</b><small>За последние шесть месяцев</small></div>
       <div className="stats-month-bars">
         {months.map((month, index) => <div className="stats-month-column" key={month.key}>
-          <span>{monthlyCounts[index] || ''}</span>
+          <span>{monthlyCounts[index] ? <AnimatedNumber value={monthlyCounts[index]}/> : ''}</span>
           <div className="stats-month-track"><i style={{ height: Math.max(4, monthlyCounts[index] / maxMonth * 100) + '%' }}/></div>
           <small>{month.label}</small>
         </div>)}
@@ -2006,10 +2047,10 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
         {ratingCounts.map((count, index) => <div className="stats-rating-row" key={index}>
           <b>{index + 1}★</b>
           <div><i style={{ width: (count / totalRatedReviews * 100) + '%' }}/></div>
-          <small>{count} · {Math.round(count / totalRatedReviews * 100)}%</small>
+          <small><AnimatedNumber value={count}/> · <AnimatedNumber value={Math.round(count / totalRatedReviews * 100)}/> %</small>
         </div>)}
       </div> : <div className="stats-distribution-empty">Пока нет оценённых маков.</div>}
-      <div className="stats-chart-foot"><span>Всего оценок</span><strong>{totalRatedReviews}</strong></div>
+      <div className="stats-chart-foot"><span>Всего оценок</span><strong><AnimatedNumber value={totalRatedReviews}/></strong></div>
     </div>
   </section>;
 }
@@ -2039,9 +2080,9 @@ function TasteHeatmap({ ratings = [], comparisonRatings = [], title = 'Карт�
         {axes.map((axis,index)=>{
           const value=values[index], other=otherValues[index];
           return <div className="stats-taste-tile" key={axis.key} style={{'--taste-strength':value===null?0:value/5}}>
-            <div className="stats-taste-tile-top"><span>{axis.label}</span><strong>{value===null?'—':value.toFixed(1)}<small>/5</small></strong></div>
+            <div className="stats-taste-tile-top"><span>{axis.label}</span><strong>{value===null?'—':<AnimatedNumber value={value} decimals={1}/>}<small>/5</small></strong></div>
             <div className="stats-taste-tile-track"><i style={{width:(value===null?0:value/5*100)+'%'}}/></div>
-            {hasOther && <small className="stats-taste-compare">{other===null?'У других —':comparisonLabel+': '+other.toFixed(1)}</small>}
+            {hasOther && <small className="stats-taste-compare">{other===null?'У других —':<>{comparisonLabel}: <AnimatedNumber value={other} decimals={1}/></>}</small>}
           </div>;
         })}
       </div>}
@@ -2094,9 +2135,9 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
             </div>
           </section>
           <div className="stats-personal-kpis">
-            <div className="stats-kpi-primary"><small>Посещено</small><strong>{visited}</strong><span>из {totalPlaces} маков в списке</span></div>
-            <div><small>Оценено</small><strong>{rated}</strong><span>маков</span></div>
-            <div><small>Средняя оценка</small><strong>{score(average)}<em>/ 5</em></strong><span>по личным оценкам</span></div>
+            <div className="stats-kpi-primary"><small>Посещено</small><strong><AnimatedNumber value={visited}/></strong><span>из <AnimatedNumber value={totalPlaces}/> маков в списке</span></div>
+            <div><small>Оценено</small><strong><AnimatedNumber value={rated}/></strong><span>маков</span></div>
+            <div><small>Средняя оценка</small><strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}<em>/ 5</em></strong><span>по личным оценкам</span></div>
           </div>
           <PersonalStatsCharts totalPlaces={totalPlaces} visits={ownVisits} ratings={ownRatings}/>
           <TasteHeatmap ratings={ownRatings} comparisonRatings={comparisonRatings} title="Карта вкусов" comparisonLabel="Среднее других"/>
@@ -2136,17 +2177,17 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
       {showingAll&&<div className="stats-aggregate-groups"><Layers3 size={14}/>{groupsCount} {groupsCount===1?'группа':groupsCount<5?'группы':'групп'}</div>}
     </div>
     <div className="stats-aggregate-kpis">
-      <div className="stats-aggregate-kpi featured"><small>Маков в карте</small><strong>{restaurants.length}</strong><span>сохранено</span></div>
-      <div className="stats-aggregate-kpi"><small>Посещений</small><strong>{totalVisitCount}</strong><span>суммарно по участникам</span></div>
-      <div className="stats-aggregate-kpi"><small>Уникальных мест</small><strong>{visitedCount}</strong><span>каждый мак считается один раз</span></div>
-      <div className="stats-aggregate-kpi"><small>Средняя оценка</small><strong>{score(average)}<em>/ 5</em></strong><span>{ratedCount} оценённых мест</span></div>
+      <div className="stats-aggregate-kpi featured"><small>Маков в карте</small><strong><AnimatedNumber value={restaurants.length}/></strong><span>сохранено</span></div>
+       <div className="stats-aggregate-kpi"><small>Посещений</small><strong><AnimatedNumber value={totalVisitCount}/></strong><span>суммарно по участникам</span></div>
+       <div className="stats-aggregate-kpi"><small>Уникальных мест</small><strong><AnimatedNumber value={visitedCount}/></strong><span>каждый мак считается один раз</span></div>
+       <div className="stats-aggregate-kpi"><small>Средняя оценка</small><strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}<em>/ 5</em></strong><span><AnimatedNumber value={ratedCount}/> оценённых мест</span></div>
     </div>
     <div className="stats-aggregate-chart-grid">
       <div className="stats-aggregate-card">
         <div className="stats-aggregate-card-head"><b>Посещения по месяцам</b><small>Последние шесть месяцев</small></div>
         <div className="stats-aggregate-months">
           {months.map((month,index)=><div className="stats-aggregate-month" key={month.key}>
-            <span>{byMonth[index]||''}</span><div><i style={{height:Math.max(3,byMonth[index]/maxMonth*100)+'%'}}/></div><small>{month.label}</small>
+            <span>{byMonth[index]?<AnimatedNumber value={byMonth[index]}/>:''}</span><div><i style={{height:Math.max(3,byMonth[index]/maxMonth*100)+'%'}}/></div><small>{month.label}</small>
           </div>)}
         </div>
       </div>
@@ -2158,10 +2199,10 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
           {distribution.map((count,index)=><div className="stats-aggregate-distribution-row" key={index}>
             <b>{index+1}★</b>
             <div><i style={{width:(count/totalRatedReviews*100)+'%'}}/></div>
-            <small>{count} · {Math.round(count/totalRatedReviews*100)}%</small>
+            <small><AnimatedNumber value={count}/> · <AnimatedNumber value={Math.round(count / totalRatedReviews * 100)}/> %</small>
           </div>)}
         </div> : <div className="stats-aggregate-empty">Пока нет оценок.</div>}
-        <div className="stats-distribution-total">Всего отзывов с оценкой <strong>{totalRatedReviews}</strong></div>
+        <div className="stats-distribution-total">Всего отзывов с оценкой <strong><AnimatedNumber value={totalRatedReviews}/></strong></div>
       </div>
     </div>
     <TasteHeatmap ratings={ratings} title="Карта вкусов группы" comparisonLabel=""/>
@@ -2193,9 +2234,9 @@ function StatsParticipants({members,visits,ratings,currentUserId,showingAll,onSe
         return <button type="button" className="stats-participant-card" key={member.user_id} onClick={()=>onSelect(member.user_id)}>
           <span className="stats-participant-avatar"><ProfileAvatar member={member} className="stats-avatar-image" role={isMe?'mine':'friend'} fallback="?"/></span>
           <span className="stats-participant-info"><b>{isMe?'Ты':(member.display_name||'Участник')}</b>
-            <small>{visitCount} посещено · {ownRatings.length} оценок</small>
+            <small><AnimatedNumber value={visitCount}/> посещено · <AnimatedNumber value={ownRatings.length}/> оценок</small>
             {showingAll&&<em>{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</em>}</span>
-          <strong>{average===null?'—':average.toFixed(1)}<small>/5</small></strong><ChevronRight size={15}/>
+          <strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}<small>/5</small></strong><ChevronRight size={15}/>
         </button>;
       })}
       {!members.length&&<div className="stats-aggregate-empty">Участники ещё не добавлены.</div>}
@@ -2315,6 +2356,11 @@ function App() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
+
+  const [detailOrigin, setDetailOrigin] = useState(null);
+
+  const [detailClosing, setDetailClosing] = useState(false);
+
   const [showAdd, setShowAdd] = useState(false);
   const [showMobilePlaces, setShowMobilePlaces] = useState(false);
   const [showShare, setShowShare] = useState(false);
@@ -2326,6 +2372,48 @@ function App() {
   const [pendingPlace, setPendingPlace] = useState(EMPTY_PLACE);
   const noticeTimer = useRef(null);
   const detailOverlayRef = useRef(null);
+  const detailCloseTimerRef = useRef(null);
+
+  const selectPlace = useCallback((id, anchor = null) => {
+    window.clearTimeout(detailCloseTimerRef.current);
+    setDetailClosing(false);
+    setDetailOrigin(anchor);
+    setSelectedId(id);
+  }, []);
+
+  const closeSelectedPlace = useCallback(() => {
+    if (!selectedId || detailClosing) return;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      setSelectedId(null);
+      setDetailClosing(false);
+      setDetailOrigin(null);
+      return;
+    }
+    setDetailClosing(true);
+    window.clearTimeout(detailCloseTimerRef.current);
+    detailCloseTimerRef.current = window.setTimeout(() => {
+      setSelectedId(null);
+      setDetailClosing(false);
+      setDetailOrigin(null);
+      detailCloseTimerRef.current = null;
+    }, 460);
+  }, [selectedId, detailClosing]);
+
+  const finishDetailClose = useCallback(event => {
+    if (event.target !== event.currentTarget || event.animationName !== 'mzs-card-collapse') return;
+    window.clearTimeout(detailCloseTimerRef.current);
+    detailCloseTimerRef.current = null;
+    setSelectedId(null);
+    setDetailClosing(false);
+    setDetailOrigin(null);
+  }, []);
+
+  const updateDetailOrigin = useCallback(anchor => {
+    if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)) setDetailOrigin(anchor);
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(detailCloseTimerRef.current), []);
   const [detailPanelHeight, setDetailPanelHeight] = useState(0);
   const mobileSheetDragRef = useRef(null);
 
@@ -2432,8 +2520,8 @@ function App() {
     mobileSheetDragRef.current = null;
     if (event.clientY - drag.startY < 44) return;
     if (drag.sheet === 'places') setShowMobilePlaces(false);
-    if (drag.sheet === 'detail') setSelectedId(null);
-  }, []);
+    if (drag.sheet === 'detail') closeSelectedPlace();
+  }, [closeSelectedPlace]);
 
   const cancelMobileSheetDrag = useCallback(event => {
     if (mobileSheetDragRef.current?.pointerId === event.pointerId) mobileSheetDragRef.current = null;
@@ -4254,7 +4342,17 @@ function App() {
   }, [restaurants, visits, ratings, members, search, filter, ratingFilter, activeUser?.id]);
   const selectedPlace = restaurants.find(place => place.id === selectedId) || null;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const node = detailOverlayRef.current;
+    const stage = node?.parentElement;
+    if (!node || !stage || !detailOrigin) return;
+    const overlayRect = node.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    node.style.setProperty('--detail-origin-x', (detailOrigin.x - overlayRect.left + stageRect.left) + 'px');
+    node.style.setProperty('--detail-origin-y', (detailOrigin.y - overlayRect.top + stageRect.top) + 'px');
+  }, [selectedPlace?.id, detailOrigin]);
+
+useEffect(() => {
     const node = detailOverlayRef.current;
     if (!selectedPlace || !node) {
       setDetailPanelHeight(0);
@@ -4318,7 +4416,7 @@ function App() {
       if (event.key === 'Escape') {
         if (pickMode) cancelMapPick();
         else if (showMobilePlaces) setShowMobilePlaces(false);
-        else if (selectedId) setSelectedId(null);
+        else if (selectedId) closeSelectedPlace();
       } else if (event.key.toLowerCase() === 'n') {
         event.preventDefault();
         if (!pickMode && !showAdd) startMapPick(EMPTY_PLACE, false);
@@ -4334,7 +4432,7 @@ function App() {
     };
     window.addEventListener('keydown', handleShortcuts);
     return () => window.removeEventListener('keydown', handleShortcuts);
-  }, [pickMode, showAdd, showMobilePlaces, selectedId, cancelMapPick, startMapPick, toggleMapFullscreen]);
+  }, [pickMode, showAdd, showMobilePlaces, selectedId, cancelMapPick, closeSelectedPlace, startMapPick, toggleMapFullscreen]);
 
   if (booting) return <div className="loading-screen redesigned-app">
     <div className="loading-mark brand-mark"><FriesMark small /></div>
@@ -4418,13 +4516,13 @@ function App() {
         <div className="pair-panel">
           <div className="pair-person you">
             <ProfileAvatar member={activeMember} className="pair-person-avatar" role="mine" fallback="Я" />
-            <span className="pair-person-copy"><b>{activeMember?.display_name || 'Ты'}</b><small>{mineCount} {mineCount === 1 ? 'мак' : 'маков'}</small></span>
+            <span className="pair-person-copy"><b>{activeMember?.display_name || 'Ты'}</b><small><AnimatedNumber value={mineCount}/> {mineCount === 1 ? 'мак' : 'маков'}</small></span>
             <span className="pair-status-dot mine" style={{ backgroundColor: currentUserColor }} />
           </div>
           <span className="pair-panel-divider" />
           {friendMember ? <div className="pair-person">
             <ProfileAvatar member={friendMember} className="pair-person-avatar" role="friend" fallback="Друг" />
-            <span className="pair-person-copy"><b>{friendMember.display_name || 'Друг'}</b><small>{friendCount} {friendCount === 1 ? 'мак' : 'маков'}</small></span>
+            <span className="pair-person-copy"><b>{friendMember.display_name || 'Друг'}</b><small><AnimatedNumber value={friendCount}/> {friendCount === 1 ? 'мак' : 'маков'}</small></span>
             <span className="pair-status-dot friend" style={{ backgroundColor: friendUserColor }} />
           </div> : <button className="pair-invite-empty" onClick={() => setShowShare(true)}>
             <span className="pair-person-avatar waiting">+</span><span><b>Пригласить друга</b><small>В группе пока только ты</small></span><ChevronRight size={16} />
@@ -4457,7 +4555,7 @@ function App() {
           {filteredRestaurants.length ? filteredRestaurants.map(place =>
             <RestaurantRow key={place.id} place={place} visits={visits} ratings={ratings}
               currentUserId={activeUser?.id} friendUserId={friendMember?.user_id} ratingMode={filter === 'unvisited' ? 'all' : filter} active={place.id === selectedId}
-              onClick={() => { setSelectedId(place.id); setShowMobilePlaces(false); }} />
+              onClick={() => { selectPlace(place.id); setShowMobilePlaces(false); }} />
           ) : <div className="empty-list">
             <div className="empty-list-icon"><MapPin size={20} /></div>
             <b>{restaurants.length ? 'Ничего не найдено' : 'Здесь пока пусто'}</b>
@@ -4470,20 +4568,22 @@ function App() {
         <div className={cx('map-view', selectedPlace && !pickMode && 'has-selected-place')} style={{ '--detail-ui-height': `${detailPanelHeight}px` }}>
           {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}
           <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings} members={members}
-            currentUserId={activeUser?.id} collectionId={collection?.id} selectedId={selectedId} onSelect={setSelectedId}
+            currentUserId={activeUser?.id} collectionId={collection?.id} selectedId={selectedId} onSelect={selectPlace}
+             onSelectionAnchor={updateDetailOrigin} isSelectionClosing={detailClosing}
             pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
-          {selectedPlace && !pickMode && <div className="detail-overlay" ref={detailOverlayRef}>
+          {selectedPlace && !pickMode && <div key={selectedPlace.id} className={cx('detail-overlay', detailClosing && 'is-closing')}
+             ref={detailOverlayRef} onAnimationEnd={finishDetailClose}>
             <button className="mobile-sheet-handle detail-sheet-handle" type="button" aria-label="Скрыть карточку мака свайпом вниз"
               onPointerDown={event => beginMobileSheetDrag(event, 'detail')} onPointerUp={finishMobileSheetDrag}
-              onPointerCancel={cancelMobileSheetDrag} onClick={() => setSelectedId(null)}><span /></button>
+              onPointerCancel={cancelMobileSheetDrag} onClick={closeSelectedPlace}><span /></button>
             <PlaceDetails place={selectedPlace} visits={visits} ratings={ratings} ratingSchemaReady={ratingSchemaReady}
               placeImages={placeCardImages} placeImagesSchemaReady={placeCardImagesSchemaReady} isDemo={isDemo}
               onSavePlaceImage={savePlaceCardImage} onDeletePlaceImage={deletePlaceCardImage}
               members={members} currentUser={activeUser} onSaveImpression={saveImpression}
-              onClose={() => setSelectedId(null)} onDelete={setDeletePlace}
+              onClose={closeSelectedPlace} onDelete={setDeletePlace}
               onShareToGroup={sharePlaceFromDetails}
               busy={busy} onRename={renamePlace} />
           </div>}
