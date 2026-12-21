@@ -9518,12 +9518,71 @@ body { color-scheme: dark; background: #0b0d12; }
   }
 }
 
- 
-/* OSM search pins: keep the visible dot crisp, but give it a generous map hit area. */
+
+
+/* OSM picker: translucent glass matching the place-detail surface. */
+.redesigned-app .map-picker-panel {
+  border:1px solid rgba(213,226,246,.16) !important;
+  border-radius:16px !important;
+  background:linear-gradient(135deg,rgba(38,45,59,.82),rgba(14,18,27,.84)) !important;
+  color:#edf1f7 !important;
+  box-shadow:0 18px 52px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.09) !important;
+  -webkit-backdrop-filter:blur(25px) saturate(155%) !important;
+  backdrop-filter:blur(25px) saturate(155%) !important;
+}
+.redesigned-app .map-picker-heading b {
+  color:#f1f3f7 !important;
+}
+.redesigned-app .map-picker-heading small,
+.redesigned-app .map-picker-count {
+  color:#aab4c3 !important;
+}
+.redesigned-app .map-picker-results {
+  border-top-color:rgba(213,226,246,.12) !important;
+  border-bottom-color:rgba(213,226,246,.12) !important;
+  scrollbar-color:rgba(143,157,178,.30) transparent;
+}
+.redesigned-app .map-picker-results::-webkit-scrollbar { width:4px; }
+.redesigned-app .map-picker-results::-webkit-scrollbar-track { background:transparent; }
+.redesigned-app .map-picker-results::-webkit-scrollbar-thumb {
+  border-radius:99px;
+  background:rgba(143,157,178,.26);
+}
 .redesigned-app .map-picker-result {
   min-height:48px;
   padding:8px;
+  border-bottom-color:rgba(213,226,246,.09) !important;
+  background:transparent !important;
+  color:#e7ebf2 !important;
   touch-action:manipulation;
+}
+.redesigned-app .map-picker-result-row.selected {
+  border-radius:9px;
+  background:rgba(230,110,99,.12);
+  box-shadow:inset 2px 0 rgba(239,142,130,.86);
+}
+.redesigned-app .map-picker-result-row.selected .map-picker-result {
+  background:transparent !important;
+}
+.redesigned-app .map-picker-result:hover:not(:disabled) {
+  background:rgba(255,255,255,.065) !important;
+}
+.redesigned-app .map-picker-result-copy b {
+  color:#f0f2f6 !important;
+  font-size:11px !important;
+}
+.redesigned-app .map-picker-result-copy small {
+  color:#a2adbc !important;
+  font-size:9px !important;
+}
+.redesigned-app .map-picker-result-icon {
+  width:32px;
+  height:32px;
+  flex-basis:32px;
+  border:1px solid rgba(213,226,246,.10);
+  border-radius:9px;
+  background:rgba(255,255,255,.07) !important;
+  color:#e5a099 !important;
 }
 .redesigned-app .map-picker-result-add {
   width:40px;
@@ -9532,82 +9591,43 @@ body { color-scheme: dark; background: #0b0d12; }
   flex:0 0 40px;
   display:grid;
   place-items:center;
+  border:1px solid rgba(239,151,135,.25) !important;
   border-radius:11px;
-  background:rgba(230,93,80,.075);
+  background:rgba(230,93,80,.11) !important;
+  color:#f1a097 !important;
   touch-action:manipulation;
 }
-.redesigned-app .maplibregl-popup.mzs-osm-candidate-popup {
-  z-index:515 !important;
+.redesigned-app .map-picker-result-status,
+.redesigned-app .map-picker-message {
+  color:#a2adbc !important;
+  font-size:9px !important;
 }
-.redesigned-app .maplibregl-popup.mzs-osm-candidate-popup .maplibregl-popup-content {
-  min-width:190px;
-  max-width:240px;
-  padding:13px;
-  border:1px solid rgba(218,225,235,.78);
-  border-radius:13px;
-  background:rgba(255,255,255,.98);
-  color:#303741;
-  box-shadow:0 12px 34px rgba(13,20,30,.24);
+.redesigned-app .map-picker-empty {
+  color:#b0bac8 !important;
 }
-.redesigned-app .maplibregl-popup.mzs-osm-candidate-popup .maplibregl-popup-tip {
-  border-top-color:rgba(255,255,255,.98);
-  border-bottom-color:rgba(255,255,255,.98);
-}
-.redesigned-app .maplibregl-popup.mzs-osm-candidate-popup .maplibregl-popup-close-button {
-  top:5px;
-  right:5px;
-  width:27px;
-  height:27px;
-  border-radius:8px;
-  color:#75808c;
-  font-size:19px;
-  line-height:25px;
-}
-.redesigned-app .maplibregl-popup.mzs-osm-candidate-popup .maplibregl-popup-close-button:hover {
-  background:#f0f2f5;
-  color:#303741;
-}
-.redesigned-app .mzs-osm-candidate-card {
-  display:grid;
-  gap:7px;
-  width:min(215px, calc(100vw - 72px));
-  padding-right:15px;
-}
-.redesigned-app .mzs-osm-candidate-title {
-  color:#303741;
-  font-size:12px;
-  font-weight:800;
-  line-height:1.3;
-}
-.redesigned-app .mzs-osm-candidate-address {
-  display:-webkit-box;
-  overflow:hidden;
-  color:#818c98;
-  font-size:9px;
-  line-height:1.4;
-  -webkit-box-orient:vertical;
-  -webkit-line-clamp:2;
-}
-.redesigned-app .mzs-osm-candidate-add {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  min-height:42px;
-  margin-top:2px;
-  padding:0 13px;
-  border:1px solid rgba(218,108,95,.24);
+.redesigned-app .map-picker-bottom button {
+  min-height:38px;
+  border:1px solid rgba(213,226,246,.13) !important;
   border-radius:9px;
-  background:#e96f63;
-  color:#fff;
-  font-size:11px;
-  font-weight:800;
-  cursor:pointer;
+  background:rgba(255,255,255,.055) !important;
+  color:#e0e6ef !important;
+  font-size:9px;
   touch-action:manipulation;
 }
-.redesigned-app .mzs-osm-candidate-add:hover {
-  background:#dc6258;
+.redesigned-app .map-picker-bottom button:hover:not(:disabled) {
+  background:rgba(255,255,255,.09) !important;
+  border-color:rgba(213,226,246,.22) !important;
+}
+.redesigned-app .map-picker-official-link {
+  color:#ef9c91 !important;
+}
+.redesigned-app .map-picker-official-link:hover {
+  color:#ffb1a7 !important;
 }
 @media (max-width:760px) {
+  .redesigned-app .map-picker-panel {
+    border-radius:17px !important;
+  }
   .redesigned-app .map-picker-result {
     min-height:52px;
     padding:7px 8px;
@@ -9618,10 +9638,43 @@ body { color-scheme: dark; background: #0b0d12; }
     min-height:42px;
     flex-basis:42px;
   }
-  .redesigned-app .maplibregl-popup.mzs-osm-candidate-popup .maplibregl-popup-content {
-    padding:12px;
-  }
-  .redesigned-app .mzs-osm-candidate-add {
-    min-height:44px;
+}
+
+/* Selected OSM candidate: same gentle arrival and pulse language as an active saved pin. */
+.redesigned-app .maplibregl-marker.mzs-osm-candidate-selected-marker {
+  width:42px;
+  height:42px;
+  display:grid;
+  place-items:center;
+  pointer-events:none !important;
+}
+.redesigned-app .mzs-osm-candidate-selected-core {
+  position:relative;
+  width:17px;
+  height:17px;
+  display:block;
+  border:2px solid rgba(255,255,255,.96);
+  border-radius:50%;
+  background:#ff5964;
+  box-shadow:0 0 0 3px rgba(230,93,80,.18),0 5px 15px rgba(0,0,0,.38);
+  animation:mzs-osm-candidate-selected-size 1.8s ease-in-out infinite;
+}
+.redesigned-app .mzs-osm-candidate-selected-core::before {
+  content:'';
+  position:absolute;
+  inset:-8px;
+  border:1.5px solid rgba(255,139,125,.8);
+  border-radius:50%;
+  pointer-events:none;
+  animation:mzs-marker-pulse 1.8s ease-out infinite;
+}
+@keyframes mzs-osm-candidate-selected-size {
+  0%,100% { transform:scale(1); }
+  50% { transform:scale(1.09); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .redesigned-app .mzs-osm-candidate-selected-core,
+  .redesigned-app .mzs-osm-candidate-selected-core::before {
+    animation:none !important;
   }
 }
