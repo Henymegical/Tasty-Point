@@ -9489,3 +9489,31 @@ body { color-scheme: dark; background: #0b0d12; }
     padding-top:0 !important;
   }
 }
+
+
+/* Refine the restaurant-list scrollbar and restore breathing room inside the place card. */
+/* Keep the list scrollbar quiet and integrated into the dark glass sidebar. */
+.redesigned-app .sidebar .restaurant-list {
+  scrollbar-color:rgba(143,157,178,.30) transparent !important;
+  scrollbar-width:thin;
+}
+.redesigned-app .sidebar .restaurant-list::-webkit-scrollbar {
+  width:4px;
+}
+.redesigned-app .sidebar .restaurant-list::-webkit-scrollbar-track {
+  background:transparent;
+}
+.redesigned-app .sidebar .restaurant-list::-webkit-scrollbar-thumb {
+  border-radius:99px;
+  background:rgba(143,157,178,.26);
+}
+.redesigned-app .sidebar .restaurant-list::-webkit-scrollbar-thumb:hover {
+  background:rgba(160,174,195,.38);
+}
+
+/* The scroll pane still starts flush against the header; only its content gets breathing room. */
+@media (max-width:760px) {
+  .redesigned-app .detail-overlay > .place-detail > .detail-scroll-content {
+    padding-top:10px !important;
+  }
+}
