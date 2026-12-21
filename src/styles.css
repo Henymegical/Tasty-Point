@@ -7934,3 +7934,65 @@ body { color-scheme: dark; background: #0b0d12; }
   transform:scale(1.06);
   transform-origin:right center;
 }
+
+/* v37: exact right-half impression photo, flush with the card edge. */
+.redesigned-app .rating-person-photo-background {
+  inset:-1px;
+  border-radius:inherit;
+}
+.redesigned-app .rating-person-photo-background img {
+  width:50%;
+  min-width:50%;
+  max-width:50%;
+  height:100%;
+  flex:0 0 50%;
+  margin:0;
+  object-fit:cover;
+  object-position:right center;
+  transform:none;
+  transform-origin:right center;
+}
+.redesigned-app .rating-person-photo-background::after {
+  background:linear-gradient(90deg,
+    #191e28 0%,
+    #191e28 36%,
+    rgba(25,30,40,.96) 45%,
+    rgba(25,30,40,.82) 53%,
+    rgba(25,30,40,.56) 63%,
+    rgba(25,30,40,.24) 76%,
+    rgba(25,30,40,.06) 89%,
+    rgba(25,30,40,0) 100%);
+}
+
+/* Telegram-like swipe-to-reply: the bubble follows the thumb and reveals a reply glyph. */
+.redesigned-app .chat-message-stack {
+  position:relative;
+  transition:transform .2s cubic-bezier(.2,.72,.25,1);
+}
+.redesigned-app .chat-message-row.reply-swipe-active .chat-message-stack {
+  transition:none;
+  transform:translate3d(var(--chat-reply-swipe-offset,0px),0,0);
+}
+.redesigned-app .chat-swipe-reply-indicator {
+  position:absolute;
+  z-index:2;
+  top:50%;
+  right:-32px;
+  width:25px;
+  height:25px;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(236,143,132,.28);
+  border-radius:50%;
+  background:rgba(48,39,47,.96);
+  color:#ffb3a9;
+  box-shadow:0 4px 14px rgba(0,0,0,.24);
+  pointer-events:none;
+}
+@media (max-width:560px) {
+  .redesigned-app .chat-message-stack { transition-duration:.22s; }
+  .redesigned-app .chat-swipe-reply-indicator { right:-30px; width:24px; height:24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .redesigned-app .chat-message-stack { transition:none !important; }
+}

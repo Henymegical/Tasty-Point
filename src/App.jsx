@@ -1337,6 +1337,7 @@ function GroupChatModal({
   const [showPlacePicker, setShowPlacePicker] = useState(false);
   const [typingUserId, setTypingUserId] = useState(null);
   const [contextMenu, setContextMenu] = useState(null);
+  const [replySwipe, setReplySwipe] = useState(null);
   const messageTouchRef = useRef(null);
   const longPressTimerRef = useRef(null);
   const messageListRef = useRef(null);
@@ -1540,12 +1541,14 @@ function GroupChatModal({
     const touch = event.touches?.[0];
     if (!touch) return;
     if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    setReplySwipe(null);
     messageTouchRef.current = {
       message,
       x: touch.clientX,
       y: touch.clientY,
       longPressed: false,
-      moved: false
+      moved: false,
+      swiping: false
     };
     longPressTimerRef.current = setTimeout(() => {
       const gesture = messageTouchRef.current;
@@ -1558,12 +1561,25 @@ function GroupChatModal({
   function moveMessageTouch(event) {
     const gesture = messageTouchRef.current;
     const touch = event.touches?.[0];
-    if (!gesture || !touch) return;
+    if (!gesture || !touch || gesture.longPressed) return;
     const dx = touch.clientX - gesture.x;
     const dy = touch.clientY - gesture.y;
     if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
       gesture.moved = true;
       if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    }
+
+    // A deliberate horizontal swipe to the left tracks the finger. Vertical
+    // movement remains native scrolling and never starts the reply gesture.
+    if (dx < -8 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      gesture.swiping = true;
+      const distance = Math.min(66, Math.max(0, -dx));
+      gesture.distance = distance;
+      setReplySwipe({ messageId: gesture.message.id, distance });
+    } else if (gesture.swiping) {
+      gesture.swiping = false;
+      gesture.distance = 0;
+      setReplySwipe(null);
     }
   }
 
@@ -1571,14 +1587,13 @@ function GroupChatModal({
     if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
     const gesture = messageTouchRef.current;
     messageTouchRef.current = null;
-    if (!gesture || gesture.longPressed) return;
     const touch = event.changedTouches?.[0];
-    if (!touch) return;
-    const dx = touch.clientX - gesture.x;
-    const dy = touch.clientY - gesture.y;
-    if (dx < -58 && Math.abs(dy) < 48 && !message.deleted_at) {
-      beginReply(message);
-    }
+    const dx = touch && gesture ? touch.clientX - gesture.x : 0;
+    const dy = touch && gesture ? touch.clientY - gesture.y : 0;
+    const shouldReply = Boolean(gesture && !gesture.longPressed && gesture.swiping
+      && dx <= -62 && Math.abs(dy) < 54 && !message.deleted_at);
+    setReplySwipe(null);
+    if (shouldReply) beginReply(message);
   }
 
   // Use the native capture phase for desktop context menus. This runs before
@@ -1722,7 +1737,10 @@ function GroupChatModal({
               const reply = message.reply_to_id ? messages.find(item => item.id === message.reply_to_id) : null;
               const replySender = reply ? groupMembers.find(member => member.user_id === reply.sender_id) : null;
               const timestamp = message.created_at ? new Date(message.created_at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
-              return <div className={'chat-message-row ' + (own ? 'own' : 'incoming') + (message.id === animatedMessageId ? ' message-enter' : '')} key={message.id}
+              const swipeDistance = replySwipe?.messageId === message.id ? replySwipe.distance : 0;
+              return <div className={'chat-message-row ' + (own ? 'own' : 'incoming')
+                + (message.id === animatedMessageId ? ' message-enter' : '')
+                + (swipeDistance > 0 ? ' reply-swipe-active' : '')} key={message.id}
                 data-message-id={message.id}
                 onTouchStart={event => startMessageTouch(event, message)}
                 onTouchMove={moveMessageTouch}
@@ -1730,9 +1748,14 @@ function GroupChatModal({
                 onTouchCancel={() => {
                   if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
                   messageTouchRef.current = null;
+                  setReplySwipe(null);
                 }}>
                 {!own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="?"/>}
-                <div className="chat-message-stack">
+                <div className="chat-message-stack" style={{ '--chat-reply-swipe-offset': String(-swipeDistance) + 'px' }}>
+                  <span className="chat-swipe-reply-indicator" aria-hidden="true"
+                    style={{ opacity: Math.min(1, swipeDistance / 48), transform: 'translateY(-50%) scale(' + (0.72 + Math.min(1, swipeDistance / 48) * 0.28) + ')' }}>
+                    <Reply size={15}/>
+                  </span>
                   <div className="chat-message-bubble" style={{ '--chat-user-color': personColor(sender) }}>
                     <b>{own ? 'Ты' : (sender.display_name || 'Участник')}</b>
                     {message.reply_to_id && (!reply || !reply.deleted_at) && <div className="chat-reply-quote">
