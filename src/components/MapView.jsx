@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AttributionControl, Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Maximize2, Minimize2, Compass } from 'lucide-react';
+import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Compass } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 setWorkerUrl(workerUrl);
@@ -206,23 +206,6 @@ export default function MapView({
   const [currentLocation, setCurrentLocation] = useState(null);
   const [searchMessage, setSearchMessage] = useState('');
   const [flyCenter, setFlyCenter] = useState(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
-  useEffect(() => {
-    const updateFullscreen = () => setIsFullscreen(Boolean(document.fullscreenElement && shellRef.current?.contains(document.fullscreenElement)));
-    document.addEventListener('fullscreenchange', updateFullscreen);
-    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
-  }, []);
-
-  const toggleFullscreen = useCallback(async () => {
-    const node = shellRef.current;
-    if (!node) return;
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (node.requestFullscreen) await node.requestFullscreen();
-    } catch { /* Fullscreen may be denied by browser policy. */ }
-  }, []);
-
   useEffect(() => {
     pickModeRef.current = pickMode;
     onPickRef.current = onPick;
@@ -806,15 +789,10 @@ export default function MapView({
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'} ref={shellRef}>
     <div className="maplibre-host" ref={containerRef} />
-    {adminMode
-      ? <button type="button" className="map-fullscreen-button map-admin-exit-button"
-          onClick={onExitAdminMap} title="Назад к админ-панели" aria-label="Назад к админ-панели">
-          <ArrowLeft size={16}/>
-        </button>
-      : <button type="button" className="map-fullscreen-button" onClick={toggleFullscreen}
-          title={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'} aria-label={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'}>
-          {isFullscreen ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
-        </button>}
+    {adminMode && <button type="button" className="map-fullscreen-button map-admin-exit-button"
+      onClick={onExitAdminMap} title="Назад к админ-панели" aria-label="Назад к админ-панели">
+      <ArrowLeft size={16}/>
+    </button>}
     {!mapReady && !mapError && <div className="map-loading"><LoaderCircle className="spin" size={18} /><span>Загружаем тёмную карту…</span></div>}
     {mapError && <div className="map-load-error">
       <MapPin size={16}/><span>{mapError}</span>
