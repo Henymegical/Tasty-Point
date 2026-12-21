@@ -1011,7 +1011,7 @@ function PlaceDetails({
 
         {rating && !editingMyImpression && <div className="rating-criteria-values">
           {RATING_CATEGORIES.map(category => <span key={category.key}>
-            <small>{category.label}</small><b><AnimatedNumber value={rating[category.key]}/>/5</b>
+            <small>{category.label}</small><b><AnimatedNumber value={rating[category.key]}/></b>
           </span>)}
         </div>}
         {!rating && !editingMyImpression && <p className="rating-not-set">Оценка пока не добавлена</p>}
