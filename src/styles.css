@@ -8801,3 +8801,24 @@ body { color-scheme: dark; background: #0b0d12; }
 @media (prefers-reduced-motion:reduce) {
   .mzs-admin-spinning { animation:none; }
 }
+
+
+.redesigned-app .mzs-admin-activity-list { display:grid; }
+.redesigned-app .mzs-admin-activity-list article {
+  min-height:45px; display:flex; align-items:center; gap:10px; padding:7px 0;
+  border-top:1px solid rgba(255,255,255,.055);
+}
+.redesigned-app .mzs-admin-activity-dot {
+  width:25px; height:25px; flex:0 0 auto; display:grid; place-items:center;
+  color:#f09990; background:rgba(230,105,100,.1); border-radius:8px;
+}
+.redesigned-app .mzs-admin-activity-copy { min-width:0; flex:1; display:grid; gap:3px; }
+.redesigned-app .mzs-admin-activity-copy b {
+  overflow:hidden; color:#e4e5e2; font-size:10px; text-overflow:ellipsis; white-space:nowrap;
+}
+.redesigned-app .mzs-admin-activity-copy small {
+  overflow:hidden; color:#8792a2; font-size:9px; text-overflow:ellipsis; white-space:nowrap;
+}
+.redesigned-app .mzs-admin-activity-list time {
+  color:#8590a0; font-size:9px; white-space:nowrap;
+}
