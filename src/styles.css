@@ -8375,6 +8375,10 @@ body { color-scheme: dark; background: #0b0d12; }
   line-height:1.35;
   font-weight:750;
   letter-spacing:normal;
+  transition:color .16s ease;
+}
+.redesigned-app .place-form-modal .visit-mark-toggle:hover b {
+  color:#eef2f6;
 }
 .redesigned-app .place-form-modal .impression-rating-heading {
   display:grid;
