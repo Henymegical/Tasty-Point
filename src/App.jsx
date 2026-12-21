@@ -18,6 +18,8 @@ import {
 
 const today = () => new Date().toISOString().slice(0, 10);
 const PROFILE_STATUS_EMOJIS = ['💬', '🙂', '🔥', '☕', '🎧', '🌙', '✈️', '🍔', '🫠', '❤️'];
+// This only controls visibility of the admin entry; every API still enforces the server-side allowlist.
+const ADMIN_PANEL_UI_USER_IDS = new Set(['c0ee6761-5087-463f-a737-f99075a181e1']);
 
 function base64UrlToUint8Array(value) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -2525,6 +2527,7 @@ function App() {
 
   const activeUser = isDemo ? { id: demoActiveUser } : currentUser;
   const activeMember = members.find(m => m.user_id === activeUser?.id);
+  const canSeeAdminPanel = isAdmin || (!isDemo && ADMIN_PANEL_UI_USER_IDS.has(currentUser?.id));
 
   const presenceGroupIds = [...new Set([...(availableGroups || []).map(group => group.id), collection?.id].filter(Boolean))];
   const presenceGroupKey = presenceGroupIds.sort().join('|');
@@ -3849,7 +3852,7 @@ function App() {
         if (alive) {
           const allowed = response.ok && payload.isAdmin === true;
           setIsAdmin(allowed);
-          if (!allowed) setShowAdminPanel(false);
+          if (!allowed && !ADMIN_PANEL_UI_USER_IDS.has(currentUser?.id)) setShowAdminPanel(false);
         }
       } catch {
         if (alive) {
@@ -4667,7 +4670,7 @@ useEffect(() => {
     <header className="topbar brand-only" aria-label="Мака за строчество">
       <div className="brand-wordmark"><b>Мака за строчество</b></div>
       <div className="topbar-right-actions">
-        {isAdmin && <button type="button" className="topbar-admin-button"
+        {canSeeAdminPanel && <button type="button" className="topbar-admin-button"
           onClick={() => setShowAdminPanel(true)} title="Открыть админ-панель">
           <ShieldCheck size={15}/><span>Админ-панель</span>
         </button>}
@@ -4708,7 +4711,7 @@ useEffect(() => {
         onClick={() => { setInsightsTab('activity'); setShowInsights(true); }}><Activity size={18}/></button>
       <button className="nav-rail-action" type="button" title="Статистика" aria-label="Статистика"
         onClick={() => { setInsightsTab('stats'); setShowInsights(true); }}><TrendingUp size={18}/></button>
-      {isAdmin && <button className="nav-rail-action nav-rail-admin" type="button" title="Админ-панель" aria-label="Админ-панель"
+      {canSeeAdminPanel && <button className="nav-rail-action nav-rail-admin" type="button" title="Админ-панель" aria-label="Админ-панель"
         onClick={() => setShowAdminPanel(true)}><ShieldCheck size={18}/></button>}
       <div className="nav-rail-spacer"/>
       <button className="nav-rail-action nav-rail-hotkeys" type="button" title="Горячие клавиши" aria-label="Горячие клавиши"
