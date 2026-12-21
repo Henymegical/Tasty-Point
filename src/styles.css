@@ -8294,3 +8294,68 @@ body { color-scheme: dark; background: #0b0d12; }
     clip-path: none !important;
   }
 }
+
+
+/* MЗС v43 — clearer add-place visit toggle and rating hierarchy. */
+.redesigned-app .place-form-modal .impression-form-heading b {
+  color:#f0f2f6;
+  font-size:14px;
+  line-height:1.25;
+  font-weight:800;
+  letter-spacing:-.02em;
+}
+.redesigned-app .place-form-modal .visit-mark-toggle {
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+}
+.redesigned-app .place-form-modal .visit-mark-toggle input {
+  appearance:none;
+  -webkit-appearance:none;
+  display:block;
+  box-sizing:border-box;
+  flex:0 0 19px !important;
+  width:19px !important;
+  min-width:19px !important;
+  max-width:19px !important;
+  height:19px !important;
+  min-height:19px !important;
+  max-height:19px !important;
+  aspect-ratio:1 / 1;
+  padding:0 !important;
+  margin:0 !important;
+  border:1px solid #6c7889;
+  border-radius:5px;
+  background:#202733;
+}
+.redesigned-app .place-form-modal .visit-mark-toggle b {
+  color:#edf0f4;
+  font-size:12px;
+  line-height:1.25;
+  font-weight:750;
+}
+.redesigned-app .place-form-modal .impression-rating-heading {
+  display:grid;
+  justify-content:start;
+  align-items:start;
+  gap:3px;
+  margin-top:3px;
+}
+.redesigned-app .place-form-modal .impression-rating-heading b {
+  color:#f0f2f6;
+  font-size:13px;
+  line-height:1.25;
+  font-weight:800;
+  letter-spacing:-.015em;
+}
+.redesigned-app .place-form-modal .impression-rating-heading small {
+  color:#9da8b8;
+  font-size:9px;
+  line-height:1.4;
+  font-weight:500;
+}
+@media (max-width:760px) {
+  .redesigned-app .place-form-modal .impression-form-heading b { font-size:13px; }
+  .redesigned-app .place-form-modal .impression-rating-heading b { font-size:12px; }
+  .redesigned-app .place-form-modal .impression-rating-heading small { font-size:8.5px; }
+}

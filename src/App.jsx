@@ -810,8 +810,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
 
       {!initial?.id && <div className="impression-form-section place-add-mode-section">
         <div className="impression-form-heading">
-          <div><b>{markVisited ? 'Впечатления' : 'В список на будущее'}</b>
-            <small>{markVisited ? 'Личная отметка о посещении' : 'Добавить место без отметки о посещении'}</small></div>
+          <div><b>{markVisited ? 'Впечатления' : 'В список на будущее'}</b></div>
         </div>
         <label className={cx('visit-mark-toggle', markVisited && 'is-active')}>
           <input type="checkbox" checked={markVisited} onChange={event => setMarkVisited(event.target.checked)} />
