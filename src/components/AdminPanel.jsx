@@ -6,6 +6,15 @@ import {
 import MapView from './MapView.jsx';
 import { supabase } from '../lib.js';
 
+const activityLabels = {
+  place_added: 'добавил мак',
+  place_removed: 'удалил мак',
+  visit_added: 'отметил посещение',
+  impression_saved: 'обновил впечатление',
+  rating_saved: 'поставил оценку',
+  place_updated: 'изменил данные мака'
+};
+
 const ratingLabels = [
   ['room', 'Интерьер'], ['location', 'Расположение'], ['food', 'Еда'], ['vibe', 'Атмосфера']
 ];
@@ -103,6 +112,7 @@ export default function AdminPanel({ onClose }) {
   const visits = data?.visits || [];
   const ratings = data?.ratings || [];
   const groups = data?.groups || [];
+  const recentActivity = data?.recent_activity || [];
   const summary = data?.summary || {};
   const userById = useMemo(() => new Map(users.map(user => [user.user_id, user])), [users]);
   const placeById = useMemo(() => new Map(places.map(place => [place.id, place])), [places]);
@@ -230,6 +240,15 @@ export default function AdminPanel({ onClose }) {
               <span className="mzs-admin-popular-copy"><b>{place.name || 'Мак'}</b><small>{[place.city, place.region].filter(Boolean).join(', ') || 'Адрес не указан'}</small></span>
               <strong>{number(place.visitor_count)} чел.</strong>
             </button>)}</div> : <div className="mzs-admin-muted">Пока нет отметок о посещении.</div>}
+          </section>
+
+          <section className="mzs-admin-card">
+            <div className="mzs-admin-card-head"><h3>Последняя активность</h3><span>{number(summary.activity_events_count)} событий всего</span></div>
+            {recentActivity.length ? <div className="mzs-admin-activity-list">{recentActivity.map((event, index) => <article key={event.id || index}>
+              <span className="mzs-admin-activity-dot"><Activity size={12} /></span>
+              <span className="mzs-admin-activity-copy"><b>{event.actor_name} {activityLabels[event.event_type] || 'совершил действие'}</b><small>{event.place_name || event.group_name || 'МЗС'}{event.group_name && event.place_name ? ' · ' + event.group_name : ''}</small></span>
+              <time>{dateTime(event.created_at)}</time>
+            </article>)}</div> : <div className="mzs-admin-muted">История активности пока пуста или миграция событий ещё не установлена.</div>}
           </section>
           {data.warnings?.length > 0 && <div className="mzs-admin-warnings"><b>Что ещё нужно настроить</b>{data.warnings.map((warning, index) => <p key={index}>{warning}</p>)}</div>}
         </>}
