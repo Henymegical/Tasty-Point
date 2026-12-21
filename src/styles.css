@@ -901,11 +901,11 @@ button, input, textarea, select { font-family: inherit; }
 .redesigned-app .modal-head p { color: #89929d; font-size: 9px; }
 .redesigned-app .modal-head .icon-button { color: #89929d; }
 .redesigned-app .modal-card label { color: #5d6875; font-size: 10px; }
-.redesigned-app .modal-card input, .redesigned-app .modal-card textarea, .redesigned-app .modal-card select {
+.redesigned-app .modal-card input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]), .redesigned-app .modal-card textarea, .redesigned-app .modal-card select {
   background: #fafbfc; border: 1px solid #e3e7eb; border-radius: 8px;
   color: #303741; font-size: 11px;
 }
-.redesigned-app .modal-card input:focus, .redesigned-app .modal-card textarea:focus {
+.redesigned-app .modal-card input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):not([type="range"]):focus, .redesigned-app .modal-card textarea:focus {
   border-color: #e3a16f; box-shadow: 0 0 0 3px rgba(233,138,61,.1);
 }
 .redesigned-app .button.primary {
