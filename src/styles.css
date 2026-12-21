@@ -7031,17 +7031,14 @@ body { color-scheme: dark; background: #0b0d12; }
   filter:saturate(.86);
 }
 .stats-personal-popup .stats-profile-cover-placeholder {
-  background:
-    radial-gradient(ellipse at 82% 8%, color-mix(in srgb,var(--profile-accent) 42%,transparent), transparent 55%),
-    linear-gradient(135deg,#252b38,#121720 76%);
+  background:linear-gradient(180deg,#1a1d22 0%,#111317 100%);
 }
 .stats-personal-popup .stats-profile-cover-shade {
   position:absolute;
   z-index:1;
   inset:0;
-  background:
-    linear-gradient(0deg,rgba(10,13,19,.97),rgba(10,13,19,.62) 43%,rgba(10,13,19,.08) 100%),
-    linear-gradient(90deg,rgba(10,13,19,.48),transparent 78%);
+  pointer-events:none;
+  background:linear-gradient(0deg,rgba(10,13,19,.97) 0%,rgba(10,13,19,.62) 43%,rgba(10,13,19,.08) 100%);
 }
 .stats-personal-popup .stats-profile-hero .stats-profile-heading {
   position:relative;
@@ -8825,10 +8822,84 @@ body { color-scheme: dark; background: #0b0d12; }
 
 
 /* МЗС v56: clearly label the current account UUID for secure admin assignment. */
-.redesigned-app .redesigned-app .settings-account-id-footer {
-  margin-top:9px; padding-top:9px; border-top:1px solid rgba(255,255,255,.06);
-  color:#788493; font-size:9px; line-height:1.4; white-space:nowrap;
-  overflow-x:auto; scrollbar-width:none;
+.redesigned-app .settings-account-id-footer {
+  display:block; margin-top:7px; padding:0; border:0;
+  color:#626b78; font-size:8px; font-weight:400; line-height:1.25;
+  white-space:nowrap; overflow-x:auto; scrollbar-width:none;
 }
 .redesigned-app .settings-account-id-footer::-webkit-scrollbar { display:none; }
-.redesigned-app .settings-account-id-footer code { color:#8995a4; font:inherit; user-select:text; }
+.redesigned-app .settings-account-id-footer code {
+  color:#626b78; font:inherit; font-weight:400; user-select:text;
+}
+
+
+/* Admin entry is visible in the top bar once the server confirms the account role. */
+.topbar-right-actions { display:flex; align-items:center; justify-content:flex-end; gap:9px; min-width:0; }
+.topbar-admin-button {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-height:34px; padding:0 12px; border:1px solid rgba(224,145,125,.24);
+  border-radius:9px; color:#e9b1a4; background:rgba(173,91,77,.10);
+  font-size:10px; font-weight:700; cursor:pointer;
+  transition:background .16s,border-color .16s;
+}
+.topbar-admin-button:hover { background:rgba(173,91,77,.17); border-color:rgba(224,145,125,.38); }
+@media (max-width:560px) {
+  .topbar-right-actions { gap:6px; }
+  .topbar-admin-button { min-height:31px; padding:0 8px; gap:5px; font-size:9px; }
+  .topbar-admin-button svg { width:13px; height:13px; }
+}
+
+/* Profile preview opened by tapping an avatar in chat messages. */
+.chat-message-avatar-button {
+  display:inline-flex; align-items:center; justify-content:center;
+  flex:0 0 25px; width:25px; height:25px; padding:0;
+  border:0; border-radius:50%; background:transparent; cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.chat-message-avatar-button:focus-visible { outline:2px solid rgba(224,145,125,.8); outline-offset:3px; }
+.chat-mini-profile-modal { width:min(420px,calc(100vw - 28px)); }
+.chat-mini-profile { display:grid; gap:14px; padding-bottom:2px; }
+.chat-mini-profile-hero {
+  position:relative; min-height:150px; display:flex; align-items:flex-end; overflow:hidden;
+  border:1px solid rgba(255,255,255,.09); border-radius:14px; isolation:isolate; background:#111317;
+}
+.chat-mini-profile-cover,.chat-mini-profile-cover-placeholder {
+  position:absolute; z-index:0; inset:0; width:100%; height:100%;
+}
+.chat-mini-profile-cover { display:block; object-fit:cover; object-position:center 42%; opacity:.82; filter:saturate(.88); }
+.chat-mini-profile-cover-placeholder { background:linear-gradient(180deg,#1b1e23 0%,#101216 100%); }
+.chat-mini-profile-shade {
+  position:absolute; z-index:1; inset:0; pointer-events:none;
+  background:linear-gradient(0deg,rgba(8,10,14,.97) 0%,rgba(8,10,14,.58) 48%,rgba(8,10,14,.06) 100%);
+}
+.chat-mini-profile-identity {
+  position:relative; z-index:2; display:flex; align-items:flex-end; gap:12px;
+  width:100%; min-width:0; padding:14px;
+}
+.chat-mini-profile-avatar {
+  width:56px; height:56px; flex:0 0 56px; border-width:2px;
+  box-shadow:0 4px 17px rgba(0,0,0,.36),0 0 0 4px rgba(255,255,255,.035);
+}
+.chat-mini-profile-identity > div { min-width:0; display:grid; gap:6px; padding-bottom:3px; }
+.chat-mini-profile-identity > div > b {
+  color:#fff; font-size:16px; font-weight:800; line-height:1.2; overflow-wrap:anywhere;
+  text-shadow:0 2px 8px rgba(0,0,0,.55);
+}
+.chat-mini-profile-presence { display:inline-flex; align-items:center; gap:6px; color:#aeb7c4; font-size:9px; }
+.chat-mini-profile-status { display:grid; gap:7px; padding:0 2px; }
+.chat-mini-profile-status > small { color:#788493; font-size:8px; font-weight:800; letter-spacing:.12em; }
+.chat-mini-profile-status p {
+  display:flex; align-items:flex-start; gap:8px; margin:0; color:#e2e5ea;
+  font-size:12px; line-height:1.5; overflow-wrap:anywhere;
+}
+.chat-mini-profile-status p > span { flex:0 0 auto; }
+.chat-mini-profile-status p.muted { color:#7e8998; font-size:10px; }
+.chat-mini-profile-color {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding-top:10px; border-top:1px solid rgba(255,255,255,.07);
+  color:#a5afbd; font-size:10px;
+}
+.chat-mini-profile-color > i {
+  width:13px; height:13px; border:1px solid rgba(255,255,255,.25);
+  border-radius:50%; box-shadow:0 0 0 3px rgba(255,255,255,.035);
+}
