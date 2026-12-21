@@ -517,7 +517,14 @@ function AuthScreen() {
       if (resetError) throw resetError;
       setMessage('Если аккаунт с этой почтой существует, письмо со ссылкой для сброса пароля отправлено.');
     } catch (resetError) {
-      setError(resetError.message || 'Не удалось отправить письмо для сброса пароля.');
+      const details = [resetError?.code, resetError?.message].filter(Boolean).join(' ').toLowerCase();
+      if (details.includes('over_email_send_rate_limit') || details.includes('email rate limit exceeded') || details.includes('over_email_rate_limit')) {
+        setError('Supabase временно ограничил отправку писем: на весь проект доступно только 2 письма в час через встроенную почту. Это общий лимит для входа, подтверждения регистрации и восстановления пароля. Повторные нажатия его не сбросят. Для нормальной работы нужно подключить собственный SMTP-сервис.');
+      } else if (details.includes('over_request_rate_limit')) {
+        setError('Слишком много запросов за короткое время. Подожди несколько минут и попробуй ещё раз.');
+      } else {
+        setError(resetError.message || 'Не удалось отправить письмо для сброса пароля.');
+      }
     } finally {
       setBusy(false);
     }
@@ -1274,6 +1281,7 @@ function SettingsModal({
   const [statusEmojiDraft, setStatusEmojiDraft] = useState(member?.status_emoji || '💬');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [idCopied, setIdCopied] = useState(false);
   const [showMediaDeleteMenu, setShowMediaDeleteMenu] = useState(false);
 
   const currentName = member?.display_name || user?.email?.split('@')[0] || '';
@@ -1353,6 +1361,17 @@ function SettingsModal({
     try { await onSaveStatus({ text: status, emoji: statusEmojiDraft }); }
     catch (saveError) { setError(saveError.message || 'Не удалось обновить статус.'); }
     finally { setBusy(false); }
+  }
+
+  async function copyAccountId() {
+    if (!user?.id) return;
+    try {
+      await navigator.clipboard.writeText(user.id);
+      setIdCopied(true);
+      window.setTimeout(() => setIdCopied(false), 1800);
+    } catch {
+      setError('Не удалось скопировать ID. Его можно выделить и скопировать вручную.');
+    }
   }
 
   return <Modal title="Аккаунт" subtitle="Твой профиль и настройки" onClose={onClose}
@@ -1483,6 +1502,16 @@ function SettingsModal({
         </button>
       </div>
     </section>
+
+    {!isDemo && user?.id && <section className="settings-account-id-section">
+      <div className="settings-section-heading"><div><b>ID аккаунта</b><small>Нужен для назначения прав администратора.</small></div></div>
+      <div className="settings-account-id-row">
+        <code>{user.id}</code>
+        <button type="button" className="button secondary compact" onClick={copyAccountId}>
+          {idCopied ? <Check size={14}/> : <Copy size={14}/>} {idCopied ? 'Скопировано' : 'Копировать'}
+        </button>
+      </div>
+    </section>}
 
     <section className="settings-notifications-section">
       <div className="settings-section-heading">
