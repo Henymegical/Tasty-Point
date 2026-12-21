@@ -7924,3 +7924,13 @@ body { color-scheme: dark; background: #0b0d12; }
     font-size:10px;
   }
 }
+
+/* v36: let the place photo fill the entire right half behind the card-colour fade. */
+.redesigned-app .rating-person-photo-background img {
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:right center;
+  transform:scale(1.06);
+  transform-origin:right center;
+}

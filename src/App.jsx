@@ -1735,11 +1735,9 @@ function GroupChatModal({
                 <div className="chat-message-stack">
                   <div className="chat-message-bubble" style={{ '--chat-user-color': personColor(sender) }}>
                     <b>{own ? 'Ты' : (sender.display_name || 'Участник')}</b>
-                    {message.reply_to_id && <div className="chat-reply-quote">
+                    {message.reply_to_id && (!reply || !reply.deleted_at) && <div className="chat-reply-quote">
                       <strong>{replySender?.display_name || (reply?.sender_id === currentUserId ? 'Ты' : 'Ответ на сообщение')}</strong>
-                      {reply && !reply.deleted_at
-                        ? <span>{reply.message_type === 'place' ? 'Мак: ' + (reply.shared_place_name || 'Общее место') : reply.body}</span>
-                        : !reply ? <span>Сообщение из переписки</span> : null}
+                      <span>{reply ? (reply.message_type === 'place' ? 'Мак: ' + (reply.shared_place_name || 'Общее место') : reply.body) : 'Сообщение из переписки'}</span>
                     </div>}
                     {message.message_type === 'place'
                       ? <div className="chat-shared-place">
