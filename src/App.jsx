@@ -1840,9 +1840,9 @@ function GroupChatModal({
               <span className={cx('chat-presence-dot', presenceReady && (mode === 'people' ? onlineSet.has(targetUserId) : activeGroupOnlineCount > 0) && 'online')}/>
               <span className="chat-context-copy">
                 <b>{mode === 'people' ? (selectedPerson?.display_name || 'Личные сообщения') : (collection?.name || 'Эта группа')}</b>
-                <small>{typingName || (mode === 'people'
+                <small>{mode === 'people'
                   ? (targetUserId ? personPresence(targetUserId) : 'Выбери собеседника')
-                  : presenceReady ? activeGroupOnlineCount + ' из ' + activeGroupUserIds.size + ' участников в сети' : 'Подключаем статусы участников…')}</small>
+                  : presenceReady ? activeGroupOnlineCount + ' из ' + activeGroupUserIds.size + ' участников в сети' : 'Подключаем статусы участников…'}</small>
               </span>
             </div>
             {!notificationPreferences.messages
@@ -1856,7 +1856,6 @@ function GroupChatModal({
                     </button>}
           </div>
 
-          {typingName && <div className="chat-typing-line"><i/><span>{typingName}</span></div>}
 
           <div className="chat-message-viewport">
             <div className="chat-message-list" ref={messageListRef} onScroll={handleMessageListScroll}>
@@ -1961,6 +1960,7 @@ function GroupChatModal({
             </div>
             <button type="button" onClick={cancelComposerMode} aria-label="Отменить"><X size={15}/></button>
           </div>}
+          {typingName && <div className="chat-typing-line"><i/><span>{typingName}</span></div>}
           <form className="chat-composer" onSubmit={submit}>
             <textarea value={draft} onChange={handleDraftChange}
               onKeyDown={handleComposerKeyDown} rows={1} maxLength={2000}
