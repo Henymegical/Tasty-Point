@@ -9070,53 +9070,120 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .mzs-admin-card-head > span { font-size:9px !important; line-height:1.35; color:var(--muted,#929baa); }
 
 
-/* Match the glass navigation surfaces: the map must remain behind the header and rail. */
+/* Glass header overlays the live map instead of sitting above an opaque app body. */
+.redesigned-app { position:relative !important; }
 .redesigned-app .topbar.brand-only,
 .redesigned-app .topbar.brand-only:hover {
-  position: relative !important;
-  z-index: 720 !important;
+  position:absolute !important;
+  inset:0 0 auto 0 !important;
+  z-index:720 !important;
+  height:54px !important;
+  min-height:54px !important;
+  flex:0 0 54px !important;
   background:
     radial-gradient(78% 180% at 16% 0%, rgba(230,93,80,.10), transparent 66%),
     linear-gradient(112deg, rgba(35,40,52,.52) 0%, rgba(25,29,40,.48) 48%, rgba(12,15,23,.52) 100%) !important;
-  border-bottom: 1px solid rgba(255,255,255,.13) !important;
-  box-shadow: 0 8px 26px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.055) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(1.3) !important;
-  backdrop-filter: blur(22px) saturate(1.3) !important;
+  border-bottom:1px solid rgba(255,255,255,.13) !important;
+  box-shadow:0 8px 26px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.055) !important;
+  -webkit-backdrop-filter:blur(22px) saturate(1.3) !important;
+  backdrop-filter:blur(22px) saturate(1.3) !important;
 }
-@media (max-width: 760px) {
-  /* Put the bottom rail over the map so backdrop-filter has real content behind it. */
-  .redesigned-app .app-body {
-    position: relative !important; display: block !important;
-    min-height: 0 !important; overflow: hidden !important;
+.redesigned-app .app-body {
+  position:absolute !important;
+  inset:0 !important;
+  display:block !important;
+  min-width:0 !important;
+  min-height:0 !important;
+  overflow:hidden !important;
+}
+.redesigned-app .main-grid {
+  position:absolute !important;
+  inset:0 0 0 72px !important;
+  width:auto !important;
+  height:auto !important;
+  min-height:0 !important;
+  margin:0 !important;
+  padding:0 !important;
+  overflow:hidden !important;
+}
+.redesigned-app .workspace {
+  position:absolute !important;
+  inset:0 !important;
+  width:100% !important;
+  height:100% !important;
+  min-height:0 !important;
+}
+.redesigned-app .nav-rail {
+  position:absolute !important;
+  z-index:680 !important;
+  top:54px !important;
+  bottom:0 !important;
+  left:0 !important;
+  width:72px !important;
+  min-width:72px !important;
+  height:auto !important;
+  background:rgba(17,21,30,.70) !important;
+  border-right:1px solid rgba(190,202,221,.14) !important;
+  box-shadow:8px 0 28px rgba(0,0,0,.22) !important;
+  -webkit-backdrop-filter:blur(22px) saturate(150%) !important;
+  backdrop-filter:blur(22px) saturate(150%) !important;
+}
+.redesigned-app .sidebar { top:54px !important; }
+.redesigned-app.is-picking .nav-rail { display:none !important; }
+.redesigned-app.is-picking .main-grid { left:0 !important; }
+.redesigned-app .maplibre-host .maplibregl-ctrl-top-right {
+  top:0 !important;
+  right:0 !important;
+  z-index:420 !important;
+}
+.redesigned-app .maplibre-host .maplibregl-ctrl-top-right .maplibregl-ctrl-attrib {
+  margin:0 !important;
+  border-radius:0 0 0 7px !important;
+  background:rgba(12,15,21,.58) !important;
+  -webkit-backdrop-filter:blur(10px) saturate(1.2);
+  backdrop-filter:blur(10px) saturate(1.2);
+}
+@media (max-width:760px) {
+  .redesigned-app .topbar.brand-only,
+  .redesigned-app .topbar.brand-only:hover {
+    height:49px !important;
+    min-height:49px !important;
+    flex-basis:49px !important;
   }
+  .redesigned-app .brand-wordmark b { font-size:25px; }
   .redesigned-app .main-grid {
-    position: absolute !important; inset: 0 !important;
-    width: 100% !important; height: 100% !important; min-height: 0 !important;
-    margin: 0 !important; padding: 0 !important; overflow: hidden !important;
+    inset:0 !important;
+    width:100% !important;
+    height:100% !important;
   }
-  .redesigned-app .workspace {
-    position: absolute !important; inset: 0 !important;
-    width: 100% !important; height: 100% !important; min-height: 0 !important;
+  .redesigned-app .workspace,
+  .redesigned-app .map-view,
+  .redesigned-app .map-shell,
+  .redesigned-app .maplibre-host {
+    height:100% !important;
+    min-height:0 !important;
   }
   .redesigned-app .nav-rail {
-    position: absolute !important; z-index: 680 !important;
-    inset: auto 0 0 0 !important; width: 100% !important; min-width: 0 !important;
-    height: 61px !important; min-height: 61px !important; flex: none !important;
-    background:
-      radial-gradient(110% 220% at 14% 0%, rgba(230,93,80,.10), transparent 72%),
-      linear-gradient(112deg, rgba(35,40,52,.52) 0%, rgba(25,29,40,.48) 48%, rgba(12,15,23,.52) 100%) !important;
-    border-top: 1px solid rgba(255,255,255,.13) !important;
-    border-right: 0 !important;
-    box-shadow: 0 -8px 26px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.055) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(1.3) !important;
-    backdrop-filter: blur(22px) saturate(1.3) !important;
+    top:auto !important;
+    right:0 !important;
+    bottom:0 !important;
+    left:0 !important;
+    width:100% !important;
+    min-width:0 !important;
+    height:61px !important;
+    min-height:61px !important;
+    flex-direction:row !important;
+    background:rgba(17,21,30,.76) !important;
+    border-top:1px solid rgba(190,202,221,.14) !important;
+    border-right:0 !important;
+    box-shadow:0 -7px 24px rgba(0,0,0,.23) !important;
+    -webkit-backdrop-filter:blur(22px) saturate(150%) !important;
+    backdrop-filter:blur(22px) saturate(150%) !important;
   }
-  .redesigned-app .nav-rail:hover {
-    background:
-      radial-gradient(110% 220% at 14% 0%, rgba(230,93,80,.10), transparent 72%),
-      linear-gradient(112deg, rgba(35,40,52,.52) 0%, rgba(25,29,40,.48) 48%, rgba(12,15,23,.52) 100%) !important;
+  .redesigned-app .sidebar { top:auto !important; }
+  .redesigned-app .maplibre-host .maplibregl-ctrl-top-right .maplibregl-ctrl-attrib {
+    max-width:calc(100vw - 24px);
+    font-size:7px !important;
   }
-  .redesigned-app.is-picking .nav-rail { display: none !important; }
-  .redesigned-app.is-picking .main-grid,
-  .redesigned-app.is-picking .workspace { height: 100% !important; }
+  .redesigned-app.is-picking .main-grid { height:100% !important; }
 }
