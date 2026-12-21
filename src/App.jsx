@@ -2106,7 +2106,6 @@ function GroupChatModal({
           ? <p><span>{profileMember.status_emoji || '💬'}</span>{profileMember.status_text}</p>
           : <p className="muted">Статус не установлен</p>}
       </section>
-      <div className="chat-mini-profile-color"><span>Цвет профиля</span><i style={{backgroundColor:personColor(profileMember)}}/></div>
     </div>
   </Modal>}
   </>;
@@ -3841,7 +3840,10 @@ function App() {
         const { data: authData } = await supabase.auth.getSession();
         const token = authData?.session?.access_token;
         if (!token) {
-          if (alive) { setIsAdmin(false); setShowAdminPanel(false); }
+          if (alive) {
+            setIsAdmin(false);
+            if (!ADMIN_PANEL_UI_USER_IDS.has(currentUser?.id)) setShowAdminPanel(false);
+          }
           return;
         }
         const response = await fetch('/api/admin/access', {
@@ -3857,7 +3859,7 @@ function App() {
       } catch {
         if (alive) {
           setIsAdmin(false);
-          setShowAdminPanel(false);
+          if (!ADMIN_PANEL_UI_USER_IDS.has(currentUser?.id)) setShowAdminPanel(false);
         }
       }
     };
@@ -4669,17 +4671,11 @@ useEffect(() => {
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
       <div className="brand-wordmark"><b>Мака за строчество</b></div>
-      <div className="topbar-right-actions">
-        {canSeeAdminPanel && <button type="button" className="topbar-admin-button"
-          onClick={() => setShowAdminPanel(true)} title="Открыть админ-панель">
-          <ShieldCheck size={15}/><span>Админ-панель</span>
-        </button>}
-        <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
-          type="button" title="Аккаунт" aria-label="Аккаунт" onClick={() => setShowSettings(true)}>
-          {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
-          <span className="account-label">Аккаунт</span>
-        </button>
-      </div>
+      <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
+        type="button" title="Аккаунт" aria-label="Аккаунт" onClick={() => setShowSettings(true)}>
+        {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
+        <span className="account-label">Аккаунт</span>
+      </button>
     </header>
     <div className="app-body">
     <aside className="nav-rail" aria-label="Навигация МЗС">
@@ -4836,7 +4832,7 @@ useEffect(() => {
       allGroupInsights={allGroupInsights} allGroupInsightsLoading={allGroupInsightsLoading}
       groupsCount={availableGroups.length || 1}
       onLoadAllGroupInsights={loadAllGroupInsights} onClose={() => setShowInsights(false)} />}
-    {showAdminPanel && isAdmin && <AdminPanel onClose={() => setShowAdminPanel(false)} />}
+    {showAdminPanel && canSeeAdminPanel && <AdminPanel onClose={() => setShowAdminPanel(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember}
       avatarSchemaReady={avatarSchemaReady} coverSchemaReady={coverSchemaReady} colorSchemaReady={colorSchemaReady}
       profileCustomizationSchemaReady={profileCustomizationSchemaReady} isDemo={isDemo}
