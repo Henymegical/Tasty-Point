@@ -2407,6 +2407,8 @@ function App() {
   const [groupColors, setGroupColors] = useState({});
   const [showGroupManager, setShowGroupManager] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [sidebarHoverOpen, setSidebarHoverOpen] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(true);
   const [isMobileLayout, setIsMobileLayout] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches);
@@ -3778,6 +3780,75 @@ function App() {
   }, [applyDemo, loadGroup, notify]);
 
   useEffect(() => {
+    let alive = true;
+    if (isDemo || !supabase || !currentUser?.id) {
+      setIsAdmin(false);
+      setShowAdminPanel(false);
+      return () => { alive = false; };
+    }
+    const checkAdminAccess = async () => {
+      try {
+        const { data: authData } = await supabase.auth.getSession();
+        const token = authData?.session?.access_token;
+        if (!token) return;
+        const response = await fetch('/api/admin/access', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (alive) {
+          const allowed = response.ok && payload.isAdmin === true;
+          setIsAdmin(allowed);
+          if (!allowed) setShowAdminPanel(false);
+        }
+      } catch {
+        if (alive) {
+          setIsAdmin(false);
+          setShowAdminPanel(false);
+        }
+      }
+    };
+    void checkAdminAccess();
+    return () => { alive = false; };
+  }, [isDemo, currentUser?.id]);
+
+  useEffect(() => {
+    if (isDemo || !supabase || !currentUser?.id) return undefined;
+    let trackingAvailable = true;
+    let sessionKey = '';
+    try {
+      sessionKey = sessionStorage.getItem('mzs-usage-session-v1') || '';
+      if (!sessionKey) {
+        sessionKey = crypto.randomUUID();
+        sessionStorage.setItem('mzs-usage-session-v1', sessionKey);
+      }
+    } catch {
+      sessionKey = crypto.randomUUID();
+    }
+    const recordHeartbeat = async () => {
+      if (!trackingAvailable || document.visibilityState === 'hidden' || !document.hasFocus()) return;
+      try {
+        const { error: heartbeatError } = await supabase.rpc('mzs_record_usage_heartbeat', {
+          p_session_key: sessionKey
+        });
+        if (heartbeatError && /mzs_record_usage_heartbeat|PGRST202|42883|schema cache/i.test(heartbeatError.message || '')) {
+          trackingAvailable = false;
+        }
+      } catch {
+        // Usage analytics must never interfere with ordinary app use.
+      }
+    };
+    void recordHeartbeat();
+    const interval = window.setInterval(recordHeartbeat, 60000);
+    document.addEventListener('visibilitychange', recordHeartbeat);
+    window.addEventListener('focus', recordHeartbeat);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', recordHeartbeat);
+      window.removeEventListener('focus', recordHeartbeat);
+    };
+  }, [isDemo, currentUser?.id]);
+
+  useEffect(() => {
     if (!isDemo || !collection) return;
     saveDemoState({ ...demoState, restaurants, visits, ratings, members, collection, activityEvents });
     setDemoState(old => ({ ...old, restaurants, visits, ratings, members, collection, activityEvents }));
@@ -4504,11 +4575,16 @@ useEffect(() => {
     return () => window.removeEventListener('keydown', handleShortcuts);
   }, [pickMode, showAdd, showMobilePlaces, selectedId, cancelMapPick, closeSelectedPlace, startMapPick, toggleMapFullscreen]);
 
+  const passwordRecoveryRoute = typeof window !== 'undefined' && (
+    new URLSearchParams(window.location.search).get('resetPassword') === '1' ||
+    /type=recovery/i.test(window.location.hash)
+  );
   if (booting) return <div className="loading-screen redesigned-app">
     <div className="loading-mark brand-mark"><FriesMark small /></div>
     <div className="loading-copy"><b>Собираем вашу карту</b><span>Подтягиваем маки и воспоминания</span></div>
     <div className="loading-progress"><i/></div>
   </div>;
+  if (passwordRecoveryRoute) return <PasswordRecoveryScreen hasSession={Boolean(session?.user)} />;
   if (isSupabaseConfigured && !session?.user && !isDemo) return <AuthScreen />;
   if (isSupabaseConfigured && session?.user && needsGroup && !isDemo) return <GroupSetup user={session.user} onCreate={createGroup} onJoin={joinGroup} onSignOut={handleSignOut} />;
 
@@ -4566,6 +4642,8 @@ useEffect(() => {
         onClick={() => { setInsightsTab('activity'); setShowInsights(true); }}><Activity size={18}/></button>
       <button className="nav-rail-action" type="button" title="Статистика" aria-label="Статистика"
         onClick={() => { setInsightsTab('stats'); setShowInsights(true); }}><TrendingUp size={18}/></button>
+      {isAdmin && <button className="nav-rail-action nav-rail-admin" type="button" title="Админ-панель" aria-label="Админ-панель"
+        onClick={() => setShowAdminPanel(true)}><ShieldCheck size={18}/></button>}
       <div className="nav-rail-spacer"/>
       <button className="nav-rail-action nav-rail-hotkeys" type="button" title="Горячие клавиши" aria-label="Горячие клавиши"
         onClick={() => setShowKeyboardHelp(true)}><CircleHelp size={18}/></button>
@@ -4689,6 +4767,7 @@ useEffect(() => {
       allGroupInsights={allGroupInsights} allGroupInsightsLoading={allGroupInsightsLoading}
       groupsCount={availableGroups.length || 1}
       onLoadAllGroupInsights={loadAllGroupInsights} onClose={() => setShowInsights(false)} />}
+    {showAdminPanel && isAdmin && <AdminPanel onClose={() => setShowAdminPanel(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember}
       avatarSchemaReady={avatarSchemaReady} coverSchemaReady={coverSchemaReady} colorSchemaReady={colorSchemaReady}
       profileCustomizationSchemaReady={profileCustomizationSchemaReady} isDemo={isDemo}
