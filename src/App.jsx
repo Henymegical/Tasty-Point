@@ -1555,6 +1555,7 @@ function GroupChatModal({
   const wasNearBottomRef = useRef(true);
   const [animatedMessageId, setAnimatedMessageId] = useState(null);
   const [showNewMessagesButton, setShowNewMessagesButton] = useState(false);
+  const [profileMember, setProfileMember] = useState(null);
   const typingChannelRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const people = [...new Map(groupMembers.filter(member => member.user_id !== currentUserId).map(member => [member.user_id, member])).values()]
@@ -1881,7 +1882,7 @@ function GroupChatModal({
     ? (groupMembers.find(member => member.user_id === typingUserId)?.display_name || 'Участник') + ' печатает…'
     : '';
 
-  return <Modal title="Сообщения"
+  return <><Modal title="Сообщения"
     subtitle={mode === 'people' ? (selectedPerson?.display_name || 'Личные диалоги') : (collection?.name || 'Эта группа')}
     onClose={onClose} wide className="chat-modal">
     <div className="group-chat">
@@ -1976,7 +1977,15 @@ function GroupChatModal({
                   messageTouchRef.current = null;
                   setReplySwipe(null);
                 }}>
-                <ProfileAvatar member={sender} className="chat-message-avatar" fallback={own ? 'Я' : '?'}/>
+                <button type="button" className="chat-message-avatar-button"
+                  onClick={event => { event.stopPropagation(); setProfileMember(sender); }}
+                  onTouchStart={event => event.stopPropagation()}
+                  onTouchMove={event => event.stopPropagation()}
+                  onTouchEnd={event => event.stopPropagation()}
+                  onTouchCancel={event => event.stopPropagation()}
+                  aria-label={'Открыть профиль: ' + (sender.display_name || (own ? 'Ты' : 'Участник'))}>
+                  <ProfileAvatar member={sender} className="chat-message-avatar" fallback={own ? 'Я' : '?'}/>
+                </button>
                 <div className="chat-message-stack">
                   <span className="chat-swipe-reply-indicator" aria-hidden="true"
                     style={{ opacity: Math.min(1, swipeDistance / 48), transform: 'translateY(-50%) scale(' + (0.72 + Math.min(1, swipeDistance / 48) * 0.28) + ')' }}>
@@ -2068,7 +2077,37 @@ function GroupChatModal({
         </>}
       </>}
     </div>
-  </Modal>;
+  </Modal>
+  {profileMember && <Modal title="Профиль" subtitle={profileMember.display_name || 'Участник'}
+    onClose={() => setProfileMember(null)} className="chat-mini-profile-modal">
+    <div className="chat-mini-profile">
+      <section className="chat-mini-profile-hero">
+        {profileMember.cover_url
+          ? <img className="chat-mini-profile-cover" src={profileMember.cover_url} alt="" draggable="false"/>
+          : <div className="chat-mini-profile-cover-placeholder"/>}
+        <div className="chat-mini-profile-shade"/>
+        <div className="chat-mini-profile-identity">
+          <ProfileAvatar member={profileMember} className="chat-mini-profile-avatar"
+            role={profileMember.user_id === currentUserId ? 'mine' : 'friend'} fallback="?"/>
+          <div>
+            <b>{profileMember.display_name || (profileMember.user_id === currentUserId ? 'Ты' : 'Участник')}</b>
+            <span className="chat-mini-profile-presence">
+              <i className={cx('chat-presence-dot', presenceReady && onlineSet.has(profileMember.user_id) && 'online')}/>
+              {personPresence(profileMember.user_id)}
+            </span>
+          </div>
+        </div>
+      </section>
+      <section className="chat-mini-profile-status">
+        <small>СТАТУС</small>
+        {profileMember.status_text
+          ? <p><span>{profileMember.status_emoji || '💬'}</span>{profileMember.status_text}</p>
+          : <p className="muted">Статус не установлен</p>}
+      </section>
+      <div className="chat-mini-profile-color"><span>Цвет профиля</span><i style={{backgroundColor:personColor(profileMember)}}/></div>
+    </div>
+  </Modal>}
+  </>;
 }
 
 function KeyboardShortcutsModal({ onClose }) {
@@ -3798,9 +3837,13 @@ function App() {
       try {
         const { data: authData } = await supabase.auth.getSession();
         const token = authData?.session?.access_token;
-        if (!token) return;
+        if (!token) {
+          if (alive) { setIsAdmin(false); setShowAdminPanel(false); }
+          return;
+        }
         const response = await fetch('/api/admin/access', {
-          headers: { Authorization: 'Bearer ' + token }
+          headers: { Authorization: 'Bearer ' + token },
+          cache: 'no-store'
         });
         const payload = await response.json().catch(() => ({}));
         if (alive) {
@@ -3815,8 +3858,17 @@ function App() {
         }
       }
     };
+    const onReturnToTab = () => {
+      if (document.visibilityState === 'visible') void checkAdminAccess();
+    };
     void checkAdminAccess();
-    return () => { alive = false; };
+    window.addEventListener('focus', onReturnToTab);
+    document.addEventListener('visibilitychange', onReturnToTab);
+    return () => {
+      alive = false;
+      window.removeEventListener('focus', onReturnToTab);
+      document.removeEventListener('visibilitychange', onReturnToTab);
+    };
   }, [isDemo, currentUser?.id]);
 
   useEffect(() => {
@@ -4614,11 +4666,17 @@ useEffect(() => {
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
       <div className="brand-wordmark"><b>Мака за строчество</b></div>
-      <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
-        type="button" title="Аккаунт" aria-label="Аккаунт" onClick={() => setShowSettings(true)}>
-        {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
-        <span className="account-label">Аккаунт</span>
-      </button>
+      <div className="topbar-right-actions">
+        {isAdmin && <button type="button" className="topbar-admin-button"
+          onClick={() => setShowAdminPanel(true)} title="Открыть админ-панель">
+          <ShieldCheck size={15}/><span>Админ-панель</span>
+        </button>}
+        <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
+          type="button" title="Аккаунт" aria-label="Аккаунт" onClick={() => setShowSettings(true)}>
+          {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
+          <span className="account-label">Аккаунт</span>
+        </button>
+      </div>
     </header>
     <div className="app-body">
     <aside className="nav-rail" aria-label="Навигация МЗС">
