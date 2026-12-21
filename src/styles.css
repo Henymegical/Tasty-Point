@@ -9070,9 +9070,11 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .mzs-admin-card-head > span { font-size:9px !important; line-height:1.35; color:var(--muted,#929baa); }
 
 
-/* Keep the main brand header frosted-glass like the navigation rail. */
+/* Match the glass navigation surfaces: the map must remain behind the header and rail. */
 .redesigned-app .topbar.brand-only,
 .redesigned-app .topbar.brand-only:hover {
+  position: relative !important;
+  z-index: 720 !important;
   background:
     radial-gradient(78% 180% at 16% 0%, rgba(230,93,80,.10), transparent 66%),
     linear-gradient(112deg, rgba(35,40,52,.52) 0%, rgba(25,29,40,.48) 48%, rgba(12,15,23,.52) 100%) !important;
@@ -9080,4 +9082,41 @@ body { color-scheme: dark; background: #0b0d12; }
   box-shadow: 0 8px 26px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.055) !important;
   -webkit-backdrop-filter: blur(22px) saturate(1.3) !important;
   backdrop-filter: blur(22px) saturate(1.3) !important;
+}
+@media (max-width: 760px) {
+  /* Put the bottom rail over the map so backdrop-filter has real content behind it. */
+  .redesigned-app .app-body {
+    position: relative !important; display: block !important;
+    min-height: 0 !important; overflow: hidden !important;
+  }
+  .redesigned-app .main-grid {
+    position: absolute !important; inset: 0 !important;
+    width: 100% !important; height: 100% !important; min-height: 0 !important;
+    margin: 0 !important; padding: 0 !important; overflow: hidden !important;
+  }
+  .redesigned-app .workspace {
+    position: absolute !important; inset: 0 !important;
+    width: 100% !important; height: 100% !important; min-height: 0 !important;
+  }
+  .redesigned-app .nav-rail {
+    position: absolute !important; z-index: 680 !important;
+    inset: auto 0 0 0 !important; width: 100% !important; min-width: 0 !important;
+    height: 61px !important; min-height: 61px !important; flex: none !important;
+    background:
+      radial-gradient(110% 220% at 14% 0%, rgba(230,93,80,.10), transparent 72%),
+      linear-gradient(112deg, rgba(35,40,52,.52) 0%, rgba(25,29,40,.48) 48%, rgba(12,15,23,.52) 100%) !important;
+    border-top: 1px solid rgba(255,255,255,.13) !important;
+    border-right: 0 !important;
+    box-shadow: 0 -8px 26px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.055) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(1.3) !important;
+    backdrop-filter: blur(22px) saturate(1.3) !important;
+  }
+  .redesigned-app .nav-rail:hover {
+    background:
+      radial-gradient(110% 220% at 14% 0%, rgba(230,93,80,.10), transparent 72%),
+      linear-gradient(112deg, rgba(35,40,52,.52) 0%, rgba(25,29,40,.48) 48%, rgba(12,15,23,.52) 100%) !important;
+  }
+  .redesigned-app.is-picking .nav-rail { display: none !important; }
+  .redesigned-app.is-picking .main-grid,
+  .redesigned-app.is-picking .workspace { height: 100% !important; }
 }
