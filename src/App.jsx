@@ -3418,14 +3418,8 @@ function App() {
 
   useEffect(() => {
     notificationViewRef.current = { open: showChat, mode: chatMode, targetUserId: chatTargetUserId };
-    if (showChat) {
-      setChatUnreadCount(0);
-      if (chatMode === 'people' && chatTargetUserId) {
-        setDirectUnreadCounts(old => old[chatTargetUserId]
-          ? { ...old, [chatTargetUserId]: 0 }
-          : old);
-      }
-    } else void refreshChatUnreadCount();
+    if (showChat) setChatUnreadCount(0);
+    else void refreshChatUnreadCount();
   }, [showChat, chatMode, chatTargetUserId, collection?.id, refreshChatUnreadCount]);
 
   useEffect(() => {
