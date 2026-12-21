@@ -21,6 +21,7 @@ CREATE INDEX IF NOT EXISTS app_usage_sessions_user_idx
 
 ALTER TABLE public.app_usage_sessions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.app_usage_sessions FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.app_usage_sessions TO service_role;
 
 CREATE OR REPLACE FUNCTION public.mzs_record_usage_heartbeat(p_session_key uuid)
 RETURNS void
