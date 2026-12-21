@@ -30,8 +30,15 @@ function normalizePlaceToken(value) {
 }
 
 function placeOsmKey(place) {
-  if (place?.osm_id == null || place.osm_id === '') return '';
-  return String(place.osm_type || 'node').toLowerCase() + ':' + String(place.osm_id);
+  if (place?.osm_id != null && place.osm_id !== '') {
+    return String(place.osm_type || 'node').toLowerCase() + ':' + String(place.osm_id);
+  }
+  if (String(place?.source || '').toLowerCase() === 'osm') {
+    const sourceId = String(place.source_id || '');
+    const match = sourceId.match(/^((?:node|way|relation):\d+)/i);
+    if (match) return match[1].toLowerCase();
+  }
+  return '';
 }
 
 function hasPlaceCoordinates(place) {
@@ -401,7 +408,7 @@ export default function AdminPanel({ onClose }) {
           </div>
           <div className="mzs-admin-metrics">
             <article><span><Users size={15} /> Аккаунты</span><b>{number(summary.users_count)}</b><small>{number(summary.active_users_24h)} активны за 24 часа · {number(summary.active_users_7d)} за неделю</small></article>
-            <article><span><Store size={15} /> Места в каталоге</span><b>{number(summary.places_count)}</b><small>{number(summary.visited_places_count)} уже посещали</small></article>
+            <article><span><Store size={15} /> Уникальные маки</span><b>{number(summary.places_count)}</b><small>{number(summary.visited_places_count)} уже посещали</small></article>
             <article><span><MapIcon size={15} /> Посещения</span><b>{number(summary.total_visit_count)}</b><small>{number(summary.visits_count)} пользовательских отметок</small></article>
             <article><span><Star size={15} /> Оценки и отзывы</span><b>{number(summary.ratings_count + summary.notes_count)}</b><small>{number(summary.ratings_count)} оценок · {number(summary.notes_count)} заметок</small></article>
             <article><span><MessageCircle size={15} /> Сообщения</span><b>{number(summary.messages_count)}</b><small>{number(summary.group_messages_count)} групповых · {number(summary.direct_messages_count)} личных</small></article>
