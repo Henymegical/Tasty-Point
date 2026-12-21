@@ -3226,11 +3226,17 @@ function App() {
     try {
       const direct = chatMode === 'people' && chatTargetUserId;
       const payload = direct
-        ? { sender_id: currentUser.id, recipient_id: chatTargetUserId, body: text, reply_to_id: replyToId }
-        : { collection_id: collection?.id, sender_id: currentUser.id, body: text, reply_to_id: replyToId };
-      const { data, error } = direct
-        ? await supabase.from('direct_messages').insert(payload).select('*').single()
-        : await supabase.from('group_messages').insert(payload).select('*').single();
+        ? { sender_id: currentUser.id, recipient_id: chatTargetUserId, body: text }
+        : { collection_id: collection?.id, sender_id: currentUser.id, body: text };
+      if (replyToId) payload.reply_to_id = replyToId;
+      const table = direct ? 'direct_messages' : 'group_messages';
+      let result = await supabase.from(table).insert(payload).select('*').single();
+      if (result.error && replyToId && ['42703','PGRST204'].includes(String(result.error.code || ''))) {
+        // Keep plain messaging usable when an older database has no reply column yet.
+        delete payload.reply_to_id;
+        result = await supabase.from(table).insert(payload).select('*').single();
+      }
+      const { data, error } = result;
       if (error) throw error;
       setChatMessages(old => old.some(message => message.id === data.id) ? old : [...old, data]);
       void sendChatPush(data.id, Boolean(direct), 'new');
@@ -3617,20 +3623,22 @@ function App() {
     if (chatMode === 'people' && !chatTargetUserId) { setChatSchemaReady(true); return undefined; }
     const loadMessages = async () => {
       const schemaTable = direct ? 'direct_messages' : 'group_messages';
-      const { error: schemaError } = await supabase.from(schemaTable)
-        .select('reply_to_id,message_type,shared_place_id,edited_at,deleted_at').limit(1);
+      // Probe only the base table. Optional v20 columns (replies, shared places,
+      // editing and soft deletion) must not disable ordinary text chat.
+      const { error: schemaError } = await supabase.from(schemaTable).select('id').limit(1);
       if (!alive) return;
-      const isMissingChatStructure = error => {
-        const message = String(error?.message || '').toLowerCase();
-        const code = String(error?.code || '');
-        return ['42P01','42703','PGRST204','PGRST205','PGRST200'].includes(code)
-          || /does not exist|could not find the .*column|schema cache|relation .* not found|column .* not found/.test(message);
-      };
-      if (schemaError && isMissingChatStructure(schemaError)) {
-        setChatSchemaReady(false);
-        return;
+      if (schemaError) {
+        const code = String(schemaError.code || '');
+        const message = String(schemaError.message || '');
+        if (['42P01','PGRST205'].includes(code)
+          || /relation .* does not exist|could not find the table|table .* not found/i.test(message)) {
+          setChatSchemaReady(false);
+          console.warn('Base chat table is unavailable:', schemaError);
+          return;
+        }
+        // Permission/network errors are not evidence of a missing migration.
+        console.warn('Chat table probe failed:', schemaError);
       }
-      if (schemaError) console.warn('Chat schema probe failed for a non-schema reason:', schemaError);
       const { error: readStateError } = await supabase.from('chat_read_states')
         .select('conversation_key,read_cursor_version').eq('user_id', currentUser.id).limit(1);
       if (!alive) return;
@@ -3644,14 +3652,9 @@ function App() {
       const { data, error } = await query;
       if (!alive) return;
       if (error) {
-        if (['42P01','42703','PGRST204','PGRST205','PGRST200'].includes(String(error.code || ''))
-          || /group_messages|direct_messages|schema cache|does not exist|relation|column .* not found/i.test(error.message || '')) {
-          setChatSchemaReady(false);
-        } else {
-          setChatSchemaReady(true);
-          notify('Не удалось загрузить сообщения. Проверь соединение и попробуй открыть чат ещё раз.');
-          console.warn('Chat messages failed to load:', error);
-        }
+        setChatSchemaReady(true);
+        notify('Не удалось загрузить сообщения. Проверь соединение и попробуй открыть чат ещё раз.');
+        console.warn('Chat messages failed to load:', error);
         return;
       }
       setChatMessages(data || []); setChatSchemaReady(true);
