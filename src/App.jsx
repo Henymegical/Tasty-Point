@@ -1736,7 +1736,11 @@ function GroupChatModal({
               };
               const reply = message.reply_to_id ? messages.find(item => item.id === message.reply_to_id) : null;
               const replySender = reply ? groupMembers.find(member => member.user_id === reply.sender_id) : null;
-              const timestamp = message.created_at ? new Date(message.created_at).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
+              const createdAt = message.created_at ? new Date(message.created_at) : null;
+              const timestamp = createdAt && !Number.isNaN(createdAt.getTime())
+                ? createdAt.toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit', year:'numeric' })
+                  + ' в ' + createdAt.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' })
+                : '';
               const swipeDistance = replySwipe?.messageId === message.id ? replySwipe.distance : 0;
               return <div className={'chat-message-row ' + (own ? 'own' : 'incoming')
                 + (message.id === animatedMessageId ? ' message-enter' : '')
@@ -1750,14 +1754,18 @@ function GroupChatModal({
                   messageTouchRef.current = null;
                   setReplySwipe(null);
                 }}>
-                {!own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="?"/>}
+                <ProfileAvatar member={sender} className="chat-message-avatar" fallback={own ? 'Я' : '?'}/>
                 <div className="chat-message-stack" style={{ '--chat-reply-swipe-offset': String(-swipeDistance) + 'px' }}>
                   <span className="chat-swipe-reply-indicator" aria-hidden="true"
                     style={{ opacity: Math.min(1, swipeDistance / 48), transform: 'translateY(-50%) scale(' + (0.72 + Math.min(1, swipeDistance / 48) * 0.28) + ')' }}>
                     <Reply size={15}/>
                   </span>
                   <div className="chat-message-bubble" style={{ '--chat-user-color': personColor(sender) }}>
-                    <b>{own ? 'Ты' : (sender.display_name || 'Участник')}</b>
+                    <div className="chat-message-heading">
+                      <b>{sender.display_name || (own ? 'Ты' : 'Участник')}</b>
+                      {timestamp && <time dateTime={message.created_at}>{timestamp}</time>}
+                      {message.edited_at && <small>изменено</small>}
+                    </div>
                     {message.reply_to_id && (!reply || !reply.deleted_at) && <div className="chat-reply-quote">
                       <strong>{replySender?.display_name || (reply?.sender_id === currentUserId ? 'Ты' : 'Ответ на сообщение')}</strong>
                       <span>{reply ? (reply.message_type === 'place' ? 'Мак: ' + (reply.shared_place_name || 'Общее место') : reply.body) : 'Сообщение из переписки'}</span>
@@ -1770,13 +1778,8 @@ function GroupChatModal({
                           <button type="button" onClick={() => onOpenPlace?.(message.shared_place_id)}>Открыть место <ArrowRight size={13}/></button>
                         </div>
                       : <p>{message.body}</p>}
-                    <div className="chat-message-meta">
-                      <time>{timestamp}{message.edited_at ? ' · изменено' : ''}</time>
-
-                    </div>
                   </div>
                 </div>
-                {own && <ProfileAvatar member={sender} className="chat-message-avatar" fallback="Я"/>}
               </div>;
             }) : <div className="chat-first-message">
               <div className="chat-empty-icon"><MessageCircle size={24}/></div>
