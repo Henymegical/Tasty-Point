@@ -7757,3 +7757,51 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .place-form-modal .rating-editor-row > span { font-size:10.5px; }
   .redesigned-app .place-form-modal .rating-score-buttons button { width:25px; height:27px; }
 }
+
+/* v33: avatar and profile-cover controls share one compact action row. */
+.redesigned-app .account-settings-modal .settings-profile-media-actions {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:10px;
+}
+.redesigned-app .account-settings-modal .settings-media-control {
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.redesigned-app .account-settings-modal .settings-media-control > label.button {
+  min-height:38px;
+  height:38px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  margin:0;
+  padding:0 12px;
+  font-size:12px;
+  cursor:pointer;
+}
+.redesigned-app .account-settings-modal .settings-media-control .settings-icon-action {
+  width:38px;
+  min-width:38px;
+  height:38px;
+  min-height:38px;
+}
+.redesigned-app .account-settings-modal .settings-media-control input[type=file] {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  white-space:nowrap;
+  clip-path:inset(50%);
+}
+@media (max-width:420px) {
+  .redesigned-app .account-settings-modal .settings-profile-media-actions { gap:8px; }
+  .redesigned-app .account-settings-modal .settings-media-control { gap:5px; }
+  .redesigned-app .account-settings-modal .settings-media-control > label.button {
+    padding:0 10px;
+  }
+}

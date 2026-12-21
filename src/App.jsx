@@ -1171,47 +1171,35 @@ function SettingsModal({
       </div>
     </div>
     {!isDemo && !avatarSchemaReady && <p className="settings-avatar-hint">Для аватаров сначала выполни supabase/migrate-v10.sql в SQL Editor Supabase.</p>}
-    <div className="settings-avatar-actions">
-      <label className="button secondary"><UserRound size={15}/> {member?.avatar_path || avatarDraft ? 'Изменить фото профиля' : 'Добавить фото профиля'}
-        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} disabled={isDemo || !avatarSchemaReady || busy}/>
-      </label>
-      {member?.avatar_path && <button type="button" className="button ghost compact settings-icon-action"
-        onClick={removeAvatar} disabled={busy || isDemo || !avatarSchemaReady}
-        title="Убрать фото" aria-label="Убрать фото"><Trash2 size={15}/></button>}
-      {avatarDraft && <button type="button" className="button primary compact settings-icon-action" onClick={saveAvatar}
-        disabled={busy} title="Сохранить фото" aria-label="Сохранить фото">
-        {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
-      </button>}
-    </div>
-    {!isDemo && member?.avatar_path && <p className="settings-avatar-hint">Фото используется как аватар. Фон карточки настраивается отдельно ниже, как в личной статистике. При замене аватара прежний файл удаляется из хранилища.</p>}
-
-    <section className="settings-cover-section">
-      <div className="settings-section-heading">
-        <div><b>Фон профиля</b><small>Обложка отображается за аватаром и именем в этой карточке и в личной статистике.</small></div>
+    <div className="settings-avatar-actions settings-profile-media-actions">
+      <div className="settings-media-control">
+        <label className="button secondary"><UserRound size={15}/> Аватар
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} disabled={isDemo || !avatarSchemaReady || busy}/>
+        </label>
+        {member?.avatar_path && <button type="button" className="button ghost compact settings-icon-action"
+          onClick={removeAvatar} disabled={busy || isDemo || !avatarSchemaReady}
+          title="Удалить аватар" aria-label="Удалить аватар"><Trash2 size={15}/></button>}
+        {avatarDraft && <button type="button" className="button primary compact settings-icon-action" onClick={saveAvatar}
+          disabled={busy} title="Сохранить аватар" aria-label="Сохранить аватар">
+          {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
+        </button>}
       </div>
-      <div className="settings-cover-preview">
-        {coverDraft
-          ? <img src={coverDraft} alt="Предпросмотр новой обложки"/>
-          : member?.cover_url
-            ? <img src={member.cover_url} alt="Текущий фон профиля"/>
-            : <div className="settings-cover-placeholder"><ImagePlus size={20}/><span>Фон пока не установлен</span></div>}
-      </div>
-      <div className="settings-cover-actions">
-        <label className="button secondary compact"><ImagePlus size={14}/>{member?.cover_path || coverDraft ? 'Выбрать другой фон' : 'Добавить фон'}
+      <div className="settings-media-control">
+        <label className="button secondary"><ImagePlus size={15}/> Фон
           <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={chooseCover}
             disabled={isDemo || !coverSchemaReady || busy}/>
         </label>
         {member?.cover_path && !coverDraft && <button type="button" className="button ghost compact settings-icon-action"
           onClick={removeCover} disabled={busy || isDemo || !coverSchemaReady}
-          title="Убрать фон" aria-label="Убрать фон"><Trash2 size={15}/></button>}
+          title="Удалить фон" aria-label="Удалить фон"><Trash2 size={15}/></button>}
         {coverDraft && <button type="button" className="button primary compact settings-icon-action" onClick={saveCover}
           disabled={busy} title="Сохранить фон" aria-label="Сохранить фон">
           {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
         </button>}
       </div>
-      {!coverSchemaReady && !isDemo && <p className="settings-avatar-hint">Для отдельного фона выполни supabase/migrate-v25.sql в SQL Editor Supabase.</p>}
-      {member?.cover_path && <p className="settings-avatar-hint">При замене прежняя обложка удаляется из хранилища после успешного сохранения новой.</p>}
-    </section>
+    </div>
+    {!avatarSchemaReady && !isDemo && <p className="settings-avatar-hint">Для аватара сначала выполни supabase/migrate-v10.sql в SQL Editor Supabase.</p>}
+    {!coverSchemaReady && !isDemo && <p className="settings-avatar-hint">Для фона выполни supabase/migrate-v25.sql в SQL Editor Supabase.</p>}
 
     <section className="settings-name-section">
       <label htmlFor="settings-display-name">Имя в группах</label>
