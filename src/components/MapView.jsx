@@ -187,6 +187,7 @@ export default function MapView({
   const previewPopupRef = useRef(null);
   const fittedCollectionRef = useRef(null);
   const candidateByKeyRef = useRef(new Map());
+  const selectedCandidateKeyRef = useRef(null);
   const onCandidateSelectRef = useRef(null);
   const userLocationMarkerRef = useRef(null);
   const pickModeRef = useRef(pickMode);
@@ -346,6 +347,27 @@ export default function MapView({
         return;
       }
 
+      // A missed hit on the currently selected OSM pin must never turn into
+      // an accidental manual-place creation on the second tap.
+      const selectedKey = selectedCandidateKeyRef.current;
+      const selectedCandidate = selectedKey != null
+        ? candidateByKeyRef.current.get(String(selectedKey))
+        : null;
+      if (selectedCandidate) {
+        const selectedScreenPoint = map.project([
+          Number(selectedCandidate.lng),
+          Number(selectedCandidate.lat)
+        ]);
+        const distanceToSelected = Math.hypot(
+          selectedScreenPoint.x - event.point.x,
+          selectedScreenPoint.y - event.point.y
+        );
+        if (distanceToSelected <= hitRadius + 14) {
+          onCandidateSelectRef.current?.(selectedCandidate);
+          return;
+        }
+      }
+
       onPickRef.current({
         lat: Number(event.lngLat.lat.toFixed(6)),
         lng: Number(event.lngLat.lng.toFixed(6))
@@ -435,9 +457,11 @@ export default function MapView({
 
   useEffect(() => {
     if (pickMode) {
+      selectedCandidateKeyRef.current = null;
       setSelectedCandidateKey(null);
       setSearchMessage('Приблизь карту к району и нажми «Найти маки здесь» или выбери точку вручную.');
     } else {
+      selectedCandidateKeyRef.current = null;
       setOsmCandidates([]);
       setSelectedCandidateKey(null);
       setSearchMessage('');
@@ -504,6 +528,7 @@ export default function MapView({
       if (!response.ok) throw new Error(payload.error || 'Поиск временно недоступен');
       const places = Array.isArray(payload.places) ? payload.places : [];
       setOsmCandidates(places);
+      selectedCandidateKeyRef.current = null;
       setSelectedCandidateKey(null);
       setSearchMessage(places.length
         ? `Найдено точек: ${places.length}. Выбери точку на карте или в списке, затем нажми «Добавить мак».`
@@ -516,7 +541,8 @@ export default function MapView({
   }, [bounds, zoom]);
 
   const addOsmPlace = useCallback(place => {
-    setSelectedCandidateKey(candidateKeyFor(place));
+    selectedCandidateKeyRef.current = candidateKeyFor(place);
+    setSelectedCandidateKey(selectedCandidateKeyRef.current);
     completePick({
       ...place,
       source: 'osm',
@@ -526,11 +552,12 @@ export default function MapView({
 
   const focusOsmPlace = useCallback(place => {
     const key = candidateKeyFor(place);
-    if (selectedCandidateKey === key) {
+    if (selectedCandidateKeyRef.current === key) {
       // Repeated taps only keep the candidate selected. Adding is explicit via the plus.
       setSearchMessage(`${displayCandidateName(place.name)} уже выбрана. Для добавления нажми на плюс в списке.`);
       return;
     }
+    selectedCandidateKeyRef.current = key;
     setSelectedCandidateKey(key);
     const map = mapRef.current;
     if (map) {
@@ -541,7 +568,7 @@ export default function MapView({
       });
     }
     setSearchMessage(`${displayCandidateName(place.name)} выбрана. Для добавления нажми на плюс в списке.`);
-  }, [selectedCandidateKey]);
+  }, []);
 
   const locateMe = useCallback(() => {
     if (!navigator.geolocation) {
