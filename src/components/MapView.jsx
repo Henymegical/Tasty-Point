@@ -808,8 +808,8 @@ export default function MapView({
     <div className="maplibre-host" ref={containerRef} />
     {adminMode
       ? <button type="button" className="map-fullscreen-button map-admin-exit-button"
-          onClick={onExitAdminMap} title="Вернуться в админ-панель" aria-label="Вернуться в админ-панель">
-          <ArrowLeft size={16}/><span>В админку</span>
+          onClick={onExitAdminMap} title="Назад к админ-панели" aria-label="Назад к админ-панели">
+          <ArrowLeft size={16}/>
         </button>
       : <button type="button" className="map-fullscreen-button" onClick={toggleFullscreen}
           title={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'} aria-label={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'}>
