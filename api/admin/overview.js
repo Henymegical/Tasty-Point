@@ -42,7 +42,10 @@ export default async function handler(req, res) {
         'user_id,display_name,updated_at',
         'user_id'
       ]),
-      readAdminRows('restaurant_catalog', 'id,name,city,region,address,lat,lng,source,created_at', warnings),
+      readAdminRows('restaurant_catalog', 'id,name,city,region,address,lat,lng,source,source_id,osm_type,osm_id,created_at', warnings, [
+        'id,name,city,region,address,lat,lng,source,source_id,created_at',
+        'id,name,city,region,address,lat,lng,source,created_at'
+      ]),
       readAdminRows('place_visits', 'id,restaurant_id,user_id,visited_on,visit_count,note,created_at', warnings, [
         'id,restaurant_id,user_id,visited_on,note,created_at',
         'restaurant_id,user_id,visited_on,note,created_at'
@@ -130,7 +133,7 @@ export default async function handler(req, res) {
     const groupNames = new Map(collections.map(group => [group.id, group.name]));
     const recentActivity = [...activity]
       .sort((a, b) => Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0))
-      .slice(0, 40)
+      .slice(0, 20)
       .map(event => ({
         id: event.id,
         event_type: event.event_type,
