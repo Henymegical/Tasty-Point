@@ -1072,6 +1072,7 @@ function SettingsModal({
   const [statusEmojiDraft, setStatusEmojiDraft] = useState(member?.status_emoji || '💬');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showMediaDeleteMenu, setShowMediaDeleteMenu] = useState(false);
 
   const currentName = member?.display_name || user?.email?.split('@')[0] || '';
   const currentColor = member?.color_hex || getMemberColor(member?.user_id);
@@ -1176,9 +1177,6 @@ function SettingsModal({
         <label className="button secondary"><UserRound size={15}/> Аватар
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} disabled={isDemo || !avatarSchemaReady || busy}/>
         </label>
-        {member?.avatar_path && <button type="button" className="button ghost compact settings-icon-action"
-          onClick={removeAvatar} disabled={busy || isDemo || !avatarSchemaReady}
-          title="Удалить аватар" aria-label="Удалить аватар"><Trash2 size={15}/></button>}
         {avatarDraft && <button type="button" className="button primary compact settings-icon-action" onClick={saveAvatar}
           disabled={busy} title="Сохранить аватар" aria-label="Сохранить аватар">
           {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
@@ -1189,14 +1187,28 @@ function SettingsModal({
           <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={chooseCover}
             disabled={isDemo || !coverSchemaReady || busy}/>
         </label>
-        {member?.cover_path && !coverDraft && <button type="button" className="button ghost compact settings-icon-action"
-          onClick={removeCover} disabled={busy || isDemo || !coverSchemaReady}
-          title="Удалить фон" aria-label="Удалить фон"><Trash2 size={15}/></button>}
         {coverDraft && <button type="button" className="button primary compact settings-icon-action" onClick={saveCover}
           disabled={busy} title="Сохранить фон" aria-label="Сохранить фон">
           {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
         </button>}
       </div>
+      {(member?.avatar_path || member?.cover_path) && <div className="settings-media-delete">
+        <button type="button" className="button ghost compact settings-icon-action"
+          onClick={() => setShowMediaDeleteMenu(open => !open)}
+          disabled={busy || isDemo}
+          title="Удалить изображение" aria-label="Удалить изображение"
+          aria-haspopup="menu" aria-expanded={showMediaDeleteMenu}>
+          <Trash2 size={15}/>
+        </button>
+        {showMediaDeleteMenu && <div className="settings-media-delete-menu" role="menu" aria-label="Выбрать изображение для удаления">
+          {member?.avatar_path && <button type="button" role="menuitem" onClick={() => { setShowMediaDeleteMenu(false); removeAvatar(); }}>
+            <UserRound size={14}/> Удалить аватар
+          </button>}
+          {member?.cover_path && <button type="button" role="menuitem" onClick={() => { setShowMediaDeleteMenu(false); removeCover(); }}>
+            <ImagePlus size={14}/> Удалить фон
+          </button>}
+        </div>}
+      </div>}
     </div>
     {!avatarSchemaReady && !isDemo && <p className="settings-avatar-hint">Для аватара сначала выполни supabase/migrate-v10.sql в SQL Editor Supabase.</p>}
     {!coverSchemaReady && !isDemo && <p className="settings-avatar-hint">Для фона выполни supabase/migrate-v25.sql в SQL Editor Supabase.</p>}
