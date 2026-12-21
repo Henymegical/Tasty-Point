@@ -9477,3 +9477,15 @@ body { color-scheme: dark; background: #0b0d12; }
 .setup-screen {
   background: #0b0d12 !important;
 }
+
+
+/* Mobile place-card seam: override the legacy higher-specificity header margin. */
+@media (max-width:760px) {
+  .redesigned-app .detail-overlay > .place-detail > .detail-topline {
+    margin-bottom:0 !important;
+  }
+  .redesigned-app .detail-overlay > .place-detail > .detail-scroll-content {
+    margin-top:0 !important;
+    padding-top:0 !important;
+  }
+}
