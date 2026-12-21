@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AttributionControl, Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Maximize2, Minimize2, Compass } from 'lucide-react';
+import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Maximize2, Minimize2, Compass } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 setWorkerUrl(workerUrl);
@@ -178,7 +178,7 @@ function makeCurrentLocationMarker(location) {
 export default function MapView({
   restaurants, visibleRestaurants, visits, ratings, members, currentUserId, collectionId,
   selectedId, onSelect,
-  pickMode, onPick, onAddPlace, adminMode = false
+  pickMode, onPick, onAddPlace, adminMode = false, onExitAdminMap
 }) {
   const containerRef = useRef(null);
   const shellRef = useRef(null);
@@ -806,10 +806,15 @@ export default function MapView({
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'} ref={shellRef}>
     <div className="maplibre-host" ref={containerRef} />
-    <button type="button" className="map-fullscreen-button" onClick={toggleFullscreen}
-      title={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'} aria-label={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'}>
-      {isFullscreen ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
-    </button>
+    {adminMode
+      ? <button type="button" className="map-fullscreen-button map-admin-exit-button"
+          onClick={onExitAdminMap} title="Вернуться в админ-панель" aria-label="Вернуться в админ-панель">
+          <ArrowLeft size={16}/><span>В админку</span>
+        </button>
+      : <button type="button" className="map-fullscreen-button" onClick={toggleFullscreen}
+          title={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'} aria-label={isFullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'}>
+          {isFullscreen ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
+        </button>}
     {!mapReady && !mapError && <div className="map-loading"><LoaderCircle className="spin" size={18} /><span>Загружаем тёмную карту…</span></div>}
     {mapError && <div className="map-load-error">
       <MapPin size={16}/><span>{mapError}</span>
