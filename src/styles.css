@@ -8939,3 +8939,80 @@ body { color-scheme: dark; background: #0b0d12; }
     z-index:8 !important;
   }
 }
+
+
+/* Place detail: fixed glass titlebar, scroll only the information below it. */
+.redesigned-app .detail-overlay {
+  display:flex !important;
+  flex-direction:column !important;
+  overflow:hidden !important;
+  min-height:0;
+}
+.redesigned-app .detail-overlay > .place-detail {
+  display:flex !important;
+  flex:1 1 auto !important;
+  flex-direction:column !important;
+  min-height:0 !important;
+  height:100% !important;
+  overflow:hidden !important;
+}
+.redesigned-app .detail-overlay .detail-topline {
+  position:relative !important;
+  top:auto !important;
+  z-index:5 !important;
+  flex:0 0 auto !important;
+  margin:-17px -17px 0 !important;
+  padding:9px 17px !important;
+  min-height:48px !important;
+  box-sizing:border-box !important;
+  border-bottom:1px solid rgba(213,226,246,.12) !important;
+  border-radius:14px 14px 0 0 !important;
+  background:
+    linear-gradient(112deg,rgba(43,51,67,.62),rgba(16,21,32,.68)) !important;
+  -webkit-backdrop-filter:blur(24px) saturate(155%) !important;
+  backdrop-filter:blur(24px) saturate(155%) !important;
+}
+.redesigned-app .detail-overlay .detail-scroll-content {
+  flex:1 1 auto !important;
+  min-height:0 !important;
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(179,193,214,.34) transparent;
+  padding:11px 0 3px;
+}
+.redesigned-app .detail-overlay .detail-scroll-content::-webkit-scrollbar { width:5px; }
+.redesigned-app .detail-overlay .detail-scroll-content::-webkit-scrollbar-track { background:transparent; }
+.redesigned-app .detail-overlay .detail-scroll-content::-webkit-scrollbar-thumb {
+  background:rgba(179,193,214,.32);
+  border-radius:99px;
+}
+.redesigned-app .detail-overlay .detail-scroll-content::-webkit-scrollbar-thumb:hover {
+  background:rgba(205,216,233,.5);
+}
+@media (max-width:760px) {
+  .redesigned-app .detail-overlay {
+    overflow:hidden !important;
+    padding-top:0 !important;
+  }
+  .redesigned-app .detail-overlay > .place-detail {
+    height:100% !important;
+    min-height:0 !important;
+    padding:17px 16px 14px !important;
+  }
+  .redesigned-app .detail-overlay .detail-topline {
+    margin:-17px -16px 0 !important;
+    padding:8px 16px !important;
+    min-height:46px !important;
+    border-radius:18px 18px 0 0 !important;
+    background:
+      linear-gradient(112deg,rgba(43,51,67,.64),rgba(16,21,32,.70)) !important;
+    -webkit-backdrop-filter:blur(24px) saturate(155%) !important;
+    backdrop-filter:blur(24px) saturate(155%) !important;
+  }
+  .redesigned-app .detail-overlay .detail-scroll-content {
+    padding-top:9px;
+    padding-bottom:10px;
+  }
+}
