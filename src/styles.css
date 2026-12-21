@@ -8445,3 +8445,22 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 .redesigned-app .chat-section-tabs > button:first-child { border-radius: 10px 0 0 10px; }
 .redesigned-app .chat-section-tabs > button:last-child { border-radius: 0 10px 10px 0; }
+
+
+/* v49: align the app wordmark to the left edge of the glass header. */
+.redesigned-app .topbar.brand-only {
+  justify-content: flex-start;
+  padding-left: 22px;
+  padding-right: 18px;
+}
+.redesigned-app .brand-wordmark {
+  width: auto;
+  justify-content: flex-start;
+  text-align: left;
+}
+@media (max-width: 760px) {
+  .redesigned-app .topbar.brand-only {
+    padding-left: 16px;
+    padding-right: 14px;
+  }
+}
