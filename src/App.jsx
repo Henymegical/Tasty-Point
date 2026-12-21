@@ -1381,12 +1381,17 @@ function GroupChatModal({
     if (tracker.conversationKey !== conversationKey) {
       messageListStateRef.current = {
         conversationKey,
-        knownMessageIds: new Set(),
-        initialized: false
+        knownMessageIds: ready ? new Set(visibleMessages.map(message => message.id)) : new Set(),
+        initialized: Boolean(ready)
       };
       wasNearBottomRef.current = true;
       setAnimatedMessageId(null);
       setShowNewMessagesButton(false);
+      if (ready) {
+        requestAnimationFrame(() => {
+          if (messageListRef.current === node) node.scrollTop = node.scrollHeight;
+        });
+      }
       return;
     }
 
