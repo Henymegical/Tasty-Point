@@ -3424,10 +3424,28 @@ function App() {
     return true;
   }, [currentUser?.id, isDemo, placeCardImages, placeCardImagesSchemaReady, notify]);
 
-  const deletePlaceCardImage = useCallback(async place => {
+  const deletePlaceCardImage = useCallback(async (place, { silent = false } = {}) => {
     if (isDemo || !currentUser?.id || !place?.id) return false;
-    const image = placeCardImages.find(item => item.restaurant_id === place.id && item.user_id === currentUser.id);
-    if (!image) return true;
+    // Older projects without v23 cannot contain uploaded impression photos.
+    if (!placeCardImagesSchemaReady) return true;
+
+    // Read the path from the database instead of relying on possibly stale local state.
+    const { data: image, error: lookupError } = await supabase.from('place_card_images')
+      .select('storage_path')
+      .eq('restaurant_id', place.id)
+      .eq('user_id', currentUser.id)
+      .maybeSingle();
+    if (lookupError) {
+      notify(lookupError.message || 'Не удалось проверить фотографию впечатления.');
+      return false;
+    }
+    if (!image?.storage_path) {
+      setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+      return true;
+    }
+
+    // Storage policy still requires the personal save/group link, so remove the file
+    // before deleting that link below.
     const { error: storageError } = await supabase.storage.from('place-card-images').remove([image.storage_path]);
     if (storageError) {
       notify(storageError.message || 'Не удалось удалить файл фотографии.');
@@ -3440,9 +3458,9 @@ function App() {
       return false;
     }
     setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
-    notify('Фото удалено');
+    if (!silent) notify('Фото удалено');
     return true;
-  }, [currentUser?.id, isDemo, placeCardImages, notify]);
+  }, [currentUser?.id, isDemo, placeCardImagesSchemaReady, notify]);
 
   const logActivity = useCallback(async (groupIds, eventType, place, details = {}) => {
     const ids = [...new Set((groupIds || []).filter(Boolean))];
@@ -4564,6 +4582,11 @@ function App() {
         }
         const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
 
+        // Remove this user's impression photo while their save still grants Storage RLS access.
+        // A failure aborts the place removal so the photo is not left orphaned.
+        const imageDeleted = await deletePlaceCardImage(deletePlace, { silent: true });
+        if (!imageDeleted) return;
+
         // Remove personal data before the last save can remove the group link required by RLS.
         const { error: visitError } = await supabase.from('place_visits').delete()
           .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
@@ -4583,7 +4606,7 @@ function App() {
       setDeletePlace(null); notify('Мак убран из твоей коллекции');
     } catch (err) { notify(err.message || 'Не удалось удалить место'); }
     finally { setBusy(false); }
-  }, [deletePlace, isDemo, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, refreshGroup, logActivity, selectedId, notify]);
+  }, [deletePlace, isDemo, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
 
   const handleCopyInvite = useCallback(async () => {
     try { await navigator.clipboard.writeText(collection?.invite_code || ''); notify('Код приглашения скопирован'); }
