@@ -526,6 +526,11 @@ export default function MapView({
 
   const focusOsmPlace = useCallback(place => {
     const key = candidateKeyFor(place);
+    if (selectedCandidateKey === key) {
+      // Repeated taps only keep the candidate selected. Adding is explicit via the plus.
+      setSearchMessage(`${displayCandidateName(place.name)} уже выбрана. Для добавления нажми на плюс в списке.`);
+      return;
+    }
     setSelectedCandidateKey(key);
     const map = mapRef.current;
     if (map) {
@@ -535,8 +540,8 @@ export default function MapView({
         duration: 650
       });
     }
-    setSearchMessage(`${displayCandidateName(place.name)} выбрана. Нажми на плюс в списке, чтобы добавить её.`);
-  }, []);
+    setSearchMessage(`${displayCandidateName(place.name)} выбрана. Для добавления нажми на плюс в списке.`);
+  }, [selectedCandidateKey]);
 
   const locateMe = useCallback(() => {
     if (!navigator.geolocation) {
