@@ -8369,11 +8369,11 @@ body { color-scheme: dark; background: #0b0d12; }
   outline-offset:3px;
 }
 .redesigned-app .place-form-modal .visit-mark-toggle b {
-  color:#e9edf3;
+  color:#c3cad4;
   font-family:inherit;
-  font-size:12px;
+  font-size:9px;
   line-height:1.35;
-  font-weight:400;
+  font-weight:750;
   letter-spacing:normal;
 }
 .redesigned-app .place-form-modal .impression-rating-heading {
