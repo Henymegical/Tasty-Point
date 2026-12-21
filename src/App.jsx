@@ -1281,7 +1281,6 @@ function SettingsModal({
   const [statusEmojiDraft, setStatusEmojiDraft] = useState(member?.status_emoji || '💬');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [idCopied, setIdCopied] = useState(false);
   const [showMediaDeleteMenu, setShowMediaDeleteMenu] = useState(false);
 
   const currentName = member?.display_name || user?.email?.split('@')[0] || '';
@@ -1361,17 +1360,6 @@ function SettingsModal({
     try { await onSaveStatus({ text: status, emoji: statusEmojiDraft }); }
     catch (saveError) { setError(saveError.message || 'Не удалось обновить статус.'); }
     finally { setBusy(false); }
-  }
-
-  async function copyAccountId() {
-    if (!user?.id) return;
-    try {
-      await navigator.clipboard.writeText(user.id);
-      setIdCopied(true);
-      window.setTimeout(() => setIdCopied(false), 1800);
-    } catch {
-      setError('Не удалось скопировать ID. Его можно выделить и скопировать вручную.');
-    }
   }
 
   return <Modal title="Аккаунт" subtitle="Твой профиль и настройки" onClose={onClose}
@@ -1503,16 +1491,6 @@ function SettingsModal({
       </div>
     </section>
 
-    {!isDemo && user?.id && <section className="settings-account-id-section">
-      <div className="settings-section-heading"><div><b>ID аккаунта</b><small>Нужен для назначения прав администратора.</small></div></div>
-      <div className="settings-account-id-row">
-        <code>{user.id}</code>
-        <button type="button" className="button secondary compact" onClick={copyAccountId}>
-          {idCopied ? <Check size={14}/> : <Copy size={14}/>} {idCopied ? 'Скопировано' : 'Копировать'}
-        </button>
-      </div>
-    </section>}
-
     <section className="settings-notifications-section">
       <div className="settings-section-heading">
         <div><b>Уведомления</b></div>
@@ -1544,6 +1522,7 @@ function SettingsModal({
       <button type="button" className="button ghost" onClick={onClose}>Закрыть</button>
       <button type="button" className="button danger" onClick={onSignOut}><LogOut size={14}/> Выйти из аккаунта</button>
     </div>
+    {!isDemo && user?.id && <div className="settings-account-id-footer">ID аккаунта — <code>{user.id}</code></div>}
   </Modal>;
 }
 
