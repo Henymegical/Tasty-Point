@@ -8825,22 +8825,10 @@ body { color-scheme: dark; background: #0b0d12; }
 
 
 /* МЗС v56: clearly label the current account UUID for secure admin assignment. */
-.redesigned-app .settings-account-id-section {
-  margin-top:14px; padding:13px 0; border-top:1px solid rgba(255,255,255,.08);
+.redesigned-app .redesigned-app .settings-account-id-footer {
+  margin-top:9px; padding-top:9px; border-top:1px solid rgba(255,255,255,.06);
+  color:#788493; font-size:9px; line-height:1.4; white-space:nowrap;
+  overflow-x:auto; scrollbar-width:none;
 }
-.redesigned-app .settings-account-id-section .settings-section-heading { margin-bottom:9px; }
-.redesigned-app .settings-account-id-section .settings-section-heading b { color:#e8e9e6; font-size:11px; }
-.redesigned-app .settings-account-id-section .settings-section-heading small {
-  display:block; margin-top:4px; color:#8792a1; font-size:9px; line-height:1.45;
-}
-.redesigned-app .settings-account-id-row { display:flex; align-items:center; gap:8px; min-width:0; }
-.redesigned-app .settings-account-id-row code {
-  min-width:0; flex:1; padding:9px 10px; overflow-wrap:anywhere;
-  border:1px solid #303947; border-radius:8px; background:#171e29;
-  color:#b9c3d1; font-size:9px; line-height:1.45; user-select:all;
-}
-.redesigned-app .settings-account-id-row .button { flex:0 0 auto; min-height:34px; font-size:10px; }
-@media (max-width:560px) {
-  .redesigned-app .settings-account-id-row { align-items:stretch; flex-direction:column; }
-  .redesigned-app .settings-account-id-row .button { align-self:flex-end; }
-}
+.redesigned-app .settings-account-id-footer::-webkit-scrollbar { display:none; }
+.redesigned-app .settings-account-id-footer code { color:#8995a4; font:inherit; user-select:text; }
