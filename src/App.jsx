@@ -4740,8 +4740,11 @@ useEffect(() => {
   );
   if (booting) return <div className="loading-screen redesigned-app">
     <div className="loading-mark brand-mark"><FriesMark small /></div>
-    <div className="loading-copy"><b>Собираем вашу карту</b><span>Подтягиваем маки и воспоминания</span></div>
-    <div className="loading-progress"><i/></div>
+    <div className="loading-copy">
+      <b>МАКА ЗА СТРОЧЕСТВО</b>
+      <span>ЗАГРУЗКА КАРТЫ</span>
+    </div>
+    <div className="loading-progress" aria-label="Загрузка"><i/></div>
   </div>;
   if (passwordRecoveryRoute) return <PasswordRecoveryScreen hasSession={Boolean(session?.user)} />;
   if (isSupabaseConfigured && !session?.user && !isDemo) return <AuthScreen />;
