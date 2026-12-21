@@ -7606,14 +7606,6 @@ body { color-scheme: dark; background: #0b0d12; }
 
 
 /* v29: repeat-visit count, cleaner visit toggle and fixed add-place header. */
-.redesigned-app .place-thumb { position:relative; overflow:visible; }
-.redesigned-app .place-thumb-visit-count {
-  position:absolute; right:-5px; bottom:-5px; min-width:15px; height:15px;
-  display:grid; place-items:center; padding:0 3px; border:1px solid #141720;
-  border-radius:999px; color:#fff; background:#e65d50;
-  box-shadow:0 2px 6px rgba(0,0,0,.32); font-size:8px; font-weight:850;
-  line-height:1; font-variant-numeric:tabular-nums;
-}
 .redesigned-app .visit-count-control-wrap {
   display:flex; align-items:center; justify-content:space-between; gap:12px;
   min-width:0; padding:2px 0;
@@ -8463,4 +8455,33 @@ body { color-scheme: dark; background: #0b0d12; }
     padding-left: 16px;
     padding-right: 14px;
   }
+}
+
+
+/* v50: visit count is quiet place metadata, not an unread-message badge. */
+.redesigned-app .restaurant-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.redesigned-app .restaurant-row-visits {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #8993a2;
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.redesigned-app .restaurant-row-visits svg {
+  flex: 0 0 auto;
+  opacity: .78;
+  stroke-width: 1.8;
+}
+@media (max-width: 760px) {
+  .redesigned-app .restaurant-row-visits { font-size: 8px; }
+  .redesigned-app .restaurant-row-visits svg { width: 9px; height: 9px; }
 }
