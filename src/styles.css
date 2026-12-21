@@ -8359,3 +8359,42 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .place-form-modal .impression-rating-heading b { font-size:12px; }
   .redesigned-app .place-form-modal .impression-rating-heading small { font-size:8.5px; }
 }
+
+
+/* v44: keep the direct-message roster above the expanding place picker. */
+.redesigned-app .chat-modal .chat-people-list {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  isolation: isolate;
+}
+.redesigned-app .chat-modal .chat-toolbar {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+}
+.redesigned-app .chat-modal .chat-message-viewport {
+  position: relative;
+  z-index: 0;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.redesigned-app .chat-modal .chat-place-picker {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(28dvh, 220px);
+  overflow-y: auto;
+  background: linear-gradient(145deg, rgba(20,25,35,.99), rgba(12,16,24,.99));
+  box-shadow: 0 10px 24px rgba(0,0,0,.2);
+}
+@media (max-width: 760px) {
+  .redesigned-app .chat-modal .chat-people-list {
+    flex-shrink: 0;
+    max-height: 116px;
+  }
+  .redesigned-app .chat-modal .chat-place-picker {
+    max-height: min(25dvh, 190px);
+  }
+}
