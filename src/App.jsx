@@ -831,7 +831,7 @@ function VisitCountControl({ value = 1, onChange }) {
     </div>
   </div>;
 }
-function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
+function PlaceForm({ initial, onSave, onClose, onPick, busy, isDemo = false, placeImagesSchemaReady = true }) {
   const [form, setForm] = useState(initial ? { ...EMPTY_PLACE, ...initial, customName: initial.customName || initial.custom_name || 'Мак' } : EMPTY_PLACE);
   const [formError, setFormError] = useState('');
   const [ratingDraft, setRatingDraft] = useState(() => ({
@@ -839,7 +839,35 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
     ...(initial?.ratingDraft || {})
   }));
   const [markVisited, setMarkVisited] = useState(initial?.markVisited !== false);
+  const [photoBlob, setPhotoBlob] = useState(initial?.photoBlob || null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const photoInputRef = useRef(null);
   const set = (key, value) => setForm(old => ({ ...old, [key]: value }));
+
+  useEffect(() => {
+    if (!photoBlob) { setPhotoPreviewUrl(''); return undefined; }
+    const url = URL.createObjectURL(photoBlob);
+    setPhotoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoBlob]);
+
+  async function handleAddPhoto(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setPhotoBusy(true);
+    setPhotoError('');
+    try {
+      const compressed = await compressPlaceCardImage(file);
+      setPhotoBlob(compressed);
+    } catch (error) {
+      setPhotoError(error.message || 'Не удалось обработать фотографию.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
   const hasSelectedPoint = form.lat !== '' && form.lat != null && form.lng !== '' && form.lng != null;
 
   async function submit(event) {
@@ -860,7 +888,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
         return;
       }
     }
-    await onSave({ ...form, markVisited, ratingDraft });
+    await onSave({ ...form, markVisited, ratingDraft, photoBlob });
   }
 
   return <Modal title={initial?.id ? 'Изменить место' : 'Добавить мак'}
@@ -878,7 +906,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
           <b>{hasSelectedPoint ? 'Точка выбрана' : 'Точка ещё не выбрана'}</b>
           <small>{hasSelectedPoint ? 'Координаты сохранены. Город и адрес определены автоматически — их можно исправить ниже.' : 'Сначала выбери ресторан в OpenStreetMap или поставь точку вручную.'}</small>
         </span></div>
-        <button type="button" className="button secondary compact" onClick={() => onPick({ ...form, markVisited })}>
+        <button type="button" className="button secondary compact" onClick={() => onPick({ ...form, markVisited, ratingDraft, photoBlob })}>
           {form.lat && form.lng ? 'Изменить' : 'Выбрать на карте'}
         </button>
       </div>
@@ -908,6 +936,29 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy }) {
             <input type="date" value={form.visitedOn || today()} max={today()} onChange={event => set('visitedOn', event.target.value)} />
           </label>
           <VisitCountControl value={form.visitCount || 1} onChange={value => set('visitCount', value)} />
+          <div className="place-add-photo">
+            <div className="place-add-photo-preview">
+              {photoPreviewUrl ? <img src={photoPreviewUrl} alt="Фото впечатления"/> : <ImagePlus size={20}/>}
+            </div>
+            <div className="place-add-photo-copy">
+              <b>Фотография</b>
+              <small>{photoBlob ? 'Фото добавится к твоему личному впечатлению' : 'Можно добавить снимок этого места'}</small>
+            </div>
+            <div className="place-add-photo-actions">
+              <button type="button" className="place-add-photo-button" onClick={() => photoInputRef.current?.click()}
+                disabled={photoBusy || isDemo || !placeImagesSchemaReady}>
+                {photoBusy ? <LoaderCircle size={14} className="spin"/> : photoBlob ? 'Заменить' : 'Добавить'}
+              </button>
+              {photoBlob && <button type="button" className="place-add-photo-remove" onClick={() => { setPhotoBlob(null); setPhotoError(''); }}
+                disabled={photoBusy} aria-label="Убрать выбранное фото"><Trash2 size={14}/></button>}
+              {!isDemo && placeImagesSchemaReady && <input ref={photoInputRef} className="place-add-photo-input"
+                type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={handleAddPhoto}/>}
+            </div>
+          </div>
+          {isDemo && <small className="place-add-photo-hint">Добавление фотографий доступно после входа в аккаунт.</small>}
+          {!isDemo && !placeImagesSchemaReady && <small className="place-add-photo-hint error">Для фотографий нужно включить хранилище по supabase/migrate-v23.sql.</small>}
+          {photoBusy && <small className="place-add-photo-hint"><LoaderCircle size={11} className="spin"/> Сжимаю фотографию…</small>}
+          {photoError && <small className="place-add-photo-hint error">{photoError}</small>}
           <label>Впечатления
             <textarea rows="3" value={form.note || ''} onChange={event => set('note', event.target.value)}
               placeholder="Что запомнилось? Что брали? Как вам это место?" />
@@ -4161,6 +4212,7 @@ function App() {
       notify('Проверь координаты: широта от −90 до 90, долгота от −180 до 180'); return;
     }
     setBusy(true);
+    let photoSaved = true;
     try {
       const source = form.source || (form.osm_id ? 'osm' : 'manual');
       const sourceId = String(form.source_id || (form.osm_id ? `${form.osm_type || 'node'}:${form.osm_id}` : lat != null && lng != null ? `coord:${lat.toFixed(5)}:${lng.toFixed(5)}` : crypto.randomUUID()));
@@ -4281,6 +4333,7 @@ function App() {
         }
         await refreshGroup();
         setSelectedId(place.id);
+        if (form.photoBlob) photoSaved = await savePlaceCardImage(place, form.photoBlob);
         await logActivity(groupIds, 'place_added', {
           ...place, custom_name: form.customName?.trim() || 'Мак'
         }, { visited: markVisited, suggested: !markVisited, rated: markVisited && hasCompleteRating });
@@ -4291,7 +4344,7 @@ function App() {
         }
       }
       setShowAdd(false); setPendingPlace(EMPTY_PLACE);
-      notify(markVisited ? 'Место добавлено во все твои группы' : 'Мак добавлен в список во все твои группы');
+      notify(photoSaved ? (markVisited ? 'Место добавлено во все твои группы' : 'Мак добавлен в список во все твои группы') : 'Мак добавлен, но фото не сохранилось. Его можно добавить из карточки мака.');
     } catch (err) {
       const message = err.message || 'Не удалось сохранить место';
       notify(/visit_count|schema cache|column .* does not exist/i.test(message)
@@ -4299,7 +4352,7 @@ function App() {
         : message);
     }
     finally { setBusy(false); }
-  }, [isDemo, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, logActivity, notify]);
+  }, [isDemo, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, savePlaceCardImage, logActivity, notify]);
 
   const saveImpression = useCallback(async (place, impression) => {
     if (!activeUser?.id) return false;
@@ -4837,8 +4890,8 @@ useEffect(() => {
       onlineMemberIds={onlineMemberIds} presenceReady={presenceReady}
       directUnreadCounts={directUnreadCounts} />}
     {showKeyboardHelp && <KeyboardShortcutsModal onClose={() => setShowKeyboardHelp(false)} />}
-    {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => setShowAdd(false)}
-      onPick={startMapPick} onSave={handleAddPlace} />}
+    {showAdd && <PlaceForm initial={pendingPlace} busy={busy} isDemo={isDemo} placeImagesSchemaReady={placeCardImagesSchemaReady}
+      onClose={() => setShowAdd(false)} onPick={startMapPick} onSave={handleAddPlace} />}
     {showGroupManager && <GroupManager groups={availableGroups} current={collection} groupColors={groupColors}
       displayName={activeMember?.display_name || currentUser?.email?.split('@')[0] || 'Участник'}
       onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onLeave={leaveGroup} onClose={() => setShowGroupManager(false)} />}
