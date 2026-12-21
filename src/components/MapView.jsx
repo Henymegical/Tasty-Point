@@ -188,6 +188,7 @@ export default function MapView({
   const fittedCollectionRef = useRef(null);
   const candidateByKeyRef = useRef(new Map());
   const selectedCandidateKeyRef = useRef(null);
+  const lastMapCandidateTapRef = useRef(null);
   const onCandidateSelectRef = useRef(null);
   const userLocationMarkerRef = useRef(null);
   const pickModeRef = useRef(pickMode);
@@ -244,6 +245,7 @@ export default function MapView({
     map.addControl(new AttributionControl({ compact: false }), 'top-right');
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
+    map.doubleClickZoom.disable();
 
     const reportBounds = () => {
       const currentBounds = map.getBounds();
@@ -343,12 +345,12 @@ export default function MapView({
         .sort((a, b) => a.distance - b.distance)[0]?.place;
 
       if (nearestCandidate) {
-        onCandidateSelectRef.current?.(nearestCandidate);
+        onCandidateSelectRef.current?.(nearestCandidate, event.point);
         return;
       }
 
-      // A missed hit on the currently selected OSM pin must never turn into
-      // an accidental manual-place creation on the second tap.
+      // During the camera flight the selected pin can move away from the first
+      // tap's screen position. Keep the second tap tied to that same candidate.
       const selectedKey = selectedCandidateKeyRef.current;
       const selectedCandidate = selectedKey != null
         ? candidateByKeyRef.current.get(String(selectedKey))
@@ -362,8 +364,15 @@ export default function MapView({
           selectedScreenPoint.x - event.point.x,
           selectedScreenPoint.y - event.point.y
         );
-        if (distanceToSelected <= hitRadius + 14) {
-          onCandidateSelectRef.current?.(selectedCandidate);
+        const previousTap = lastMapCandidateTapRef.current;
+        const sameScreenPosition = previousTap?.key === selectedKey
+          && Date.now() - previousTap.at <= 520
+          && Math.hypot(
+            previousTap.point.x - event.point.x,
+            previousTap.point.y - event.point.y
+          ) <= hitRadius + 14;
+        if (distanceToSelected <= hitRadius + 14 || sameScreenPosition) {
+          onCandidateSelectRef.current?.(selectedCandidate, event.point);
           return;
         }
       }
@@ -458,10 +467,12 @@ export default function MapView({
   useEffect(() => {
     if (pickMode) {
       selectedCandidateKeyRef.current = null;
+      lastMapCandidateTapRef.current = null;
       setSelectedCandidateKey(null);
       setSearchMessage('Приблизь карту к району и нажми «Найти маки здесь» или выбери точку вручную.');
     } else {
       selectedCandidateKeyRef.current = null;
+      lastMapCandidateTapRef.current = null;
       setOsmCandidates([]);
       setSelectedCandidateKey(null);
       setSearchMessage('');
@@ -529,6 +540,7 @@ export default function MapView({
       const places = Array.isArray(payload.places) ? payload.places : [];
       setOsmCandidates(places);
       selectedCandidateKeyRef.current = null;
+      lastMapCandidateTapRef.current = null;
       setSelectedCandidateKey(null);
       setSearchMessage(places.length
         ? `Найдено точек: ${places.length}. Выбери точку на карте или в списке, затем нажми «Добавить мак».`
@@ -542,6 +554,7 @@ export default function MapView({
 
   const addOsmPlace = useCallback(place => {
     selectedCandidateKeyRef.current = candidateKeyFor(place);
+    lastMapCandidateTapRef.current = null;
     setSelectedCandidateKey(selectedCandidateKeyRef.current);
     completePick({
       ...place,
@@ -550,13 +563,38 @@ export default function MapView({
     });
   }, [completePick]);
 
-  const focusOsmPlace = useCallback(place => {
+  const focusOsmPlace = useCallback((place, mapPoint = null) => {
     const key = candidateKeyFor(place);
-    if (selectedCandidateKeyRef.current === key) {
-      // Repeated taps only keep the candidate selected. Adding is explicit via the plus.
-      setSearchMessage(`${displayCandidateName(place.name)} уже выбрана. Для добавления нажми на плюс в списке.`);
+    const now = Date.now();
+    const previousTap = lastMapCandidateTapRef.current;
+    const isRapidDoubleTap = Boolean(mapPoint && previousTap?.key === key
+      && now - previousTap.at <= 520
+      && Math.hypot(
+        previousTap.point.x - mapPoint.x,
+        previousTap.point.y - mapPoint.y
+      ) <= 41);
+
+    if (mapPoint) {
+      lastMapCandidateTapRef.current = {
+        key,
+        at: now,
+        point: { x: mapPoint.x, y: mapPoint.y }
+      };
+    } else {
+      lastMapCandidateTapRef.current = null;
+    }
+
+    if (isRapidDoubleTap) {
+      lastMapCandidateTapRef.current = null;
+      addOsmPlace(place);
       return;
     }
+
+    if (selectedCandidateKeyRef.current === key) {
+      setSearchMessage('Мак уже выбран. Быстро нажми на выбранную точку ещё раз, чтобы открыть добавление, или нажми на плюс в списке.');
+      return;
+    }
+
     selectedCandidateKeyRef.current = key;
     setSelectedCandidateKey(key);
     const map = mapRef.current;
@@ -567,8 +605,8 @@ export default function MapView({
         duration: 650
       });
     }
-    setSearchMessage(`${displayCandidateName(place.name)} выбрана. Для добавления нажми на плюс в списке.`);
-  }, []);
+    setSearchMessage(`Выбран мак: ${displayCandidateName(place.name)}. Для добавления быстро нажми на точку ещё раз или используй плюс в списке.`);
+  }, [addOsmPlace]);
 
   const locateMe = useCallback(() => {
     if (!navigator.geolocation) {
@@ -744,7 +782,7 @@ export default function MapView({
   }, [mapReady, collectionId, restaurants]);
 
   useEffect(() => {
-    onCandidateSelectRef.current = focusOsmPlace;
+    onCandidateSelectRef.current = (place, mapPoint) => focusOsmPlace(place, mapPoint || null);
   }, [focusOsmPlace]);
 
   useEffect(() => {
