@@ -19,6 +19,193 @@ const ratingLabels = [
   ['room', 'Интерьер'], ['location', 'Расположение'], ['food', 'Еда'], ['vibe', 'Атмосфера']
 ];
 
+const PLACE_CELL_SIZE = 0.00035;
+
+function normalizePlaceToken(value) {
+  return String(value || '').normalize('NFKC').toLocaleLowerCase('ru')
+    .replace(/ё/g, 'е')
+    .replace(/[“”"'‘’`]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function placeOsmKey(place) {
+  if (place?.osm_id == null || place.osm_id === '') return '';
+  return String(place.osm_type || 'node').toLowerCase() + ':' + String(place.osm_id);
+}
+
+function hasPlaceCoordinates(place) {
+  return place?.lat != null && place?.lng != null
+    && Number.isFinite(Number(place.lat)) && Number.isFinite(Number(place.lng))
+    && Math.abs(Number(place.lat)) <= 90 && Math.abs(Number(place.lng)) <= 180;
+}
+
+function distanceBetweenPlaces(a, b) {
+  if (!hasPlaceCoordinates(a) || !hasPlaceCoordinates(b)) return Infinity;
+  const radians = value => value * Math.PI / 180;
+  const lat1 = radians(Number(a.lat));
+  const lat2 = radians(Number(b.lat));
+  const dLat = lat2 - lat1;
+  const dLng = radians(Number(b.lng) - Number(a.lng));
+  const haversine = Math.sin(dLat / 2) ** 2
+    + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+}
+
+function canMergePlaceRows(a, b) {
+  const osmA = placeOsmKey(a);
+  const osmB = placeOsmKey(b);
+  if (osmA && osmB && osmA !== osmB) return false;
+
+  const distance = distanceBetweenPlaces(a, b);
+  if (!Number.isFinite(distance) || distance > 36) return false;
+  if (distance <= 3) return true;
+
+  const nameA = normalizePlaceToken(a.name);
+  const nameB = normalizePlaceToken(b.name);
+  if (nameA && nameA === nameB && distance <= 30) return true;
+
+  const addressA = normalizePlaceToken(a.address);
+  const addressB = normalizePlaceToken(b.address);
+  const cityA = normalizePlaceToken(a.city);
+  const cityB = normalizePlaceToken(b.city);
+  const sameAddress = addressA && addressA === addressB
+    && (!cityA || !cityB || cityA === cityB);
+  return Boolean(sameAddress && distance <= 18);
+}
+
+function placeDetailScore(place) {
+  return (normalizePlaceToken(place.name) ? 2 : 0)
+    + (normalizePlaceToken(place.city) ? 1 : 0)
+    + (normalizePlaceToken(place.region) ? 1 : 0)
+    + (normalizePlaceToken(place.address) ? 2 : 0)
+    + (hasPlaceCoordinates(place) ? 1 : 0)
+    + (placeOsmKey(place) ? 1 : 0);
+}
+
+function canonicalizePlaces(places = []) {
+  const groups = [];
+  const groupByOsm = new Map();
+  const spatialBuckets = new Map();
+  const cellKey = (lat, lng) => Math.floor(lat / PLACE_CELL_SIZE) + ':' + Math.floor(lng / PLACE_CELL_SIZE);
+
+  const ordered = [...places].sort((a, b) =>
+    String(a.created_at || '').localeCompare(String(b.created_at || ''))
+    || String(a.id || '').localeCompare(String(b.id || ''))
+  );
+
+  for (const place of ordered) {
+    const osmKey = placeOsmKey(place);
+    let group = osmKey ? groupByOsm.get(osmKey) : null;
+
+    if (!group && hasPlaceCoordinates(place)) {
+      const lat = Number(place.lat);
+      const lng = Number(place.lng);
+      const cellLat = Math.floor(lat / PLACE_CELL_SIZE);
+      const cellLng = Math.floor(lng / PLACE_CELL_SIZE);
+      const nearbyGroups = new Set();
+
+      for (let dy = -2; dy <= 2; dy += 1) {
+        for (let dx = -2; dx <= 2; dx += 1) {
+          const bucket = spatialBuckets.get((cellLat + dy) + ':' + (cellLng + dx)) || [];
+          bucket.forEach(candidate => nearbyGroups.add(candidate));
+        }
+      }
+
+      let bestDistance = Infinity;
+      for (const candidate of nearbyGroups) {
+        for (const existing of candidate.rows) {
+          if (!canMergePlaceRows(place, existing)) continue;
+          const distance = distanceBetweenPlaces(place, existing);
+          if (distance < bestDistance) {
+            group = candidate;
+            bestDistance = distance;
+          }
+        }
+      }
+    }
+
+    if (!group) {
+      group = { rows: [] };
+      groups.push(group);
+    }
+    group.rows.push(place);
+    if (osmKey) groupByOsm.set(osmKey, group);
+
+    if (hasPlaceCoordinates(place)) {
+      const key = cellKey(Number(place.lat), Number(place.lng));
+      const bucket = spatialBuckets.get(key) || [];
+      if (!bucket.includes(group)) bucket.push(group);
+      spatialBuckets.set(key, bucket);
+    }
+  }
+
+  const idToCanonical = new Map();
+  const canonicalPlaces = groups.map(group => {
+    const rows = group.rows;
+    const primary = [...rows].sort((a, b) =>
+      placeDetailScore(b) - placeDetailScore(a)
+      || String(a.created_at || '').localeCompare(String(b.created_at || ''))
+      || String(a.id || '').localeCompare(String(b.id || ''))
+    )[0];
+    const stableId = [...rows].sort((a, b) =>
+      String(a.created_at || '').localeCompare(String(b.created_at || ''))
+      || String(a.id || '').localeCompare(String(b.id || ''))
+    )[0]?.id || primary.id;
+    const coordinates = rows.filter(hasPlaceCoordinates);
+    const lat = coordinates.length
+      ? coordinates.reduce((sum, row) => sum + Number(row.lat), 0) / coordinates.length
+      : primary.lat;
+    const lng = coordinates.length
+      ? coordinates.reduce((sum, row) => sum + Number(row.lng), 0) / coordinates.length
+      : primary.lng;
+    rows.forEach(row => idToCanonical.set(row.id, stableId));
+    return {
+      ...primary,
+      id: stableId,
+      lat,
+      lng,
+      source_record_count: rows.length
+    };
+  });
+
+  return { places: canonicalPlaces, idToCanonical };
+}
+
+function canonicalizeUserRows(rows = [], idToCanonical, kind = 'visit') {
+  const byKey = new Map();
+  for (const row of rows) {
+    const restaurantId = idToCanonical.get(row.restaurant_id) || row.restaurant_id;
+    const key = restaurantId + ':' + row.user_id;
+    const current = byKey.get(key);
+    const normalized = { ...row, restaurant_id: restaurantId };
+
+    if (!current) {
+      if (kind === 'visit') normalized.visit_count = Number(row.visit_count) || 1;
+      byKey.set(key, normalized);
+      continue;
+    }
+
+    if (kind === 'visit') {
+      current.visit_count = Math.max(Number(current.visit_count) || 1, Number(row.visit_count) || 1);
+      const oldDate = String(current.visited_on || '');
+      const newDate = String(row.visited_on || '');
+      if (newDate && (!oldDate || newDate < oldDate)) current.visited_on = row.visited_on;
+      const oldNoteDate = String(current.created_at || current.visited_on || '');
+      const newNoteDate = String(row.created_at || row.visited_on || '');
+      if (String(row.note || '').trim() && (!String(current.note || '').trim() || newNoteDate > oldNoteDate)) {
+        current.note = row.note;
+        current.created_at = row.created_at || current.created_at;
+      }
+    } else {
+      if (Date.parse(row.updated_at || '') > Date.parse(current.updated_at || '')) {
+        byKey.set(key, normalized);
+      }
+    }
+  }
+  return [...byKey.values()];
+}
+
 function number(value) {
   return (Number(value) || 0).toLocaleString('ru-RU');
 }
@@ -108,12 +295,24 @@ export default function AdminPanel({ onClose }) {
   }, [onClose]);
 
   const users = data?.users || [];
-  const places = data?.places || [];
-  const visits = data?.visits || [];
-  const ratings = data?.ratings || [];
+  const rawPlaces = data?.places || [];
+  const rawVisits = data?.visits || [];
+  const rawRatings = data?.ratings || [];
   const groups = data?.groups || [];
   const recentActivity = data?.recent_activity || [];
-  const summary = data?.summary || {};
+  const { places, idToCanonical } = useMemo(() => canonicalizePlaces(rawPlaces), [rawPlaces]);
+  const visits = useMemo(() => canonicalizeUserRows(rawVisits, idToCanonical, 'visit'), [rawVisits, idToCanonical]);
+  const ratings = useMemo(() => canonicalizeUserRows(rawRatings, idToCanonical, 'rating'), [rawRatings, idToCanonical]);
+  const rawSummary = data?.summary || {};
+  const summary = useMemo(() => ({
+    ...rawSummary,
+    places_count: places.length,
+    visited_places_count: new Set(visits.map(visit => visit.restaurant_id)).size,
+    visits_count: visits.length,
+    total_visit_count: visits.reduce((sum, visit) => sum + (Number(visit.visit_count) || 1), 0),
+    ratings_count: ratings.length,
+    notes_count: visits.filter(visit => String(visit.note || '').trim()).length
+  }), [rawSummary, places, visits, ratings]);
   const userById = useMemo(() => new Map(users.map(user => [user.user_id, user])), [users]);
   const placeById = useMemo(() => new Map(places.map(place => [place.id, place])), [places]);
   const selectedPlace = placeById.get(selectedPlaceId) || null;
@@ -243,7 +442,7 @@ export default function AdminPanel({ onClose }) {
           </section>
 
           <section className="mzs-admin-card">
-            <div className="mzs-admin-card-head"><h3>Последняя активность</h3><span>{number(summary.activity_events_count)} событий всего</span></div>
+            <div className="mzs-admin-card-head"><h3>Последняя активность</h3><span>{number(recentActivity.length)} последних · {number(summary.activity_events_count)} всего</span></div>
             {recentActivity.length ? <div className="mzs-admin-activity-list">{recentActivity.map((event, index) => <article key={event.id || index}>
               <span className="mzs-admin-activity-dot"><Activity size={12} /></span>
               <span className="mzs-admin-activity-copy"><b>{event.actor_name} {activityLabels[event.event_type] || 'совершил действие'}</b><small>{event.place_name || event.group_name || 'МЗС'}{event.group_name && event.place_name ? ' · ' + event.group_name : ''}</small></span>
@@ -261,13 +460,15 @@ export default function AdminPanel({ onClose }) {
           <div className="mzs-admin-map-layout">
             <div className="mzs-admin-map"><MapView restaurants={mapPlaces} visibleRestaurants={mapPlaces} visits={visits} ratings={ratings}
               members={memberMarkers} currentUserId={null} collectionId="mzs-admin-global-map" selectedId={selectedPlaceId}
-              onSelect={setSelectedPlaceId} pickMode={false} onPick={() => {}} onAddPlace={() => {}} adminMode /></div>
+              onSelect={setSelectedPlaceId} pickMode={false} onPick={() => {}} onAddPlace={() => {}}
+              onExitAdminMap={() => setTab('overview')} adminMode /></div>
             <aside className="mzs-admin-place-inspector">
               {selectedPlace ? <>
                 <div className="mzs-admin-place-title"><small>МАК НА КАРТЕ</small><h3>{selectedPlace.name || 'Мак'}</h3><p>{[selectedPlace.address, selectedPlace.city, selectedPlace.region].filter(Boolean).join(', ') || 'Адрес не указан'}</p></div>
                 <div className="mzs-admin-place-summary">
                   <span>{number(new Set(selectedVisits.map(row => row.user_id)).size)} пользователей</span>
                   <span>{number(selectedVisits.reduce((sum, row) => sum + (Number(row.visit_count) || 1), 0))} посещений</span>
+                  {selectedPlace.source_record_count > 1 && <span>Объединено {number(selectedPlace.source_record_count)} записей</span>}
                 </div>
                 <div className="mzs-admin-review-list">
                   {selectedVisits.map(visit => {
