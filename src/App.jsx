@@ -1155,13 +1155,18 @@ function RestaurantRow({
   return <button className={cx('restaurant-row', active && 'active')} onClick={onClick}>
     <div className={cx('place-thumb', status)} title={
       status === 'both' ? `Были оба · ${formatVisitCount(totalVisitCount)}` : status === 'mine' ? `Был(а) ты · ${formatVisitCount(totalVisitCount)}` : status === 'friend' ? `Был(а) друг · ${formatVisitCount(totalVisitCount)}` : 'В списке · ещё не посещали'
-    }><Store size={17} />{totalVisitCount > 0 && <small className="place-thumb-visit-count"><AnimatedNumber value={totalVisitCount}/></small>}</div>
+    }><Store size={17} /></div>
     <div className="restaurant-main">
       <b>{place.custom_name || 'Мак'}</b>
       <span>{formatLocationLine(place) || 'Адрес не указан'}</span>
-      {ratingAverage !== null && <div className="restaurant-row-meta">
-        <span className="restaurant-row-rating"><Star size={11} fill="currentColor"/><AnimatedNumber value={ratingAverage} decimals={1}/></span>
-        <span className="restaurant-row-rating-source">{ratingSource}</span>
+      {(totalVisitCount > 0 || ratingAverage !== null) && <div className="restaurant-row-meta">
+        {totalVisitCount > 0 && <span className="restaurant-row-visits" title={formatVisitCount(totalVisitCount)} aria-label={formatVisitCount(totalVisitCount)}>
+          <RotateCcw size={10} aria-hidden="true"/><AnimatedNumber value={totalVisitCount}/>
+        </span>}
+        {ratingAverage !== null && <>
+          <span className="restaurant-row-rating"><Star size={11} fill="currentColor"/><AnimatedNumber value={ratingAverage} decimals={1}/></span>
+          <span className="restaurant-row-rating-source">{ratingSource}</span>
+        </>}
       </div>}
     </div>
   </button>;
