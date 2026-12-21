@@ -1448,7 +1448,7 @@ function GroupChatModal({
   notificationPermission, notificationPushReady, notificationPreferences, onSend, onEditMessage, onDeleteMessage,
   onSharePlace, onOpenPlace, onEnableNotifications, onClose,
   mode, onModeChange, groups, groupMembers, targetUserId, onSelectUser, onlineMemberIds, presenceReady,
-  restaurants = [], visits = []
+  directUnreadCounts = {}, restaurants = [], visits = []
 }) {
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState(null);
@@ -1466,7 +1466,14 @@ function GroupChatModal({
   const [showNewMessagesButton, setShowNewMessagesButton] = useState(false);
   const typingChannelRef = useRef(null);
   const typingTimeoutRef = useRef(null);
-  const people = [...new Map(groupMembers.filter(member => member.user_id !== currentUserId).map(member => [member.user_id, member])).values()];
+  const people = [...new Map(groupMembers.filter(member => member.user_id !== currentUserId).map(member => [member.user_id, member])).values()]
+    .map((person, index) => ({ person, index }))
+    .sort((a, b) => {
+      const unreadDifference = (Number(directUnreadCounts[b.person.user_id]) || 0)
+        - (Number(directUnreadCounts[a.person.user_id]) || 0);
+      return unreadDifference || a.index - b.index;
+    })
+    .map(({ person }) => person);
   const selectedPerson = people.find(member => member.user_id === targetUserId);
   const onlineSet = new Set(onlineMemberIds || []);
   const activeGroupUserIds = new Set(groupMembers
@@ -1798,13 +1805,18 @@ function GroupChatModal({
             groupMembers.some(row => row.collection_id === group.id && row.user_id === person.user_id)
           ).map(group => group.name).filter(Boolean).join(' · ');
           const online = onlineSet.has(person.user_id);
+          const unreadCount = Number(directUnreadCounts[person.user_id]) || 0;
           return <button key={person.user_id} type="button"
-            className={targetUserId === person.user_id ? 'active' : ''} onClick={() => { cancelComposerMode(); onSelectUser(person.user_id); }}>
+            className={cx(targetUserId === person.user_id && 'active', unreadCount > 0 && 'has-unread')}
+            onClick={() => { cancelComposerMode(); onSelectUser(person.user_id); }}>
             <ProfileAvatar member={person} className="chat-directory-avatar" fallback="?"/>
             <span className="chat-person-info">
               <b>{person.display_name || 'Участник'}</b>
               <small>{sharedGroups || 'Участник твоей сети'}</small>
             </span>
+            {unreadCount > 0 && <span className="chat-person-unread" aria-label={unreadCount + ' непрочитанных сообщений'} title={unreadCount + ' непрочитанных сообщений'}>
+              <i aria-hidden="true"/><b>{unreadCount > 99 ? '99+' : unreadCount}</b>
+            </span>}
             <span className="chat-person-status">
               <i className={cx('chat-presence-dot', presenceReady && online && 'online')}/>
               {personPresence(person.user_id)}
@@ -2341,6 +2353,7 @@ function App() {
   const [chatReadSchemaReady, setChatReadSchemaReady] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [directUnreadCounts, setDirectUnreadCounts] = useState({});
   const [showChat, setShowChat] = useState(false);
   const [notificationPermission, setNotificationPermission] = useState(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
   const [notificationPushReady, setNotificationPushReady] = useState(false);
@@ -3068,6 +3081,10 @@ function App() {
       });
       if (error) throw error;
       readCursorRef.current[conversationKey] = timestamp;
+      if (conversationKey.startsWith('direct:')) {
+        const senderId = conversationKey.slice(7);
+        setDirectUnreadCounts(old => old[senderId] ? { ...old, [senderId]: 0 } : old);
+      }
       const notificationTag = conversationKey.startsWith('group:')
         ? 'mzs-chat-group-' + conversationKey.slice(6)
         : 'mzs-chat-direct-' + [currentUser.id, conversationKey.slice(7)].sort().join('-');
@@ -3318,11 +3335,13 @@ function App() {
   const refreshChatUnreadCount = useCallback(async () => {
     if (isDemo || !currentUser?.id || !supabase) {
       setChatUnreadCount(0);
+      setDirectUnreadCounts({});
       return;
     }
     const groupIds = [...new Set([...(availableGroups || []).map(group => group.id), collection?.id].filter(Boolean))];
     if (!groupIds.length) {
       setChatUnreadCount(0);
+      setDirectUnreadCounts({});
       return;
     }
 
@@ -3378,17 +3397,19 @@ function App() {
 
       const directCounts = await Promise.all([...directSenders].map(async senderId => {
         const conversationKey = 'direct:' + senderId;
-        if (conversationKey === activeConversation) return 0;
+        if (conversationKey === activeConversation) return { senderId, count: 0 };
         const cursor = readAtByConversation.get(conversationKey) || '1970-01-01T00:00:00.000Z';
-        return countUnread(() => supabase.from('direct_messages')
+        const count = await countUnread(() => supabase.from('direct_messages')
           .select('id', { count: 'exact', head: true })
           .eq('sender_id', senderId)
           .eq('recipient_id', currentUser.id)
           .gt('created_at', cursor));
+        return { senderId, count };
       }));
 
-      const allCounts = [...groupCounts, ...directCounts];
+      const allCounts = [...groupCounts, ...directCounts.map(row => row.count)];
       if (allCounts.some(count => count === null)) return;
+      setDirectUnreadCounts(Object.fromEntries(directCounts.map(({ senderId, count }) => [senderId, count])));
       setChatUnreadCount(Math.min(99, allCounts.reduce((sum, count) => sum + count, 0)));
     } catch {
       // Keep the last known badge count if a temporary network request fails.
@@ -3397,8 +3418,14 @@ function App() {
 
   useEffect(() => {
     notificationViewRef.current = { open: showChat, mode: chatMode, targetUserId: chatTargetUserId };
-    if (showChat) setChatUnreadCount(0);
-    else void refreshChatUnreadCount();
+    if (showChat) {
+      setChatUnreadCount(0);
+      if (chatMode === 'people' && chatTargetUserId) {
+        setDirectUnreadCounts(old => old[chatTargetUserId]
+          ? { ...old, [chatTargetUserId]: 0 }
+          : old);
+      }
+    } else void refreshChatUnreadCount();
   }, [showChat, chatMode, chatTargetUserId, collection?.id, refreshChatUnreadCount]);
 
   useEffect(() => {
@@ -3570,11 +3597,26 @@ function App() {
         (kind === 'direct' && view.mode === 'people' && view.targetUserId === message.sender_id)
       );
       if (isViewing) {
+        if (kind === 'direct') {
+          setDirectUnreadCounts(old => old[message.sender_id]
+            ? { ...old, [message.sender_id]: 0 }
+            : old);
+        }
         void markConversationRead(kind === 'group' ? 'group:' + groupId : 'direct:' + message.sender_id, message.created_at);
         return;
       }
 
-      if (eventType === 'INSERT') setChatUnreadCount(old => Math.min(99, old + 1));
+      if (eventType === 'INSERT') {
+        setChatUnreadCount(old => Math.min(99, old + 1));
+        if (kind === 'direct') {
+          setDirectUnreadCounts(old => ({
+            ...old,
+            [message.sender_id]: (Number(old[message.sender_id]) || 0) + 1
+          }));
+        }
+      } else if (eventType === 'UPDATE' && kind === 'direct') {
+        void refreshChatUnreadCount();
+      }
       if (!notificationPreferences.messages) return;
       if (document.visibilityState === 'visible' && document.hasFocus()) return;
       if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
@@ -3671,7 +3713,7 @@ function App() {
     }, payload => notifyIncoming(payload?.new, 'direct', null, payload?.eventType));
     channel.subscribe();
     return () => { alive = false; supabase.removeChannel(channel); };
-  }, [isDemo, currentUser?.id, collection?.id, availableGroups, notificationPushReady, notificationPreferences, profileDirectoryMembers, members, markConversationRead]);
+  }, [isDemo, currentUser?.id, collection?.id, availableGroups, notificationPushReady, notificationPreferences, profileDirectoryMembers, members, markConversationRead, refreshChatUnreadCount]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) { applyDemo(readDemoState()); return; }
@@ -4603,7 +4645,8 @@ useEffect(() => {
       mode={chatMode} onModeChange={mode => { setChatMode(mode); setChatTargetUserId(null); }}
       groups={availableGroups} groupMembers={profileDirectoryMembers.length ? profileDirectoryMembers : members.map(member => ({ ...member, collection_id: collection?.id }))}
       targetUserId={chatTargetUserId} onSelectUser={id => setChatTargetUserId(id)}
-      onlineMemberIds={onlineMemberIds} presenceReady={presenceReady} />}
+      onlineMemberIds={onlineMemberIds} presenceReady={presenceReady}
+      directUnreadCounts={directUnreadCounts} />}
     {showKeyboardHelp && <KeyboardShortcutsModal onClose={() => setShowKeyboardHelp(false)} />}
     {showAdd && <PlaceForm initial={pendingPlace} busy={busy} onClose={() => setShowAdd(false)}
       onPick={startMapPick} onSave={handleAddPlace} />}
