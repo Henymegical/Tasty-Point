@@ -8398,3 +8398,61 @@ body { color-scheme: dark; background: #0b0d12; }
     max-height: min(25dvh, 190px);
   }
 }
+
+
+/* v45: per-person unread badges and Discord-style typing placement. */
+.redesigned-app .chat-people-list > button {
+  position: relative;
+}
+.redesigned-app .chat-people-list > button.has-unread .chat-person-info {
+  padding-right: 38px;
+}
+.redesigned-app .chat-person-unread {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  z-index: 1;
+  min-width: 22px;
+  height: 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 6px;
+  border: 1px solid rgba(255,91,91,.3);
+  border-radius: 999px;
+  background: rgba(130,35,43,.32);
+  color: #ffaaa6;
+  font-variant-numeric: tabular-nums;
+}
+.redesigned-app .chat-person-unread i {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: #ff625e;
+  box-shadow: 0 0 0 0 rgba(255,83,83,.52);
+  animation: mzs-chat-unread-pulse 1.65s ease-out infinite;
+}
+.redesigned-app .chat-person-unread b {
+  color: inherit;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 850;
+}
+@keyframes mzs-chat-unread-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255,83,83,.48); }
+  70% { box-shadow: 0 0 0 5px rgba(255,83,83,0); }
+  100% { box-shadow: 0 0 0 0 rgba(255,83,83,0); }
+}
+.redesigned-app .chat-typing-line {
+  flex: 0 0 auto;
+  min-height: 17px;
+  margin: 0 2px -3px;
+  padding: 0 4px;
+  order: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .redesigned-app .chat-person-unread i { animation: none !important; }
+}
