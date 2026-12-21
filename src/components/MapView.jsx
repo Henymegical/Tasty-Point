@@ -395,8 +395,12 @@ export default function MapView({
           pitch: map.getPitch()
         };
       }
+      const mobileOffset = map.getContainer().clientWidth <= 760
+        ? [0, -Math.round(map.getContainer().clientHeight * 0.18)]
+        : [0, 0];
       map.flyTo({
         center: [Number(selectedPlace.lng), Number(selectedPlace.lat)],
+        offset: mobileOffset,
         zoom: Math.max(map.getZoom(), 14),
         duration: 860,
         essential: true,
