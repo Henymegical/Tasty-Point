@@ -9020,18 +9020,19 @@ body { color-scheme: dark; background: #0b0d12; }
 
 /* Admin map: replace fullscreen with a clear way back to the dashboard. */
 .redesigned-app .mzs-admin-map .map-admin-exit-button {
-  width:auto;
-  min-width:36px;
-  height:36px;
+  position:absolute;
+  top:12px;
+  left:12px;
+  right:auto;
+  width:38px;
+  min-width:38px;
+  height:38px;
   display:flex;
   align-items:center;
   justify-content:center;
-  gap:7px;
-  padding:0 12px;
+  padding:0;
   color:#e7ebf2;
-  font-size:10px;
-  font-weight:750;
-  white-space:nowrap;
+  z-index:20;
 }
 .redesigned-app .mzs-admin-map .map-admin-exit-button:hover {
   background:rgba(38,46,62,.94);
@@ -9053,9 +9054,13 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 @media (max-width:760px) {
   .redesigned-app .mzs-admin-map .map-admin-exit-button {
-    min-height:36px;
-    padding:0 11px;
-    font-size:10px;
+    top:calc(10px + env(safe-area-inset-top, 0px));
+    left:10px;
+    width:40px;
+    min-width:40px;
+    height:40px;
   }
   .redesigned-app .mzs-admin-activity-list { max-height:320px; }
 }
+
+.redesigned-app .mzs-admin-card-head > span { font-size:9px !important; line-height:1.35; color:var(--muted,#929baa); }
