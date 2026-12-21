@@ -9678,3 +9678,14 @@ body { color-scheme: dark; background: #0b0d12; }
     animation:none !important;
   }
 }
+
+
+/* Keep the picker subtitle visible on narrow screens too. */
+@media (max-width:760px) {
+  .redesigned-app .map-picker-heading small {
+    display:block !important;
+    margin-top:3px;
+    font-size:9px !important;
+    line-height:1.35;
+  }
+}
