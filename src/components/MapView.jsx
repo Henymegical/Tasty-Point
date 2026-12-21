@@ -324,6 +324,21 @@ export default function MapView({
         ? [OSM_CANDIDATE_CORE_LAYER] : [];
       const touchLike = window.matchMedia?.('(pointer: coarse)').matches;
       const hitRadius = touchLike ? 27 : 18;
+      const previousTap = lastMapCandidateTapRef.current;
+      const previousCandidate = previousTap?.key
+        ? candidateByKeyRef.current.get(String(previousTap.key))
+        : null;
+      const isSameRapidTap = previousCandidate
+        && Date.now() - previousTap.at <= 520
+        && Math.hypot(
+          previousTap.point.x - event.point.x,
+          previousTap.point.y - event.point.y
+        ) <= hitRadius + 14;
+      if (isSameRapidTap) {
+        onCandidateSelectRef.current?.(previousCandidate, event.point);
+        return;
+      }
+
       const candidateFeatures = candidateLayers.length
         ? map.queryRenderedFeatures([
             [event.point.x - hitRadius, event.point.y - hitRadius],
