@@ -14288,7 +14288,6 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 
 /* Global winter atmosphere — the map remains fully interactive. */
 .redesigned-app.holiday-theme .map-shell {
-  position:relative;
   isolation:isolate;
 }
 .redesigned-app.holiday-theme .map-shell::after {
@@ -14464,7 +14463,6 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 
 /* Winter theme refinement: complete navigation surfaces + visible snowfall over the map. */
 .redesigned-app.holiday-theme .sidebar {
-  position:relative;
   isolation:isolate;
   background:
     radial-gradient(115% 36% at 12% 0%, rgba(170,207,239,.17), transparent 74%),
