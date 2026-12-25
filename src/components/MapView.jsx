@@ -305,7 +305,8 @@ export default function MapView({
   selectedId, onSelect,
   pickMode, onPick, onAddPlace, adminMode = false, onExitAdminMap,
   isOffline = false, pendingSyncCount = 0, offlineSyncStatus = 'online', onSyncNow,
-  currentUserColor = '#B8A09F', groupColor = '#B8A09F', toolsContainer = null, activeFilter = 'all'
+  currentUserColor = '#B8A09F', groupColor = '#B8A09F', toolsContainer = null, activeFilter = 'all',
+  onHistoryVisiblePlacesChange = null
 }) {
   const containerRef = useRef(null);
   const shellRef = useRef(null);
@@ -899,6 +900,11 @@ export default function MapView({
     }
     return visibleVisitedIds;
   }, [showHistory, activeFilter, categoryRestaurants, historyRecords, activeHistoryDay, visits, members]);
+
+  useEffect(() => {
+    onHistoryVisiblePlacesChange?.(historyPlaceIds ? [...historyPlaceIds] : null);
+  }, [historyPlaceIds, onHistoryVisiblePlacesChange]);
+
   const historyDisplayDate = day => day
     ? new Date(day * 86400000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
@@ -931,10 +937,12 @@ export default function MapView({
       if (!stats || place.lat == null || place.lng == null || !Number.isFinite(lat) ||
         !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return [];
       const rating = ratingAverageForPlace(place, ratings || []);
-      const ratingWeight = rating === null ? 0.18 : rating / 5;
+      // Ratings now have the strongest individual influence: 1★ cools the point,
+      // 5★ warms it noticeably, and unrated places stay near the neutral midpoint.
+      const ratingWeight = rating === null ? 0.5 : Math.max(0, Math.min(1, (rating - 1) / 4));
       const repeatWeight = Math.min(1, Math.log1p(stats.total) / Math.log1p(maximum));
       const visitorWeight = Math.min(1, stats.users.size / Math.max(1, members.length));
-      const weight = Math.min(1, 0.48 + ratingWeight * 0.30 + repeatWeight * 0.16 + visitorWeight * 0.06);
+      const weight = Math.min(1, 0.25 + ratingWeight * 0.58 + repeatWeight * 0.11 + visitorWeight * 0.06);
       // Adjust the display radius for Web Mercator latitude distortion. The
       // underlying halo represents roughly the same ground area at every zoom.
       const latitudeScale = Math.min(2.2, Math.max(0.55,
@@ -997,9 +1005,9 @@ export default function MapView({
           ['interpolate', ['linear'], ['zoom'],
             2, 0.05, 6, 0.2, 8, 0.85, 10, 3.4, 12, 13.5, 14, 54, 16, 216, 17, 432, 18, 512, 20, 512]]],
         'circle-color': ['interpolate', ['linear'], ['get', 'weight'],
-          0.45, '#7098a8', 0.70, '#a5aaa5', 0.86, '#b8a09f', 1, '#e65d50'],
+          0.25, '#64869b', 0.42, '#829da6', 0.60, '#a5aaa5', 0.78, '#c19c91', 1, '#e65d50'],
         'circle-opacity': ['interpolate', ['linear'], ['get', 'weight'],
-          0.45, 0.12, 0.70, 0.17, 1, 0.24],
+          0.25, 0.09, 0.42, 0.13, 0.60, 0.18, 0.78, 0.23, 1, 0.29],
         'circle-blur': 0.88
       }
     }, firstSymbolLayer);
@@ -1056,17 +1064,6 @@ export default function MapView({
     if (path.length > 1) features.push({
       type: 'Feature', geometry: { type: 'LineString', coordinates: path }, properties: { kind: 'visited' }
     });
-    if (activeFilter === 'unvisited') {
-      const unvisitedPath = categoryRestaurants
-        .filter(place => !(visits || []).some(visit => visit.restaurant_id === place.id &&
-          members.some(member => member.user_id === visit.user_id)))
-        .filter(place => Number.isFinite(Number(place.lng)) && Number.isFinite(Number(place.lat)))
-        .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
-        .map(place => [Number(place.lng), Number(place.lat)]);
-      if (unvisitedPath.length > 1) features.push({
-        type: 'Feature', geometry: { type: 'LineString', coordinates: unvisitedPath }, properties: { kind: 'unvisited' }
-      });
-    }
     const data = { type: 'FeatureCollection', features };
     if (map.getSource(sourceId)) map.getSource(sourceId).setData(data);
     else map.addSource(sourceId, { type: 'geojson', data });
