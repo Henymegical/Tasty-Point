@@ -308,6 +308,26 @@ async function applyPendingChangesToSnapshot(snapshot, pendingChanges, userId) {
     }, ...rows];
   };
 
+  const removeVisitDayCount = (rows, restaurantId, delta) => {
+    let remaining = Math.max(0, Math.min(999, Math.floor(Number(delta) || 0)));
+    if (!remaining) return rows;
+    const next = [...rows];
+    const candidates = next
+      .filter(item => item.restaurant_id === restaurantId && item.user_id === currentUserId && !item.legacy_seed)
+      .sort((a, b) => String(b.visited_on).localeCompare(String(a.visited_on)));
+    for (const candidate of candidates) {
+      if (remaining <= 0) break;
+      const index = next.indexOf(candidate);
+      if (index < 0) continue;
+      const count = Math.max(1, Number(candidate.visit_count) || 1);
+      const take = Math.min(remaining, count);
+      if (take >= count) next.splice(index, 1);
+      else next[index] = { ...candidate, visit_count: count - take, offline_pending: true };
+      remaining -= take;
+    }
+    return next;
+  };
+
   const moveVisitDay = (rows, restaurantId, fromDate, toDate) => {
     if (!fromDate || !toDate || fromDate === toDate) return rows;
     const next = [...rows];
@@ -447,6 +467,8 @@ async function applyPendingChangesToSnapshot(snapshot, pendingChanges, userId) {
       if (Number(payload.visitCountDelta) > 0) {
         next.visitDays = addVisitDayCount(next.visitDays, place.id,
           payload.visitEventDate || today(), payload.visitCountDelta, 'offline-day-' + item.id);
+      } else if (Number(payload.visitCountDelta) < 0) {
+        next.visitDays = removeVisitDayCount(next.visitDays, place.id, Math.abs(payload.visitCountDelta));
       }
       continue;
     }
@@ -1142,7 +1164,12 @@ function VisitCountControl({ value = 1, onChange }) {
   </div>;
 }
 function PlaceForm({ initial, onSave, onClose, onPick, busy, isDemo = false, placeImagesSchemaReady = true }) {
-  const [form, setForm] = useState(initial ? { ...EMPTY_PLACE, ...initial, customName: initial.customName || initial.custom_name || 'Мак' } : EMPTY_PLACE);
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_PLACE,
+    ...(initial || {}),
+    customName: initial?.customName || initial?.custom_name || 'Мак',
+    visitDayOperationId: initial?.visitDayOperationId || crypto.randomUUID()
+  }));
   const [formError, setFormError] = useState('');
   const [ratingDraft, setRatingDraft] = useState(() => ({
     ...emptyRatingDraft(),
@@ -1413,7 +1440,9 @@ function PlaceDetails({
         ...emptyRatingDraft(),
         ...Object.fromEntries(RATING_CATEGORIES.map(category => [category.key, Number(myRating?.[category.key]) || 0]))
       },
-      clearRating: false
+      clearRating: false,
+      visitDayOperationId: crypto.randomUUID(),
+      visitDateMoveOperationId: crypto.randomUUID()
     });
     setImpressionError('');
     setConfirmUnvisit(false);
@@ -5404,7 +5433,7 @@ function App() {
           }, { onConflict: 'restaurant_id,user_id' });
           if (visitError) throw visitError;
           const { error: visitDayError } = await supabase.rpc('mzs_record_place_visit_day', {
-            p_operation_id: crypto.randomUUID(),
+            p_operation_id: form.visitDayOperationId || crypto.randomUUID(),
             p_restaurant_id: place.id,
             p_visited_on: firstVisitedOn,
             p_visit_count_delta: visitCount
@@ -5633,9 +5662,11 @@ function App() {
             visitCount,
             visitCountDelta,
             visitEventDate,
-            visitDayOperationId: visitCountDelta > 0 ? crypto.randomUUID() : null,
+            visitDayOperationId: visitCountDelta !== 0
+              ? (impression.visitDayOperationId || crypto.randomUUID()) : null,
             previousFirstVisitDate: previousVisit?.visited_on || null,
-            visitDateMoveOperationId: firstVisitDateEdited ? crypto.randomUUID() : null,
+            visitDateMoveOperationId: firstVisitDateEdited
+              ? (impression.visitDateMoveOperationId || crypto.randomUUID()) : null,
             activityDetails,
             placeName: place.custom_name || place.name || 'Мак',
             locationSnapshot: formatLocationLine(place),
@@ -5678,13 +5709,28 @@ function App() {
             const existing = next.find(item => item.restaurant_id === place.id
               && item.user_id === currentUser.id && item.visited_on === visitEventDate);
             if (existing) next = next.map(item => item === existing
-              ? { ...item, visit_count: Math.min(999, Number(item.visit_count || 0) + visitCountDelta), offline_pending: true }
+              ? { ...item, visit_count: Math.min(999, Number(item.visit_count || 0) + visitCountDelta), legacy_seed: false, offline_pending: true }
               : item);
             else next.unshift({
               id: 'offline-day-' + crypto.randomUUID(), restaurant_id: place.id, user_id: currentUser.id,
-              visited_on: visitEventDate, visit_count: visitCountDelta, created_at: updatedAt,
-              updated_at: updatedAt, offline_pending: true
+              visited_on: visitEventDate, visit_count: visitCountDelta, legacy_seed: false,
+              created_at: updatedAt, updated_at: updatedAt, offline_pending: true
             });
+          } else if (visitCountDelta < 0) {
+            let remaining = Math.abs(visitCountDelta);
+            const candidates = next.filter(item => item.restaurant_id === place.id
+              && item.user_id === currentUser.id && !item.legacy_seed)
+              .sort((a, b) => String(b.visited_on).localeCompare(String(a.visited_on)));
+            for (const candidate of candidates) {
+              if (remaining <= 0) break;
+              const index = next.indexOf(candidate);
+              if (index < 0) continue;
+              const count = Math.max(1, Number(candidate.visit_count) || 1);
+              const take = Math.min(remaining, count);
+              if (take >= count) next.splice(index, 1);
+              else next[index] = { ...candidate, visit_count: count - take, offline_pending: true };
+              remaining -= take;
+            }
           }
           return next;
         });
@@ -5724,7 +5770,7 @@ function App() {
         activityDetails.visited_on = firstVisitedOn;
         if (firstVisitDateEdited && previousVisit?.visited_on && visitDaySchemaReady) {
           const { error: moveError } = await supabase.rpc('mzs_move_place_visit_day', {
-            p_operation_id: crypto.randomUUID(),
+            p_operation_id: impression.visitDateMoveOperationId || crypto.randomUUID(),
             p_restaurant_id: place.id,
             p_from_date: previousVisit.visited_on,
             p_to_date: firstVisitedOn
@@ -5742,17 +5788,23 @@ function App() {
           note
         }, { onConflict: 'restaurant_id,user_id' });
         if (visitError) throw visitError;
-        if (visitCountDelta > 0) {
+        if (visitCountDelta !== 0) {
           if (!visitDaySchemaReady) {
             throw new Error('Для календарной истории выполни supabase/migrate-v30.sql в SQL Editor Supabase.');
           }
-          const { error: visitDayError } = await supabase.rpc('mzs_record_place_visit_day', {
-            p_operation_id: crypto.randomUUID(),
-            p_restaurant_id: place.id,
-            p_visited_on: visitEventDate,
-            p_visit_count_delta: visitCountDelta
-          });
-          if (visitDayError) {
+          const rpc = visitCountDelta > 0
+            ? await supabase.rpc('mzs_record_place_visit_day', {
+                p_operation_id: impression.visitDayOperationId || crypto.randomUUID(),
+                p_restaurant_id: place.id,
+                p_visited_on: visitEventDate,
+                p_visit_count_delta: visitCountDelta
+              })
+            : await supabase.rpc('mzs_remove_place_visit_days', {
+                p_operation_id: impression.visitDayOperationId || crypto.randomUUID(),
+                p_restaurant_id: place.id,
+                p_count_delta: Math.abs(visitCountDelta)
+              });
+          if (rpc.error) {
             setVisitDaySchemaReady(false);
             throw new Error('Для календарной истории выполни supabase/migrate-v30.sql в SQL Editor Supabase.');
           }
