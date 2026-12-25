@@ -2316,7 +2316,7 @@ function TasteHeatmap({ ratings = [], comparisonRatings = [], title = 'Карт�
   return <section className="stats-taste-heatmap">
     <div className="stats-taste-heatmap-head">
       <div><b>{title}</b><small>Средняя оценка по четырём критериям</small></div>
-      {hasOther && <span><i/>{comparisonLabel}</span>}
+
     </div>
     {!hasValues ? <div className="stats-taste-empty">Пока недостаточно оценок для карты вкусов.</div> :
       <div className="stats-taste-tile-grid">
@@ -2351,7 +2351,7 @@ function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], p
   const visibleItems = expanded ? items : items.slice(0, 5);
   return <section className="stats-favorite-section">
     <div className="stats-favorite-heading">
-      <div><b>{title}</b><small>{personalMode ? 'Маки, которые сохранены в избранном' : 'Места, которые выбирают участники карты'}</small></div>
+      <div><b>{title}</b>{!personalMode && <small>Места, которые выбирают участники карты</small>}</div>
       <strong>{items.length}<small>мест</small></strong>
     </div>
     {!items.length
@@ -2449,25 +2449,29 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
       <div className="stats-personal-kpis">
         <div className="stats-kpi-primary">
           <small>Посещено</small>
-          <strong className="stats-personal-kpi-value"><AnimatedNumber value={visited}/></strong>
-          <span>из {totalPlaces} маков в списке</span>
+          <strong className="stats-personal-kpi-value"><AnimatedNumber value={visited}/><em>/ <AnimatedNumber value={totalPlaces}/></em></strong>
         </div>
         <div className="stats-aggregate-kpi">
-          <small>Оценено</small>
+          <small>Оценено маков</small>
           <strong className="stats-personal-kpi-value"><AnimatedNumber value={rated}/></strong>
-          <span>маков с оценкой</span>
         </div>
         <div className="stats-aggregate-kpi">
           <small>Средняя оценка</small>
-          <strong className="stats-personal-kpi-value">{average === null ? '—' : <AnimatedNumber value={average} decimals={1}/>}<em>/ 5</em></strong>
-          <span>по личным оценкам</span>
+          <strong className="stats-personal-kpi-value">{average === null ? '—' : <AnimatedNumber value={average} decimals={1}/>}</strong>
         </div>
       </div>
       <PersonalStatsCharts totalPlaces={totalPlaces} visits={ownVisits} ratings={ownRatings}/>
       <TasteHeatmap ratings={ownRatings} comparisonRatings={comparisonRatings} title="Карта вкусов" comparisonLabel="Среднее других"/>
       <div className="stats-highlights">
-        <div className="stats-highlight-card"><span><MapPin size={14}/> Чаще всего посещал(а)</span><b>{topCity}</b><small>Город с наибольшим числом посещений</small></div>
-        <div className="stats-highlight-card"><span><Star size={14}/> Самая высокая оценка</span><b>{best?.place?.custom_name || best?.place?.name || 'Пока нет'}</b><small>{best ? score(best.score) + ' / 5' : 'Появится после первой оценки'}</small></div>
+        <div className="stats-highlight-card"><span><MapPin size={14}/> Чаще бываешь</span><b>{topCity}</b></div>
+        <div className="stats-highlight-card">
+          <span><Star size={14}/> Самая высокая оценка</span>
+          <div className="stats-highlight-place-row">
+            <b>{best?.place?.custom_name || best?.place?.name || 'Пока нет'}</b>
+            {best && <strong className="stats-highlight-score"><Star size={12} fill="currentColor"/>{score(best.score)}</strong>}
+          </div>
+          {!best && <small>Появится после первой оценки</small>}
+        </div>
       </div>
       <StatsFavoritePlaces favorites={ownFavorites} restaurants={restaurants} members={[member]}
         personalUserId={member.user_id} title="Избранные маки"/>
