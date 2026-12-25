@@ -448,7 +448,8 @@ export default function MapView({
     };
   }, []);
 
-  // Each flake keeps a geographic position, so panning/zooming moves it with the map.
+  // Each flake keeps a geographic position, so panning moves it with the map.
+  // Zooming clears the old field and seeds a fresh one at the new scale.
   useEffect(() => {
     const map = mapRef.current;
     const canvas = snowfallCanvasRef.current;
@@ -457,9 +458,9 @@ export default function MapView({
 
     const context = canvas.getContext('2d', { alpha: true, desynchronized: true });
     if (!context) return undefined;
+
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
     const random = (min, max) => min + Math.random() * (max - min);
-    const baseZoom = map.getZoom();
     let width = 0;
     let height = 0;
     let pixelRatio = 1;
@@ -467,6 +468,7 @@ export default function MapView({
     let frameId = 0;
     let lastFrameAt = 0;
     let lastTimeAt = 0;
+    let zoomTransitionActive = false;
     let disposed = false;
 
     const createParticle = (x, y) => ({
@@ -477,7 +479,18 @@ export default function MapView({
       drift: random(-4.5, 4.5)
     });
 
+    const seedVisibleSnow = () => {
+      if (!width || !height) return;
+      const count = Math.max(26, Math.min(54, Math.round(width * height / 22000)));
+      particles = Array.from({ length: count }, () =>
+        createParticle(random(0, width), random(0, height))
+      );
+      lastTimeAt = 0;
+    };
+
     const resizeCanvas = () => {
+      const previousWidth = width;
+      const previousHeight = height;
       const rect = shell.getBoundingClientRect();
       width = Math.max(0, rect.width);
       height = Math.max(0, rect.height);
@@ -488,28 +501,28 @@ export default function MapView({
       canvas.style.height = height + 'px';
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
-      if (!particles.length && width > 0 && height > 0) {
-        const count = Math.max(26, Math.min(54, Math.round(width * height / 22000)));
-        particles = Array.from({ length: count }, () =>
-          createParticle(random(0, width), random(0, height))
-        );
-      }
+      const viewportChanged = Math.abs(width - previousWidth) > 24
+        || Math.abs(height - previousHeight) > 24;
+      if (!particles.length || viewportChanged) seedVisibleSnow();
       requestDraw();
     };
 
     const draw = timestamp => {
       frameId = 0;
-      if (disposed || !width || !height || document.visibilityState === 'hidden') return;
-      if (!reducedMotion && timestamp - lastFrameAt < 32) {
+      if (disposed || !width || !height || zoomTransitionActive
+        || document.visibilityState === 'hidden') return;
+
+      // Keep the overlay in step with the map's own animation; the particle count is deliberately small.
+      if (!reducedMotion && timestamp - lastFrameAt < 16) {
         frameId = window.requestAnimationFrame(draw);
         return;
       }
 
-      const elapsed = lastTimeAt ? Math.min((timestamp - lastTimeAt) / 1000, 0.065) : 1 / 30;
+      const elapsed = lastTimeAt ? Math.min((timestamp - lastTimeAt) / 1000, 0.05) : 1 / 60;
       lastFrameAt = timestamp;
       lastTimeAt = timestamp;
       context.clearRect(0, 0, width, height);
-      const zoomScale = Math.min(1.34, Math.max(0.82, Math.pow(2, (map.getZoom() - baseZoom) * 0.14)));
+      const zoomScale = Math.min(1.18, Math.max(0.9, Math.pow(2, (map.getZoom() - 10) * 0.035)));
 
       for (const particle of particles) {
         let point;
@@ -560,9 +573,25 @@ export default function MapView({
     };
 
     function requestDraw() {
-      if (disposed || frameId || document.visibilityState === 'hidden') return;
+      if (disposed || frameId || zoomTransitionActive || document.visibilityState === 'hidden') return;
       frameId = window.requestAnimationFrame(draw);
     }
+
+    const handleZoomStart = () => {
+      zoomTransitionActive = true;
+      if (frameId) window.cancelAnimationFrame(frameId);
+      frameId = 0;
+      lastTimeAt = 0;
+      context.clearRect(0, 0, width, height);
+    };
+
+    const handleZoomEnd = () => {
+      if (disposed) return;
+      seedVisibleSnow();
+      zoomTransitionActive = false;
+      context.clearRect(0, 0, width, height);
+      requestDraw();
+    };
 
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
@@ -583,6 +612,8 @@ export default function MapView({
     document.addEventListener('visibilitychange', handleVisibility);
     map.on('move', requestDraw);
     map.on('zoom', requestDraw);
+    map.on('zoomstart', handleZoomStart);
+    map.on('zoomend', handleZoomEnd);
     map.on('resize', resizeCanvas);
     resizeCanvas();
     requestDraw();
@@ -595,6 +626,8 @@ export default function MapView({
       document.removeEventListener('visibilitychange', handleVisibility);
       map.off('move', requestDraw);
       map.off('zoom', requestDraw);
+      map.off('zoomstart', handleZoomStart);
+      map.off('zoomend', handleZoomEnd);
       map.off('resize', resizeCanvas);
       context.clearRect(0, 0, width, height);
     };
