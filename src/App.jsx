@@ -1108,7 +1108,7 @@ function AuthScreen() {
   return <div className="auth-screen">
     <div className="auth-art">
       <div className="auth-glow" />
-      <div className="auth-logo"><img className="auth-text-logo" src="/text.png?v=1" alt="" width="42" height="42" decoding="async" fetchPriority="high" /><span>Мака за строчество</span></div>
+      <div className="auth-logo"><img className="auth-text-logo" src="/text.webp?v=1" alt="" width="42" height="42" decoding="async" fetchPriority="high" /><span>Мака за строчество</span></div>
       <div className="auth-copy">
         <h1>Сколько маков<br /><em>вы уже собрали?</em></h1>
         <p>Одна карта для вас двоих. Сохраняйте любимые места и впечатления о поездках.</p>
@@ -1118,7 +1118,7 @@ function AuthScreen() {
     </div>
     <div className="auth-form-side">
       <div className="auth-form-wrap">
-        <div className="mobile-auth-logo"><img className="auth-text-logo" src="/text.png?v=1" alt="" width="31" height="31" decoding="async" fetchPriority="high" /><b>Мака за строчество</b></div>
+        <div className="mobile-auth-logo"><img className="auth-text-logo" src="/text.webp?v=1" alt="" width="31" height="31" decoding="async" fetchPriority="high" /><b>Мака за строчество</b></div>
         <div className="form-kicker">ВАШ ЛИЧНЫЙ АРХИВ ПОЕЗДОК</div>
         <h2>{isSignup ? 'Создать аккаунт' : 'С возвращением'}</h2>
         <p className="muted">{isSignup ? 'Создай аккаунт, открой свою первую группу и пригласи одного человека.' : 'Войдите, чтобы продолжить отмечать ваши места.'}</p>
