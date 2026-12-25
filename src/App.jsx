@@ -3080,6 +3080,9 @@ function App() {
   const [pickReturnToForm, setPickReturnToForm] = useState(false);
   const [pendingPlace, setPendingPlace] = useState(EMPTY_PLACE);
   const noticeTimer = useRef(null);
+  const undoTimerRef = useRef(null);
+  const pendingUndoRef = useRef(null);
+  const [undoAvailable, setUndoAvailable] = useState(false);
   const detailOverlayRef = useRef(null);
 
   const selectPlace = useCallback(id => {
@@ -3225,10 +3228,56 @@ function App() {
   }, [isDemo, currentUser?.id, presenceGroupKey]);
 
   const notify = useCallback(message => {
+    // Keep the undo affordance visible for its full grace period.
+    if (pendingUndoRef.current) return;
     const text = readableError(message);
     setNotice(text || 'Произошла неизвестная ошибка');
+    setUndoAvailable(false);
     clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setNotice(''), 3200);
+  }, []);
+
+  const scheduleUndo = useCallback((message, commit) => {
+    if (pendingUndoRef.current) {
+      clearTimeout(undoTimerRef.current);
+      const previousCommit = pendingUndoRef.current;
+      pendingUndoRef.current = null;
+      void Promise.resolve(previousCommit()).catch(error => notify(error?.message || 'Не удалось завершить предыдущее действие.'));
+    }
+    clearTimeout(noticeTimer.current);
+    clearTimeout(undoTimerRef.current);
+    pendingUndoRef.current = commit;
+    setUndoAvailable(true);
+    setNotice(message);
+    undoTimerRef.current = setTimeout(async () => {
+      const pending = pendingUndoRef.current;
+      if (!pending) return;
+      pendingUndoRef.current = null;
+      setUndoAvailable(false);
+      setNotice('');
+      try {
+        await pending();
+      } catch (error) {
+        notify(error?.message || 'Не удалось выполнить действие.');
+      }
+    }, 5500);
+    return true;
+  }, [notify]);
+
+  const cancelUndo = useCallback(() => {
+    if (!pendingUndoRef.current) return;
+    clearTimeout(undoTimerRef.current);
+    pendingUndoRef.current = null;
+    setUndoAvailable(false);
+    setNotice('Действие отменено');
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(''), 2200);
+  }, []);
+
+  useEffect(() => () => {
+    clearTimeout(undoTimerRef.current);
+    clearTimeout(noticeTimer.current);
+    pendingUndoRef.current = null;
   }, []);
 
   useEffect(() => {
