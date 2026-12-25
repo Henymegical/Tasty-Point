@@ -1219,6 +1219,27 @@ function PlaceDetails({
               </button>)}
             </div>
           </div>)}
+          {myVisit && <div className="unvisit-place-action impression-editor-unvisit">
+            <label className={cx('visit-mark-toggle', 'unvisit-place-toggle', confirmUnvisit && 'is-pending')}>
+              <input type="checkbox" checked={!confirmUnvisit}
+                onChange={event => setConfirmUnvisit(!event.target.checked)} disabled={busy}/>
+              <span><b>Посетил</b></span>
+            </label>
+            {confirmUnvisit && <div className="unvisit-place-confirm">
+              <div><b>Снять отметку о посещении?</b><small>Твои впечатления, оценка и фото будут удалены. Мак останется в списке.</small></div>
+              <div className="unvisit-place-confirm-actions">
+                <button type="button" className="button ghost compact" onClick={() => setConfirmUnvisit(false)} disabled={busy}>Отмена</button>
+                <button type="button" className="button danger compact" onClick={async () => {
+                  const removed = await onUnvisit?.(place);
+                  if (removed) {
+                    setConfirmUnvisit(false);
+                    setEditingMyImpression(false);
+                    setImpressionError('');
+                  }
+                }} disabled={busy}>{busy ? 'Удаляю…' : 'Подтвердить'}</button>
+              </div>
+            </div>}
+          </div>}
           <div className="impression-editor-actions">
             {(myRating || RATING_CATEGORIES.some(category => impressionDraft.ratings[category.key] > 0)) && <button type="button" className="text-button impression-clear-rating" onClick={() =>
               setImpressionDraft(old => ({ ...old, ratings: emptyRatingDraft(), clearRating: Boolean(myRating) }))
@@ -1288,23 +1309,7 @@ function PlaceDetails({
         {impressionPersonCard(members.find(member => member.user_id === currentUser?.id), myVisit, myRating, true)}
         {friend && impressionPersonCard(friend, friendVisit, friendRating, false)}
       </div>
-      {myVisit && <div className="unvisit-place-action">
-        <label className={cx('visit-mark-toggle', 'unvisit-place-toggle', confirmUnvisit && 'is-pending')}>
-          <input type="checkbox" checked={!confirmUnvisit}
-            onChange={event => setConfirmUnvisit(!event.target.checked)} disabled={busy}/>
-          <span><b>Посетил</b></span>
-        </label>
-        {confirmUnvisit && <div className="unvisit-place-confirm">
-          <div><b>Снять отметку о посещении?</b><small>Твои впечатления, оценка и фото будут удалены. Мак останется в списке.</small></div>
-          <div className="unvisit-place-confirm-actions">
-            <button type="button" className="button ghost compact" onClick={() => setConfirmUnvisit(false)} disabled={busy}>Отмена</button>
-            <button type="button" className="button danger compact" onClick={async () => {
-              const removed = await onUnvisit?.(place);
-              if (removed) setConfirmUnvisit(false);
-            }} disabled={busy}>{busy ? 'Удаляю…' : 'Подтвердить'}</button>
-          </div>
-        </div>}
-      </div>}
+
       <div className="detail-coords"><MapPin size={12}/> {Number(place.lat).toFixed(4)}, {Number(place.lng).toFixed(4)}</div>
     </div>
   </div>;
@@ -2245,25 +2250,26 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
   return <section className="stats-personal-charts">
     <div className="stats-chart-card stats-progress-card">
       <div className="stats-chart-heading">
-        <b>Прогресс на карте</b>
-        <small>Доля посещённых мест среди всех маков в списке</small>
+        <b>Прогресс по карте</b>
+        <small>Доля посещённых маков</small>
       </div>
       <div className="stats-progress-layout">
-        <svg viewBox="0 0 100 100" role="img" aria-label={'Посещено ' + visitedCount + ' из ' + totalPlaces + ' маков в списке'}>
+        <svg className="stats-progress-ring" viewBox="0 0 100 100" role="img" aria-label={'Посещено ' + visitedCount + ' из ' + totalPlaces + ' маков в списке'}>
           <circle cx="50" cy="50" r="37" fill="none" stroke="rgba(255,255,255,.09)" strokeWidth="9"/>
           <circle cx="50" cy="50" r="37" fill="none" stroke="#e9786c" strokeWidth="9" strokeLinecap="round"
             strokeDasharray={String(circumference * progress) + ' ' + circumference} transform="rotate(-90 50 50)"/>
           <text x="50" y="47" textAnchor="middle" className="stats-ring-value">{Math.round(progress * 100)}%</text>
           <text x="50" y="60" textAnchor="middle" className="stats-ring-caption">посещено</text>
         </svg>
-        <div>
-          <strong><AnimatedNumber value={visitedCount}/> <small>из <AnimatedNumber value={totalPlaces}/></small></strong>
-          <span>{totalPlaces ? 'мест из списка посещено' : 'В этой карте пока нет маков'}</span>
+        <div className="stats-progress-copy">
+          <span className="stats-progress-eyebrow">Посещено</span>
+          <strong className="stats-progress-count"><AnimatedNumber value={visitedCount}/> <small>/ <AnimatedNumber value={totalPlaces}/></small></strong>
+          <span className="stats-progress-caption">{totalPlaces ? 'маков из всей карты' : 'В этой карте пока нет маков'}</span>
         </div>
       </div>
     </div>
     <div className="stats-chart-card">
-      <div className="stats-chart-heading"><b>Ритм посещений</b><small>За последние шесть месяцев</small></div>
+      <div className="stats-chart-heading"><b>Посещения по месяцам</b><small>Последние шесть месяцев</small></div>
       <div className="stats-month-bars">
         {months.map((month, index) => <div className="stats-month-column" key={month.key}>
           <span>{monthlyCounts[index] ? <AnimatedNumber value={monthlyCounts[index]}/> : ''}</span>
@@ -2283,7 +2289,7 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
           <div><i style={{ width: (count / totalRatedReviews * 100) + '%' }}/></div>
           <small><AnimatedNumber value={count}/> · <AnimatedNumber value={Math.round(count / totalRatedReviews * 100)}/> %</small>
         </div>)}
-      </div> : <div className="stats-distribution-empty">Пока нет оценённых маков.</div>}
+      </div> : <div className="stats-distribution-empty">Пока нет оценок.</div>}
       <div className="stats-chart-foot"><span>Всего оценок</span><strong><AnimatedNumber value={totalRatedReviews}/></strong></div>
     </div>
   </section>;
@@ -2360,15 +2366,13 @@ function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], p
               <b>{item.place.custom_name || item.place.name || 'Мак'}</b>
               <small>{formatLocationLine(item.place) || 'Адрес не указан'}</small>
             </div>
-            {personalMode
-              ? <span className="stats-favorite-saved">Сохранено</span>
-              : <div className="stats-favorite-users">
-                <span className="stats-favorite-avatars">
-                  {itemMembers.slice(0, 3).map(member => <ProfileAvatar key={member.user_id}
-                    member={member} className="stats-favorite-avatar" fallback="?"/>)}
-                </span>
-                <b>{count} {countLabel}</b>
-              </div>}
+            {!personalMode && <div className="stats-favorite-users">
+              <span className="stats-favorite-avatars">
+                {itemMembers.slice(0, 3).map(member => <ProfileAvatar key={member.user_id}
+                  member={member} className="stats-favorite-avatar" fallback="?"/>)}
+              </span>
+              <b>{count} {countLabel}</b>
+            </div>}
           </div>;
         })}
         {items.length > 5 && <button type="button" className="stats-favorite-expand"
@@ -2442,17 +2446,17 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
       <div className="stats-personal-kpis">
         <div className="stats-kpi-primary">
           <small>Посещено</small>
-          <strong><AnimatedNumber value={visited}/></strong>
+          <strong className="stats-personal-kpi-value"><AnimatedNumber value={visited}/></strong>
           <span>из {totalPlaces} маков в списке</span>
         </div>
         <div className="stats-aggregate-kpi">
           <small>Оценено</small>
-          <strong><AnimatedNumber value={rated}/></strong>
+          <strong className="stats-personal-kpi-value"><AnimatedNumber value={rated}/></strong>
           <span>маков с оценкой</span>
         </div>
         <div className="stats-aggregate-kpi">
           <small>Средняя оценка</small>
-          <strong>{average === null ? '—' : <AnimatedNumber value={average} decimals={1}/>}<em>/ 5</em></strong>
+          <strong className="stats-personal-kpi-value">{average === null ? '—' : <AnimatedNumber value={average} decimals={1}/>}<em>/ 5</em></strong>
           <span>по личным оценкам</span>
         </div>
       </div>
@@ -2513,7 +2517,7 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
       </div>
       <div className="stats-aggregate-card stats-aggregate-rating-card">
         <div className="stats-aggregate-card-head">
-          <b>Оценки участников</b>
+          <b>Оценки по звёздам</b><small>Распределение оценок по пятибалльной шкале</small>
         </div>
         {totalRatedReviews ? <div className="stats-aggregate-distribution">
           {distribution.map((count,index)=><div className="stats-aggregate-distribution-row" key={index}>
@@ -2522,10 +2526,10 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
             <small><AnimatedNumber value={count}/> · <AnimatedNumber value={Math.round(count / totalRatedReviews * 100)}/> %</small>
           </div>)}
         </div> : <div className="stats-aggregate-empty">Пока нет оценок.</div>}
-        <div className="stats-distribution-total">Всего отзывов с оценкой <strong><AnimatedNumber value={totalRatedReviews}/></strong></div>
+        <div className="stats-distribution-total">Всего оценок <strong><AnimatedNumber value={totalRatedReviews}/></strong></div>
       </div>
     </div>
-    <TasteHeatmap ratings={ratings} title="Карта вкусов группы" comparisonLabel=""/>
+    <TasteHeatmap ratings={ratings} title="Карта вкусов" comparisonLabel=""/>
     <StatsFavoritePlaces favorites={favorites} restaurants={restaurants} members={members}
       title={showingAll ? 'Избранное во всех группах' : 'Избранное участников'}/>
     <div className="stats-aggregate-card stats-aggregate-top-places">
