@@ -10620,3 +10620,211 @@ body { color-scheme: dark; background: #0b0d12; }
   .stats-favorite-section { padding:11px; }
   .stats-favorite-place b { font-size:11px; }
 }
+
+
+/* v65 — consistent statistics, compact favorite lists and the visit checkbox. */
+.redesigned-app .unvisit-place-action {
+  display:grid;
+  justify-items:start;
+  gap:9px;
+  margin:12px 0 4px;
+  padding-top:11px;
+  border-top:1px solid rgba(220,230,242,.09);
+}
+.redesigned-app .unvisit-place-toggle {
+  width:max-content;
+  max-width:100%;
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  padding:3px 0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  cursor:pointer;
+}
+.redesigned-app .unvisit-place-toggle b {
+  color:#edf0f4;
+  font-size:12px;
+  font-weight:750;
+}
+.redesigned-app .unvisit-place-toggle input:disabled { opacity:.5; cursor:wait; }
+.redesigned-app .unvisit-place-confirm {
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:11px 12px;
+  border:1px solid rgba(230,135,121,.20);
+  border-radius:11px;
+  background:linear-gradient(145deg,rgba(230,93,80,.075),rgba(255,255,255,.025));
+}
+.redesigned-app .unvisit-place-confirm > div:first-child { min-width:0; display:grid; gap:4px; }
+.redesigned-app .unvisit-place-confirm b { color:#f0e5e3; font-size:12px; font-weight:750; }
+.redesigned-app .unvisit-place-confirm small { color:#aeb8c6; font-size:11px; line-height:1.45; }
+.redesigned-app .unvisit-place-confirm-actions { display:flex; flex:0 0 auto; align-items:center; gap:7px; }
+.redesigned-app .unvisit-place-confirm-actions .button { min-height:32px; padding:0 11px; font-size:11px; }
+@media (max-width:420px) {
+  .redesigned-app .unvisit-place-confirm { align-items:flex-start; flex-direction:column; }
+  .redesigned-app .unvisit-place-confirm-actions { width:100%; justify-content:flex-end; }
+}
+
+/* Personal statistics now replace the aggregate view inside the same modal. */
+.redesigned-app .insights-modal .stats-personal-popup {
+  display:flex !important;
+  flex:1 1 auto;
+  flex-direction:column;
+  gap:0;
+  width:100% !important;
+  max-width:none;
+  max-height:none;
+  min-height:0;
+  overflow:hidden;
+  padding:2px 3px 4px;
+  border:0 !important;
+  border-radius:0;
+  color:#edf1f6;
+  background:transparent !important;
+  box-shadow:none;
+}
+.redesigned-app .insights-modal .stats-personal-popup > .modal-head {
+  flex:0 0 auto;
+  align-items:center;
+  gap:14px;
+  margin:0 0 11px;
+  padding:0 0 10px;
+  border-bottom:1px solid rgba(255,255,255,.075);
+}
+.redesigned-app .insights-modal .stats-personal-popup > .modal-head h3 {
+  color:#f1f3f6;
+  font-size:16px;
+  line-height:1.2;
+}
+.redesigned-app .insights-modal .stats-personal-popup > .modal-head p {
+  margin-top:4px;
+  color:#929dad;
+  font-size:11px;
+}
+.redesigned-app .insights-modal .stats-personal-popup .stats-popup-scroll {
+  flex:1 1 auto;
+  min-height:0;
+  max-height:none;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:2px 3px 6px;
+  scrollbar-width:thin;
+}
+.redesigned-app .stats-personal-popup .stats-personal-kpis {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+}
+.redesigned-app .stats-personal-popup .stats-personal-kpis .stats-aggregate-kpi {
+  min-height:108px;
+  align-content:start;
+  gap:7px;
+  padding:12px;
+}
+.redesigned-app .stats-personal-popup .stats-personal-kpis .stats-aggregate-kpi small {
+  color:#aeb8c6;
+  font-size:11px;
+  font-weight:750;
+  line-height:1.25;
+}
+.redesigned-app .stats-personal-popup .stats-personal-kpis .stats-aggregate-kpi strong {
+  color:#f2f1ef;
+  font-family:inherit;
+  font-size:26px;
+  font-weight:850;
+  line-height:1.05;
+  letter-spacing:-.035em;
+  font-variant-numeric:tabular-nums;
+}
+.redesigned-app .stats-personal-popup .stats-personal-kpis .stats-aggregate-kpi.featured strong { color:#f0a096; }
+.redesigned-app .stats-personal-popup .stats-personal-kpis .stats-aggregate-kpi strong em {
+  margin-left:3px;
+  color:#96a0af;
+  font-size:11px;
+  font-style:normal;
+}
+.redesigned-app .stats-personal-popup .stats-personal-kpis .stats-aggregate-kpi > span {
+  color:#9ba6b5;
+  font-size:10px;
+  line-height:1.35;
+}
+.redesigned-app .stats-personal-popup .stats-profile-identity > b { font-size:15px; }
+.redesigned-app .stats-personal-popup .stats-profile-status { font-size:12px; }
+.redesigned-app .stats-personal-popup .stats-chart-heading b,
+.redesigned-app .stats-personal-popup .stats-taste-heatmap-head b { font-size:14px; }
+.redesigned-app .stats-personal-popup .stats-chart-heading small,
+.redesigned-app .stats-personal-popup .stats-taste-heatmap-head small { font-size:11px; }
+.redesigned-app .stats-personal-popup .stats-progress-layout > div span { font-size:11px; }
+.redesigned-app .stats-personal-popup .stats-month-column > span,
+.redesigned-app .stats-personal-popup .stats-month-column > small { font-size:11px; }
+.redesigned-app .stats-personal-popup .stats-highlight-card > span { font-size:12px; }
+.redesigned-app .stats-personal-popup .stats-highlight-card > b { font-size:15px; }
+.redesigned-app .stats-personal-popup .stats-highlight-card > small { font-size:11px; }
+
+/* The same three readable type sizes carry across both statistics views. */
+.redesigned-app .stats-aggregate-kpi small { font-size:10px; }
+.redesigned-app .stats-aggregate-kpi strong { font-size:25px; }
+.redesigned-app .stats-aggregate-kpi > span { font-size:10px; }
+.redesigned-app .stats-aggregate-heading > div:first-child > span { font-size:9px; }
+.redesigned-app .stats-aggregate-heading h3 { font-size:17px; }
+.redesigned-app .stats-aggregate-heading p { font-size:10px; }
+.redesigned-app .stats-aggregate-groups { font-size:10px; }
+.redesigned-app .stats-aggregate-card-head b { font-size:12px; }
+.redesigned-app .stats-aggregate-card-head small { font-size:10px; }
+.redesigned-app .stats-aggregate-month > span,
+.redesigned-app .stats-aggregate-month > small { font-size:9px; }
+.redesigned-app .stats-aggregate-distribution-row > b,
+.redesigned-app .stats-aggregate-distribution-row > small { font-size:10px; }
+
+.redesigned-app .stats-favorite-heading > div b { font-size:15px; }
+.redesigned-app .stats-favorite-heading > div small { font-size:11px; }
+.redesigned-app .stats-favorite-row { padding:10px 11px; }
+.redesigned-app .stats-favorite-place b { font-size:13px; }
+.redesigned-app .stats-favorite-place small { font-size:11px; }
+.redesigned-app .stats-favorite-saved,
+.redesigned-app .stats-favorite-users > b { font-size:11px; }
+.redesigned-app .stats-favorite-expand {
+  justify-self:center;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:34px;
+  margin-top:2px;
+  padding:0 12px;
+  border:1px solid rgba(230,135,121,.20);
+  border-radius:9px;
+  color:#e7b0a7;
+  background:rgba(230,93,80,.055);
+  font-family:inherit;
+  font-size:11px;
+  font-weight:750;
+  cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,color .16s ease;
+}
+.redesigned-app .stats-favorite-expand:hover {
+  border-color:rgba(230,135,121,.38);
+  color:#ffd0c7;
+  background:rgba(230,93,80,.12);
+}
+.redesigned-app .stats-favorite-expand svg { transition:transform .18s ease; }
+.redesigned-app .stats-favorite-expand svg.is-expanded { transform:rotate(180deg); }
+
+@media (max-width:760px) {
+  .redesigned-app .stats-personal-popup .stats-personal-kpis { gap:6px; }
+  .redesigned-app .stats-personal-popup .stats-personal-kpis .stats-aggregate-kpi {
+    min-height:98px;
+    padding:9px;
+    gap:6px;
+  }
+  .redesigned-app .stats-personal-popup .stats-personal-kpis .stats-aggregate-kpi strong { font-size:22px; }
+  .redesigned-app .stats-personal-popup .stats-personal-kpis .stats-aggregate-kpi small { font-size:10px; }
+  .redesigned-app .stats-personal-popup .stats-personal-kpis .stats-aggregate-kpi > span { font-size:9px; }
+  .redesigned-app .stats-personal-popup .stats-chart-heading b,
+  .redesigned-app .stats-personal-popup .stats-taste-heatmap-head b { font-size:13px; }
+  .redesigned-app .stats-favorite-section { padding:12px; }
+}

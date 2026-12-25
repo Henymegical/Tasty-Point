@@ -1289,17 +1289,19 @@ function PlaceDetails({
         {friend && impressionPersonCard(friend, friendVisit, friendRating, false)}
       </div>
       {myVisit && <div className="unvisit-place-action">
-        {!confirmUnvisit ? <button type="button" className="unvisit-place-trigger"
-          onClick={() => setConfirmUnvisit(true)} disabled={busy}>
-          <RotateCcw size={14}/> Снять отметку «Посетил»
-        </button> : <div className="unvisit-place-confirm">
-          <div><b>Отменить посещение?</b><small>Твои впечатления, оценка и фото будут удалены. Данные друга останутся.</small></div>
+        <label className={cx('visit-mark-toggle', 'unvisit-place-toggle', confirmUnvisit && 'is-pending')}>
+          <input type="checkbox" checked={!confirmUnvisit}
+            onChange={event => setConfirmUnvisit(!event.target.checked)} disabled={busy}/>
+          <span><b>Посетил</b></span>
+        </label>
+        {confirmUnvisit && <div className="unvisit-place-confirm">
+          <div><b>Снять отметку о посещении?</b><small>Твои впечатления, оценка и фото будут удалены. Мак останется в списке, а данные друга не изменятся.</small></div>
           <div className="unvisit-place-confirm-actions">
-            <button type="button" className="button ghost compact" onClick={() => setConfirmUnvisit(false)} disabled={busy}>Оставить</button>
+            <button type="button" className="button ghost compact" onClick={() => setConfirmUnvisit(false)} disabled={busy}>Отмена</button>
             <button type="button" className="button danger compact" onClick={async () => {
               const removed = await onUnvisit?.(place);
               if (removed) setConfirmUnvisit(false);
-            }} disabled={busy}>{busy ? 'Удаляю…' : 'Снять посещение'}</button>
+            }} disabled={busy}>{busy ? 'Удаляю…' : 'Подтвердить'}</button>
           </div>
         </div>}
       </div>}
@@ -2323,6 +2325,7 @@ function TasteHeatmap({ ratings = [], comparisonRatings = [], title = 'Карт�
 
 function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], personalUserId = null, title = 'Избранное' }) {
   const personalMode = personalUserId !== null && personalUserId !== undefined;
+  const [expanded, setExpanded] = useState(false);
   const scopedFavorites = personalMode ? favorites.filter(item => item.user_id === personalUserId) : favorites;
   const placeById = new Map(restaurants.map(place => [place.id, place]));
   const grouped = new Map();
@@ -2336,6 +2339,7 @@ function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], p
   const items = [...grouped.values()].sort((a, b) =>
     personalMode ? b.latest.localeCompare(a.latest) : b.users.size - a.users.size || b.latest.localeCompare(a.latest)
   );
+  const visibleItems = expanded ? items : items.slice(0, 5);
   return <section className="stats-favorite-section">
     <div className="stats-favorite-heading">
       <div><b>{title}</b><small>{personalMode ? 'Маки, которые сохранены в избранном' : 'Места, которые выбирают участники карты'}</small></div>
@@ -2344,7 +2348,7 @@ function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], p
     {!items.length
       ? <div className="stats-favorite-empty"><Heart size={17}/><span>{personalMode ? 'Пока нет сохранённых маков.' : 'Пока никто не добавил маки в избранное.'}</span></div>
       : <div className="stats-favorite-list">
-        {items.slice(0, 8).map(item => {
+        {visibleItems.map(item => {
           const itemMembers = [...item.users.keys()].map(userId =>
             members.find(member => member.user_id === userId) || { user_id: userId, display_name: 'Участник' }
           );
@@ -2367,86 +2371,86 @@ function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], p
               </div>}
           </div>;
         })}
-        {items.length > 8 && <div className="stats-favorite-more">И ещё {items.length - 8} {items.length - 8 === 1 ? 'мак' : 'маков'} в избранном</div>}
+        {items.length > 5 && <button type="button" className="stats-favorite-expand"
+          onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>
+          <span>{expanded ? 'Свернуть' : `Показать ещё ${items.length - 5}`}</span>
+          <ChevronDown size={14} className={expanded ? 'is-expanded' : ''}/>
+        </button>}
       </div>}
   </section>;
 }
 
 function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visits, ratings, favorites = [], comparisonRatings, showingAll, onClose }) {
-  useEffect(()=>{
-    const handler=event=>{if(event.key==='Escape'){event.stopPropagation();onClose();}};
-    window.addEventListener('keydown',handler);
-    return ()=>window.removeEventListener('keydown',handler);
-  },[onClose]);
-  if(!member) return null;
-  const ownVisits=visits.filter(row=>row.user_id===member.user_id);
-  const ownRatings=ratings.filter(row=>row.user_id===member.user_id);
-  const ownFavorites=favorites.filter(row=>row.user_id===member.user_id);
-  const visited=new Set(ownVisits.map(row=>row.restaurant_id).filter(Boolean)).size;
-  const rated=new Set(ownRatings.map(row=>row.restaurant_id).filter(Boolean)).size;
-  const average=getGroupRatingSummary(ownRatings).average;
-  const best=ownRatings.map(rating=>({place:restaurants.find(place=>place.id===rating.restaurant_id),score:getRatingAverage(rating)}))
-    .filter(item=>item.place&&item.score!==null).sort((a,b)=>b.score-a.score)[0];
-  const cityCounts=new Map();
-  ownVisits.forEach(visit=>{const place=restaurants.find(item=>item.id===visit.restaurant_id);if(place?.city)cityCounts.set(place.city,(cityCounts.get(place.city)||0)+getVisitCount(visit));});
-  const topCity=[...cityCounts.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||'—';
-  const groupCount=Array.isArray(member.groupIds)?member.groupIds.length:1;
-  const score=value=>value===null||value===undefined?'—':value.toFixed(1);
-  return createPortal(
-    <div className="modal-backdrop stats-personal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
-      <div className="modal-card wide stats-personal-popup" role="dialog" aria-modal="true"
-        aria-label={'Личная статистика · '+(member.user_id===member.currentUserId?'Ты':(member.display_name||'Участник'))}>
-        <div className="modal-head">
-          <div><h3>Личная статистика</h3>
-            <p>{showingAll?'Все группы вместе':scopeName}</p></div>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Закрыть статистику"><X size={19}/></button>
+  if (!member) return null;
+  const ownVisits = visits.filter(row => row.user_id === member.user_id);
+  const ownRatings = ratings.filter(row => row.user_id === member.user_id);
+  const ownFavorites = favorites.filter(row => row.user_id === member.user_id);
+  const visited = new Set(ownVisits.map(row => row.restaurant_id).filter(Boolean)).size;
+  const rated = new Set(ownRatings.map(row => row.restaurant_id).filter(Boolean)).size;
+  const average = getGroupRatingSummary(ownRatings).average;
+  const best = ownRatings.map(rating => ({
+    place: restaurants.find(place => place.id === rating.restaurant_id),
+    score: getRatingAverage(rating)
+  })).filter(item => item.place && item.score !== null).sort((a, b) => b.score - a.score)[0];
+  const cityCounts = new Map();
+  ownVisits.forEach(visit => {
+    const place = restaurants.find(item => item.id === visit.restaurant_id);
+    if (place?.city) cityCounts.set(place.city, (cityCounts.get(place.city) || 0) + getVisitCount(visit));
+  });
+  const topCity = [...cityCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+  const groupCount = Array.isArray(member.groupIds) ? member.groupIds.length : 1;
+  const score = value => value === null || value === undefined ? '—' : value.toFixed(1);
+
+  return <section className="stats-personal-popup" aria-label="Личная статистика">
+    <div className="modal-head">
+      <div><h3>Личная статистика</h3>
+        <p>{showingAll ? 'Все группы вместе' : scopeName}</p></div>
+      <button type="button" className="icon-button" onClick={onClose} aria-label="Вернуться к статистике"><X size={19}/></button>
+    </div>
+    <div className="stats-popup-scroll">
+      <section className="stats-profile-hero">
+        {member.cover_url
+          ? <img className="stats-profile-cover" src={member.cover_url} alt="" draggable="false"/>
+          : <div className="stats-profile-cover-placeholder" style={{ '--profile-accent': personColor(member) }}/>}
+        <div className="stats-profile-cover-shade"/>
+        <div className="stats-profile-heading">
+          <ProfileAvatar member={member} className="stats-profile-avatar" role={member.user_id === member.currentUserId ? 'mine' : 'friend'}/>
+          <div className="stats-profile-identity">
+            <b>{member.user_id === member.currentUserId ? 'Ты' : (member.display_name || 'Участник')}</b>
+            {member.status_text
+              ? <span className="stats-profile-status"><i>{member.status_emoji || '💬'}</i>{member.status_text}</span>
+              : <span className="stats-profile-status muted">Статус не установлен</span>}
+          </div>
+          {showingAll && <span className="stats-profile-chip">{groupCount} {groupCount === 1 ? 'группа' : groupCount < 5 ? 'группы' : 'групп'}</span>}
         </div>
-        <div className="stats-popup-scroll">
-          <section className="stats-profile-hero">
-            {member.cover_url
-              ? <img className="stats-profile-cover" src={member.cover_url} alt="" draggable="false"/>
-              : <div className="stats-profile-cover-placeholder" style={{ '--profile-accent': personColor(member) }}/>}
-            <div className="stats-profile-cover-shade"/>
-            <div className="stats-profile-heading">
-              <ProfileAvatar member={member} className="stats-profile-avatar" role={member.user_id===member.currentUserId?'mine':'friend'}/>
-              <div className="stats-profile-identity">
-                <b>{member.user_id===member.currentUserId?'Ты':(member.display_name||'Участник')}</b>
-                {member.status_text
-                  ? <span className="stats-profile-status"><i>{member.status_emoji || '💬'}</i>{member.status_text}</span>
-                  : <span className="stats-profile-status muted">Статус не установлен</span>}
-              </div>
-              {showingAll&&<span className="stats-profile-chip">{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</span>}
-            </div>
-          </section>
-          <div className="stats-personal-kpis">
-            <div className="stats-kpi-primary">
-              <div className="stats-kpi-title"><span className="stats-kpi-icon"><MapPin size={15}/></span><small>Посещено</small></div>
-              <strong><AnimatedNumber value={visited}/></strong>
-              <span className="stats-kpi-caption">из <AnimatedNumber value={totalPlaces}/> маков в списке</span>
-            </div>
-            <div>
-              <div className="stats-kpi-title"><span className="stats-kpi-icon"><Check size={15}/></span><small>Оценено</small></div>
-              <strong><AnimatedNumber value={rated}/></strong>
-              <span className="stats-kpi-caption">маков с оценкой</span>
-            </div>
-            <div>
-              <div className="stats-kpi-title"><span className="stats-kpi-icon"><Star size={15}/></span><small>Средняя оценка</small></div>
-              <strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}<em>/ 5</em></strong>
-              <span className="stats-kpi-caption">по личным оценкам</span>
-            </div>
-          </div>
-          <PersonalStatsCharts totalPlaces={totalPlaces} visits={ownVisits} ratings={ownRatings}/>
-          <TasteHeatmap ratings={ownRatings} comparisonRatings={comparisonRatings} title="Карта вкусов" comparisonLabel="Среднее других"/>
-          <div className="stats-highlights">
-            <div className="stats-highlight-card"><span><MapPin size={14}/> Чаще всего посещал(а)</span><b>{topCity}</b><small>Город с наибольшим числом посещений</small></div>
-            <div className="stats-highlight-card"><span><Star size={14}/> Самая высокая оценка</span><b>{best?.place?.custom_name||best?.place?.name||'Пока нет'}</b><small>{best?score(best.score)+' / 5':'Появится после первой оценки'}</small></div>
-          </div>
-          <StatsFavoritePlaces favorites={ownFavorites} restaurants={restaurants} members={[member]}
-            personalUserId={member.user_id} title="Избранные маки"/>
+      </section>
+      <div className="stats-aggregate-kpis stats-personal-kpis">
+        <div className="stats-aggregate-kpi featured">
+          <small>Посещено</small>
+          <strong><AnimatedNumber value={visited}/></strong>
+          <span>из {totalPlaces} маков в списке</span>
+        </div>
+        <div className="stats-aggregate-kpi">
+          <small>Оценено</small>
+          <strong><AnimatedNumber value={rated}/></strong>
+          <span>маков с оценкой</span>
+        </div>
+        <div className="stats-aggregate-kpi">
+          <small>Средняя оценка</small>
+          <strong>{average === null ? '—' : <AnimatedNumber value={average} decimals={1}/>}<em>/ 5</em></strong>
+          <span>по личным оценкам</span>
         </div>
       </div>
-    </div>,document.body
-  );
+      <PersonalStatsCharts totalPlaces={totalPlaces} visits={ownVisits} ratings={ownRatings}/>
+      <TasteHeatmap ratings={ownRatings} comparisonRatings={comparisonRatings} title="Карта вкусов" comparisonLabel="Среднее других"/>
+      <div className="stats-highlights">
+        <div className="stats-highlight-card"><span><MapPin size={14}/> Чаще всего посещал(а)</span><b>{topCity}</b><small>Город с наибольшим числом посещений</small></div>
+        <div className="stats-highlight-card"><span><Star size={14}/> Самая высокая оценка</span><b>{best?.place?.custom_name || best?.place?.name || 'Пока нет'}</b><small>{best ? score(best.score) + ' / 5' : 'Появится после первой оценки'}</small></div>
+      </div>
+      <StatsFavoritePlaces favorites={ownFavorites} restaurants={restaurants} members={[member]}
+        personalUserId={member.user_id} title="Избранные маки"/>
+    </div>
+  </section>;
 }
 
 function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,visits,ratings,favorites=[],members=[]}) {
@@ -2566,15 +2570,21 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,favorit
       <button type="button" className={!showingAll?'active':''} onClick={()=>changeScope('group')}>Эта группа</button>
       <button type="button" className={showingAll?'active':''} onClick={()=>changeScope('all')}>Все группы</button>
     </div>
-    {tab==='stats'&&showingAll&&!allGroupInsights&&allGroupInsightsLoading
-      ?<div className="insight-empty"><LoaderCircle size={20} className="spin"/><b>Собираю общую статистику…</b></div>
-      :tab==='stats'?<div className="insights-content stats-dashboard stats-rebuilt-dashboard">
-        <StatsAggregateDashboard showingAll={showingAll} collection={collection} groupsCount={groupsCount}
-          restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings}
-          favorites={viewFavorites} members={viewMembers}/>
-        <StatsParticipants members={viewMembers} visits={viewVisits} ratings={viewRatings}
-          favorites={viewFavorites} currentUserId={currentUserId} showingAll={showingAll} onSelect={setSelectedStatsUserId}/>
-      </div>:<div className="insights-content activity-content">
+    {tab==='stats'&&selectedMember
+      ? <PersonalStatsPopup member={{...selectedMember,currentUserId}}
+          scopeName={collection?.name||'Эта группа'} showingAll={showingAll} totalPlaces={viewRestaurants.length}
+          restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings} favorites={viewFavorites}
+          comparisonRatings={viewRatings.filter(rating=>rating.user_id!==selectedMember.user_id)}
+          onClose={()=>setSelectedStatsUserId(null)}/>
+      : tab==='stats'&&showingAll&&!allGroupInsights&&allGroupInsightsLoading
+        ? <div className="insight-empty"><LoaderCircle size={20} className="spin"/><b>Собираю общую статистику…</b></div>
+        : tab==='stats' ? <div className="insights-content stats-dashboard stats-rebuilt-dashboard">
+          <StatsAggregateDashboard showingAll={showingAll} collection={collection} groupsCount={groupsCount}
+            restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings}
+            favorites={viewFavorites} members={viewMembers}/>
+          <StatsParticipants members={viewMembers} visits={viewVisits} ratings={viewRatings}
+            favorites={viewFavorites} currentUserId={currentUserId} showingAll={showingAll} onSelect={setSelectedStatsUserId}/>
+        </div> : <div className="insights-content activity-content">
         {!activityReady?<div className="insight-empty"><Activity size={22}/><b>История пока не подключена</b>
           <p>Чтобы сохранять события, один раз выполни файл <code>supabase/migrate-v12.sql</code> в SQL Editor Supabase. Существующие посещения и оценки сохранятся.</p>
         </div>:viewEvents.length?<div className="activity-list">
@@ -2596,11 +2606,7 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,favorit
           })}
         </div>:<div className="insight-empty"><Activity size={22}/><b>Пока тихо</b><p>Здесь будут появляться новые маки, посещения, оценки и изменения.</p></div>}
       </div>}
-    {tab==='stats'&&selectedMember&&<PersonalStatsPopup member={{...selectedMember,currentUserId}}
-      scopeName={collection?.name||'Эта группа'} showingAll={showingAll} totalPlaces={viewRestaurants.length}
-      restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings} favorites={viewFavorites}
-      comparisonRatings={viewRatings.filter(rating=>rating.user_id!==selectedMember.user_id)}
-      onClose={()=>setSelectedStatsUserId(null)}/>}
+
   </Modal>;
 }
 
