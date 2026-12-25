@@ -885,13 +885,20 @@ export default function MapView({
   const activeHistoryDay = Math.min(historyMax, Math.max(historyMin, historyValue ?? historyMax));
   const historyPlaceIds = useMemo(() => {
     if (!showHistory) return null;
-    // In "Не был", keep friend-visited places on the timeline and also show
-    // every shared recommendation that neither member has visited yet.
-    if (activeFilter === 'unvisited') return categoryPlaceIds;
-    return new Set(historyRecords.filter(visit =>
+    const visibleVisitedIds = new Set(historyRecords.filter(visit =>
       Math.floor(Date.parse(visit.visited_on + 'T12:00:00') / 86400000) <= activeHistoryDay
     ).map(visit => visit.restaurant_id));
-  }, [showHistory, activeFilter, categoryPlaceIds, historyRecords, activeHistoryDay]);
+    if (activeFilter === 'unvisited') {
+      // Never-visited gray recommendations stay visible throughout replay;
+      // friend-visited places appear only after their visit date is reached.
+      categoryRestaurants.forEach(place => {
+        const hasAnyGroupVisit = (visits || []).some(visit => visit.restaurant_id === place.id &&
+          members.some(member => member.user_id === visit.user_id));
+        if (!hasAnyGroupVisit) visibleVisitedIds.add(place.id);
+      });
+    }
+    return visibleVisitedIds;
+  }, [showHistory, activeFilter, categoryRestaurants, historyRecords, activeHistoryDay, visits, members]);
   const historyDisplayDate = day => day
     ? new Date(day * 86400000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
