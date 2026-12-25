@@ -5875,18 +5875,18 @@ function App() {
     }
   }, [isDemo, isOnline, currentUser, collection, refreshGroup, logActivity, notify]);
 
-  const deleteRestaurant = useCallback(async () => {
-    if (!deletePlace) return;
+  const commitDeleteRestaurant = useCallback(async target => {
+    if (!target) return;
     setBusy(true);
     try {
       if (isDemo) {
-        setVisits(old => old.filter(v => !(v.restaurant_id === deletePlace.id && v.user_id === activeUser.id)));
-        setRatings(old => old.filter(rating => !(rating.restaurant_id === deletePlace.id && rating.user_id === activeUser.id)));
-        setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === activeUser.id)));
-        const friendStillHasIt = visits.some(v => v.restaurant_id === deletePlace.id && v.user_id !== activeUser.id);
-        const friendRatedIt = ratings.some(rating => rating.restaurant_id === deletePlace.id && rating.user_id !== activeUser.id);
-        if (!friendStillHasIt && !friendRatedIt) setRestaurants(old => old.filter(r => r.id !== deletePlace.id));
-        await logActivity([collection?.id], 'place_removed', deletePlace, {});
+        setVisits(old => old.filter(v => !(v.restaurant_id === target.id && v.user_id === activeUser.id)));
+        setRatings(old => old.filter(rating => !(rating.restaurant_id === target.id && rating.user_id === activeUser.id)));
+        setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === target.id && item.user_id === activeUser.id)));
+        const friendStillHasIt = visits.some(v => v.restaurant_id === target.id && v.user_id !== activeUser.id);
+        const friendRatedIt = ratings.some(rating => rating.restaurant_id === target.id && rating.user_id !== activeUser.id);
+        if (!friendStillHasIt && !friendRatedIt) setRestaurants(old => old.filter(r => r.id !== target.id));
+        await logActivity([collection?.id], 'place_removed', target, {});
       } else {
         if (!saveSchemaReady) {
           throw new Error('Для личного удаления и совместного сохранения маков сначала выполни supabase/migrate-v12.sql в SQL Editor Supabase.');
@@ -5899,21 +5899,21 @@ function App() {
             collectionId: collection.id,
             type: 'place-unsave',
             payload: {
-              restaurantId: deletePlace.id,
-              restaurantSource: deletePlace.source,
-              restaurantSourceId: deletePlace.source_id,
+              restaurantId: target.id,
+              restaurantSource: target.source,
+              restaurantSourceId: target.source_id,
               groupIds,
-              placeName: deletePlace.custom_name || deletePlace.name || 'Мак',
-              locationSnapshot: formatLocationLine(deletePlace)
+              placeName: target.custom_name || target.name || 'Мак',
+              locationSnapshot: formatLocationLine(target)
             }
           });
-          setVisits(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
-          setVisitDays(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
-          setRatings(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
-          setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
-          setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
-          setRestaurants(old => old.filter(item => item.id !== deletePlace.id));
-          if (selectedId === deletePlace.id) setSelectedId(null);
+          setVisits(old => old.filter(item => !(item.restaurant_id === target.id && item.user_id === currentUser.id)));
+          setVisitDays(old => old.filter(item => !(item.restaurant_id === target.id && item.user_id === currentUser.id)));
+          setRatings(old => old.filter(item => !(item.restaurant_id === target.id && item.user_id === currentUser.id)));
+          setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === target.id && item.user_id === currentUser.id)));
+          setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === target.id && item.user_id === currentUser.id)));
+          setRestaurants(old => old.filter(item => item.id !== target.id));
+          if (selectedId === target.id) setSelectedId(null);
           setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
           setOfflineSyncStatus('pending');
           setDeletePlace(null);
@@ -5923,43 +5923,50 @@ function App() {
 
         // Remove this user's impression photo while their save still grants Storage RLS access.
         // A failure aborts the place removal so the photo is not left orphaned.
-        const imageDeleted = await deletePlaceCardImage(deletePlace, { silent: true });
+        const imageDeleted = await deletePlaceCardImage(target, { silent: true });
         if (!imageDeleted) return;
 
         // Remove personal data before the last save can remove the group link required by RLS.
         const { error: visitError } = await supabase.from('place_visits').delete()
-          .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
+          .eq('restaurant_id', target.id).eq('user_id', currentUser.id);
         if (visitError) throw visitError;
         const { error: ratingError } = await supabase.from('place_ratings').delete()
-          .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
+          .eq('restaurant_id', target.id).eq('user_id', currentUser.id);
         if (ratingError) throw ratingError;
         if (visitDaySchemaReady) {
           const { error: visitDayError } = await supabase.from('place_visit_days').delete()
-            .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
+            .eq('restaurant_id', target.id).eq('user_id', currentUser.id);
           if (visitDayError) throw visitDayError;
         }
 
         if (favoriteSchemaReady) {
           const { error: favoriteError } = await supabase.from('place_favorites').delete()
-            .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
+            .eq('restaurant_id', target.id).eq('user_id', currentUser.id);
           if (favoriteError && /place_favorites|schema cache|does not exist|relation/i.test(favoriteError.message || '')) {
             setFavoriteSchemaReady(false);
           } else if (favoriteError) throw favoriteError;
         }
-        setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+        setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === target.id && item.user_id === currentUser.id)));
 
         // A friend's save keeps the group link alive; the last unsave removes it.
         const { error: saveError } = await supabase.from('collection_place_saves').delete()
-          .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
+          .eq('restaurant_id', target.id).eq('user_id', currentUser.id);
         if (saveError) throw saveError;
-        await logActivity(groupIds, 'place_removed', deletePlace, { personal: true });
+        await logActivity(groupIds, 'place_removed', target, { personal: true });
         await refreshGroup();
       }
-      if (selectedId === deletePlace.id) setSelectedId(null);
+      if (selectedId === target.id) setSelectedId(null);
       setDeletePlace(null); notify('Мак убран из твоей коллекции');
     } catch (err) { notify(err.message || 'Не удалось удалить место'); }
     finally { setBusy(false); }
-  }, [deletePlace, isDemo, isOnline, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, favoriteSchemaReady, visitDaySchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
+  }, [target, isDemo, isOnline, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, favoriteSchemaReady, visitDaySchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
+
+  const deleteRestaurant = useCallback(async () => {
+    const target = deletePlace;
+    if (!target) return false;
+    setDeletePlace(null);
+    return scheduleUndo('Мак будет убран из твоей коллекции · можно отменить', () => commitDeleteRestaurant(target));
+  }, [deletePlace, scheduleUndo, commitDeleteRestaurant]);
 
   const handleSyncNow = useCallback(async () => {
     if (isDemo || !currentUser?.id) return;
