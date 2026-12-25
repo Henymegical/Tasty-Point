@@ -310,6 +310,7 @@ export default function MapView({
 }) {
   const containerRef = useRef(null);
   const shellRef = useRef(null);
+  const snowfallCanvasRef = useRef(null);
   const mapRef = useRef(null);
   const placeMarkersRef = useRef([]);
   const previewPopupRef = useRef(null);
@@ -446,6 +447,155 @@ export default function MapView({
       setMapReady(false);
     };
   }, []);
+
+  // Each flake keeps a geographic position, so panning/zooming moves it with the map.
+  useEffect(() => {
+    const map = mapRef.current;
+    const canvas = snowfallCanvasRef.current;
+    const shell = shellRef.current;
+    if (!winterThemeEnabled || adminMode || !map || !mapReady || !canvas || !shell) return undefined;
+
+    const context = canvas.getContext('2d', { alpha: true, desynchronized: true });
+    if (!context) return undefined;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    const random = (min, max) => min + Math.random() * (max - min);
+    const baseZoom = map.getZoom();
+    let width = 0;
+    let height = 0;
+    let pixelRatio = 1;
+    let particles = [];
+    let frameId = 0;
+    let lastFrameAt = 0;
+    let lastTimeAt = 0;
+    let disposed = false;
+
+    const createParticle = (x, y) => ({
+      position: map.unproject([x, y]),
+      radius: random(0.65, 1.55),
+      opacity: random(0.38, 0.82),
+      speed: random(17, 38),
+      drift: random(-4.5, 4.5)
+    });
+
+    const resizeCanvas = () => {
+      const rect = shell.getBoundingClientRect();
+      width = Math.max(0, rect.width);
+      height = Math.max(0, rect.height);
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.max(1, Math.round(width * pixelRatio));
+      canvas.height = Math.max(1, Math.round(height * pixelRatio));
+      canvas.style.width = width + 'px';
+      canvas.style.height = height + 'px';
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+      if (!particles.length && width > 0 && height > 0) {
+        const count = Math.max(26, Math.min(54, Math.round(width * height / 22000)));
+        particles = Array.from({ length: count }, () =>
+          createParticle(random(0, width), random(0, height))
+        );
+      }
+      requestDraw();
+    };
+
+    const draw = timestamp => {
+      frameId = 0;
+      if (disposed || !width || !height || document.visibilityState === 'hidden') return;
+      if (!reducedMotion && timestamp - lastFrameAt < 32) {
+        frameId = window.requestAnimationFrame(draw);
+        return;
+      }
+
+      const elapsed = lastTimeAt ? Math.min((timestamp - lastTimeAt) / 1000, 0.065) : 1 / 30;
+      lastFrameAt = timestamp;
+      lastTimeAt = timestamp;
+      context.clearRect(0, 0, width, height);
+      const zoomScale = Math.min(1.34, Math.max(0.82, Math.pow(2, (map.getZoom() - baseZoom) * 0.14)));
+
+      for (const particle of particles) {
+        let point;
+        try {
+          point = map.project(particle.position);
+        } catch {
+          particle.position = map.unproject([random(0, width), -10]);
+          continue;
+        }
+        if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+
+        let x = point.x;
+        let y = point.y;
+        if (!reducedMotion) {
+          x += particle.drift * elapsed;
+          y += particle.speed * elapsed;
+
+          if (y > height + 12) {
+            x = random(0, width);
+            y = -10;
+          } else if (x < -12) {
+            x = width + 10;
+            y = random(0, height);
+          } else if (x > width + 12) {
+            x = -10;
+            y = random(0, height);
+          }
+
+          try {
+            particle.position = map.unproject([x, y]);
+          } catch {
+            continue;
+          }
+        }
+
+        if (x < -4 || x > width + 4 || y < -4 || y > height + 4) continue;
+        context.globalAlpha = particle.opacity;
+        context.fillStyle = '#eaf5ff';
+        context.beginPath();
+        context.arc(x, y, particle.radius * zoomScale, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.globalAlpha = 1;
+      if (!reducedMotion) frameId = window.requestAnimationFrame(draw);
+    };
+
+    function requestDraw() {
+      if (disposed || frameId || document.visibilityState === 'hidden') return;
+      frameId = window.requestAnimationFrame(draw);
+    }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (frameId) window.cancelAnimationFrame(frameId);
+        frameId = 0;
+        lastTimeAt = 0;
+        return;
+      }
+      lastTimeAt = 0;
+      requestDraw();
+    };
+
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(resizeCanvas)
+      : null;
+    resizeObserver?.observe(shell);
+    window.addEventListener('resize', resizeCanvas, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibility);
+    map.on('move', requestDraw);
+    map.on('zoom', requestDraw);
+    map.on('resize', resizeCanvas);
+    resizeCanvas();
+    requestDraw();
+
+    return () => {
+      disposed = true;
+      if (frameId) window.cancelAnimationFrame(frameId);
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', resizeCanvas);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      map.off('move', requestDraw);
+      map.off('zoom', requestDraw);
+      map.off('resize', resizeCanvas);
+      context.clearRect(0, 0, width, height);
+    };
+  }, [winterThemeEnabled, adminMode, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1298,7 +1448,7 @@ export default function MapView({
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'} ref={shellRef}>
     <div className="maplibre-host" ref={containerRef} />
-    {winterThemeEnabled && !adminMode && <div className="winter-snowfall" aria-hidden="true" />}
+    {winterThemeEnabled && !adminMode && <canvas className="winter-snowfall" ref={snowfallCanvasRef} aria-hidden="true" />}
     {!pickMode && !adminMode && mapReady && <>
       {!pickMode && !adminMode && mapReady && toolsContainer && createPortal(
         <div className="mzs-map-tools-inline" aria-label="Инструменты карты">
