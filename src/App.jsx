@@ -655,7 +655,7 @@ function UserMiniProfileModal({ member, currentUserId, onlineMemberIds = [], pre
   const presence = !presenceReady ? 'Статус не определён' : isOnline ? 'В сети' : 'Не в сети';
   const displayName = member.display_name || (member.user_id === currentUserId ? 'Ты' : 'Участник');
   return createPortal(<Modal title="Профиль" subtitle={displayName}
-    onClose={onClose} className="chat-mini-profile-modal">
+    onClose={onClose} className="chat-mini-profile-modal" backdropClassName="chat-mini-profile-backdrop">
     <div className="chat-mini-profile">
       <section className="chat-mini-profile-hero">
         {member.cover_url
@@ -1176,13 +1176,13 @@ function GroupManager({ groups, current, groupColors = {}, displayName, onSwitch
   </Modal>;
 }
 
-function Modal({ title, subtitle, onClose, children, wide = false, className = '', fixedHeader = false }) {
+function Modal({ title, subtitle, onClose, children, wide = false, className = '', fixedHeader = false, backdropClassName = '' }) {
   useEffect(() => {
     const onKey = event => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+  return <div className={cx('modal-backdrop', backdropClassName)} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className={cx('modal-card', wide && 'wide', className, fixedHeader && 'fixed-header-modal')}>
       <div className="modal-head">
         <div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}</div>
