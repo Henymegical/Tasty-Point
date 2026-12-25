@@ -26,7 +26,7 @@ Vite берёт публичные `SUPABASE_URL` и `SUPABASE_PUBLISHABLE_KEY` 
 - `VAPID_PUBLIC_KEY`
 - `VAPID_SUBJECT`
 
-Не добавляй `API_ORIGIN`: новая версия Worker обслуживает API напрямую, без прокси на Vercel. **Не удаляй существующую `API_ORIGIN`, пока старая версия Worker ещё работает:** она нужна текущему legacy Worker для проксирования. После успешного production deployment новой версии проверь, что `API_ORIGIN` больше не используется, и только тогда удали оставшуюся dashboard Variable, если Cloudflare не удалил её автоматически. Не храни `MZS_ADMIN_USER_IDS` обычной переменной — перед переходом перенеси её значение в Secret с тем же именем. Build variables и runtime Variables — разные настройки; наличие runtime-переменных не заменяет настройки Vite Build variables.
+Не добавляй `API_ORIGIN`: Worker обслуживает API напрямую и не проксирует запросы на Vercel. Если старая dashboard Variable `API_ORIGIN` ещё отображается в Cloudflare, её можно удалить: в текущем Worker она не используется. `MZS_ADMIN_USER_IDS` должен храниться только как Secret. Build variables и runtime Variables — разные настройки; наличие runtime-переменных не заменяет настройки Vite Build variables.
 
 ## Preview для pull request
 
@@ -40,7 +40,7 @@ Cloudflare показывает баннер `Update your Wrangler configuration
 
 Для этого проекта `wrangler.jsonc` — источник истины:
 - Старый dashboard `VAPID_PUBLIC_KEY` будет заменён новым публичным ключом из файла во время следующего Wrangler deploy.
-- Старый `API_ORIGIN` отсутствует в новой конфигурации и больше не нужен Worker после публикации новой версии; он будет убран при синхронизации конфигурации.
+- `API_ORIGIN` не входит в текущую конфигурацию и не используется Worker; если переменная осталась в Dashboard, её можно удалить вручную.
 - `SUPABASE_URL` и `SUPABASE_PUBLISHABLE_KEY` будут заданы значениями из файла.
 - Зашифрованные Secrets (`SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PRIVATE_KEY`, `MZS_ADMIN_USER_IDS`) сохраняются при обычном Wrangler deploy. Не включай `keep_vars`: это оставило бы старые dashboard Variables поверх новой конфигурации.
 
@@ -108,7 +108,7 @@ Cloudflare показывает баннер `Update your Wrangler configuration
 
 Ежедневный keepalive перенесён в Cloudflare Cron Trigger `37 8 * * *` (08:37 UTC). Worker трижды вызывает существующую RPC-функцию `mzs_keepalive`; таблицы и пользовательские данные не меняются.
 
-## Первое production-переключение
+## Production configuration checklist
 
 1. Проверь Production runtime Variables и Secrets по спискам выше.
 2. Проверь, что Build variables содержат `SUPABASE_URL` и `SUPABASE_PUBLISHABLE_KEY`.
@@ -116,7 +116,7 @@ Cloudflare показывает баннер `Update your Wrangler configuration
 4. Запусти deployment `main`. Wrangler создаст Durable Object namespace и привяжет Cron Trigger.
 5. На постоянном адресе проверь вход/выход, восстановление пароля, карту, поиск адресов и ресторанов, групповые и личные чаты, подключение Push, получение реального уведомления, админку и загрузку файлов.
 6. Проверь логи Worker на ошибки Supabase, Push и Nominatim.
-7. Только после успешной проверки отключай Vercel: сначала удали его Cron и проектные настройки, затем можно удалить legacy-директорию `api/` и `lib/serverAdmin.js` / `lib/serverPush.js`. До завершения smoke-теста эти файлы сохраняются для отката.
+7. Старый Vercel runtime удалён из репозитория после успешного smoke-теста. Для дальнейшей работы и публикации используй только Cloudflare Workers Builds; Vercel не должен участвовать в деплое.
 
 База Supabase, таблицы, авторизация, Storage, пользовательские группы и посещения не мигрируют и не пересоздаются.
 
