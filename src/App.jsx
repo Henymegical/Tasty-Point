@@ -1555,7 +1555,15 @@ function PlaceDetails({
               placeholder="Что запомнилось? Что брали?"/></label>
           </div>
           <div className="impression-rating-section">
-            <div className="impression-rating-heading"><b>Оценка по критериям</b><small>Все четыре оценки или ни одной</small></div>
+            <div className="impression-rating-heading">
+              <div className="impression-rating-copy">
+                <b>Оценка по критериям</b>
+                <small>Все четыре оценки или ни одной</small>
+              </div>
+              {(myRating || RATING_CATEGORIES.some(category => impressionDraft.ratings[category.key] > 0)) && <button type="button" className="text-button impression-clear-rating" onClick={() =>
+                setImpressionDraft(old => ({ ...old, ratings: emptyRatingDraft(), clearRating: Boolean(myRating) }))
+              }>Убрать оценку</button>}
+            </div>
             <div className="impression-rating-rows">
             {RATING_CATEGORIES.map(category => <div className="rating-editor-row" key={category.key}>
               <span>{category.label}</span>
@@ -1574,9 +1582,6 @@ function PlaceDetails({
             </div>
           </div>
           <div className="impression-editor-actions">
-            {(myRating || RATING_CATEGORIES.some(category => impressionDraft.ratings[category.key] > 0)) && <button type="button" className="text-button impression-clear-rating" onClick={() =>
-              setImpressionDraft(old => ({ ...old, ratings: emptyRatingDraft(), clearRating: Boolean(myRating) }))
-            }>Убрать оценку</button>}
             <button type="button" className="button ghost compact" onClick={() => {
               setEditingMyImpression(false);
               setImpressionError('');
