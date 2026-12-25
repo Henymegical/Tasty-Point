@@ -3825,7 +3825,7 @@ function App() {
       const { data: sessionData } = await supabase.auth.getSession();
       const accessToken = sessionData?.session?.access_token;
       if (!accessToken) return;
-      await fetch('/api/push/send', {
+      const response = await fetch('/api/push/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
         body: JSON.stringify({
@@ -3835,6 +3835,23 @@ function App() {
           action
         })
       });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || Number(result.failed || 0) > 0) {
+        console.warn('[МЗС push] Результат отправки уведомлений', {
+          status: response.status,
+          error: readableError(result.error),
+          sent: result.sent,
+          failed: result.failed,
+          skippedActive: result.skippedActive,
+          reason: result.reason,
+          failureReasons: result.failureReasons
+        });
+      } else if (Number(result.sent || 0) === 0) {
+        console.info('[МЗС push] Уведомление не отправлялось', {
+          reason: result.reason || 'no_delivery',
+          skippedActive: result.skippedActive || 0
+        });
+      }
     } catch {
       // A push failure must not undo an already saved message.
     }
