@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, Bell, CalendarDays, Check,
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink, Star,
+  CloudOff, CloudUpload,
   Filter, Flame, Heart, Info, ImagePlus, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
   MessageCircle, MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Reply, Search, Send, Settings2, Share2,
   ShieldCheck, SlidersHorizontal, Pencil, RotateCcw, Sparkles, Store, Trash2, TrendingUp, User, UserRound,
@@ -3799,7 +3800,7 @@ function App() {
     const updatedAt = new Date().toISOString();
     if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
       if (!collection?.id) {
-        notify('Сначала открой группу при подключении к интернету.');
+        notify('Сначала открой группу онлайн');
         return false;
       }
       try {
@@ -3828,7 +3829,7 @@ function App() {
         }
         setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
         setOfflineSyncStatus('pending');
-        notify('Фото сохранено на устройстве · загрузим при подключении');
+        notify('Фото сохранено офлайн');
         return true;
       } catch (error) {
         notify(error?.message || 'Не удалось сохранить фото офлайн.');
@@ -3884,7 +3885,7 @@ function App() {
         setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
         setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
         setOfflineSyncStatus('pending');
-        if (!silent) notify('Фото удалено с устройства · удалим в хранилище при подключении');
+        if (!silent) notify('Фото удалено офлайн');
         return true;
       } catch (error) {
         notify(error?.message || 'Не удалось удалить фото офлайн.');
@@ -4752,7 +4753,7 @@ function App() {
       }
 
       if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
-        if (!currentUser?.id || !collection?.id) throw new Error('Для офлайн-сохранения сначала открой свою группу при подключении к интернету.');
+        if (!currentUser?.id || !collection?.id) throw new Error('Сначала открой группу онлайн, чтобы включить офлайн-сохранение.');
         const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
         const id = crypto.randomUUID();
         const now = new Date().toISOString();
@@ -4896,7 +4897,7 @@ function App() {
       }
       setShowAdd(false); setPendingPlace(EMPTY_PLACE);
       notify(offlineQueued
-        ? 'Сохранено офлайн · отправим изменения и фото при подключении'
+        ? 'Мак сохранён офлайн'
         : photoSaved ? (markVisited ? 'Место добавлено во все твои группы' : 'Мак добавлен в список во все твои группы')
           : 'Мак добавлен, но фото не сохранилось. Его можно добавить из карточки мака.');
     } catch (err) {
@@ -5119,7 +5120,7 @@ function App() {
         await refreshGroup();
         await logActivity(availableGroups.map(group => group.id), 'impression_saved', place, activityDetails);
       }
-      notify(queuedOffline ? 'Впечатления сохранены офлайн · синхронизируем при подключении' : 'Впечатления сохранены');
+      notify(queuedOffline ? 'Впечатления сохранены офлайн' : 'Впечатления сохранены');
       return true;
     } catch (error) {
       const message = error.message || 'Не удалось сохранить впечатления';
@@ -5195,7 +5196,7 @@ function App() {
       notify(requestedLocationChange
         ? 'Название обновлено. Общий адрес и положение точки не менялись.'
         : !isOnline
-          ? 'Название изменено офлайн · синхронизируем при подключении'
+          ? 'Название изменено офлайн'
           : 'Название мака обновлено');
       return true;
     } catch (error) {
@@ -5244,7 +5245,7 @@ function App() {
           setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
           setOfflineSyncStatus('pending');
           setDeletePlace(null);
-          notify('Мак убран с твоей карты офлайн · синхронизируем при подключении');
+          notify('Мак удалён офлайн');
           return;
         }
 
@@ -5286,7 +5287,7 @@ function App() {
   const handleSyncNow = useCallback(async () => {
     if (isDemo || !currentUser?.id) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      notify('Нет подключения к интернету. Изменения останутся сохранёнными на устройстве.');
+      notify(pendingSyncCount > 0 ? 'Нет сети · изменения в очереди' : 'Нет подключения к интернету');
       return;
     }
     if (syncRunningRef.current) return;
@@ -5368,7 +5369,7 @@ function App() {
         });
         setPendingSyncCount(await getPendingMapChangeCount(userId));
         setOfflineSyncStatus('pending');
-        notify(nextFavorite ? 'Добавлено в избранное · синхронизируем при подключении' : 'Убрано из избранного · синхронизируем при подключении');
+        notify(nextFavorite ? 'Добавлено в избранное офлайн' : 'Убрано из избранного офлайн');
         return true;
       }
       if (nextFavorite) {
@@ -5743,7 +5744,14 @@ useEffect(() => {
       onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)} />}
     {deletePlace && <ConfirmDelete place={deletePlace} onCancel={() => setDeletePlace(null)} onConfirm={deleteRestaurant} busy={busy} />}
     {isDemo && <div className="demo-switcher"><span>Предпросмотр:</span><button className={demoActiveUser === 'demo-me' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-me')}>Я</button><button className={demoActiveUser === 'demo-friend' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-friend')}>Друг</button></div>}
-    {notice && <div className="toast"><CheckCheck size={16} /> {notice}</div>}
+    {notice && <div className={cx('toast', /офлайн|нет сети|подключения к интернету|онлайн/i.test(notice) && 'toast-offline')}>
+      {/нет сети|подключения к интернету/i.test(notice)
+        ? <CloudOff size={19} strokeWidth={2.25}/>
+        : /офлайн|онлайн/i.test(notice)
+          ? <CloudUpload size={19} strokeWidth={2.25}/>
+          : <CheckCheck size={19} strokeWidth={2.25}/>}
+      <span>{notice}</span>
+    </div>}
   </div>;
 
 }
