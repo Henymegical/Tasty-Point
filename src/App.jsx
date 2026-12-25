@@ -5222,6 +5222,13 @@ function App() {
             note: personalNote,
             scores: markVisited && hasCompleteRating ? impressionScores : null,
             updatedAt: now,
+            addActivityDetails: {
+              visited: markVisited, suggested: !markVisited, rated: markVisited && hasCompleteRating,
+              visited_on: markVisited ? firstVisitedOn : null, visit_count: markVisited ? visitCount : 0
+            },
+            impressionActivityDetails: addImpressionDetails,
+            placeName: customName,
+            locationSnapshot: formatLocationLine(payload),
             photoBlob: form.photoBlob || null
           }
         });
@@ -5318,6 +5325,16 @@ function App() {
             visited_on: firstVisitedOn, visit_count: visitCount, note: personalNote
           }, { onConflict: 'restaurant_id,user_id' });
           if (visitError) throw visitError;
+          const { error: visitDayError } = await supabase.rpc('mzs_record_place_visit_day', {
+            p_operation_id: crypto.randomUUID(),
+            p_restaurant_id: place.id,
+            p_visited_on: firstVisitedOn,
+            p_visit_count_delta: visitCount
+          });
+          if (visitDayError) {
+            setVisitDaySchemaReady(false);
+            throw new Error('Чтобы записывать даты каждого посещения, выполни supabase/migrate-v30.sql в SQL Editor Supabase.');
+          }
         }
         if (markVisited && hasCompleteRating) {
           const { error: ratingError } = await supabase.from('place_ratings').upsert({
@@ -5375,10 +5392,18 @@ function App() {
           payload: {
             restaurantId: place.id,
             restaurantSource: place.source,
-            restaurantSourceId: place.source_id
+            restaurantSourceId: place.source_id,
+            groupIds: availableGroups.map(group => group.id),
+            placeName: place.custom_name || place.name || 'Мак',
+            locationSnapshot: formatLocationLine(place),
+            activityDetails: {
+              visited: false, visit_removed: true, rating_cleared: true,
+              photo_cleared: true, note: '', visit_count: 0
+            }
           }
         });
         setVisits(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        setVisitDays(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
         setRatings(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
         setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
         setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
@@ -5410,9 +5435,15 @@ function App() {
         const { error: visitError } = await supabase.from('place_visits').delete()
           .eq('restaurant_id', place.id).eq('user_id', currentUser.id);
         if (visitError) throw visitError;
+        if (visitDaySchemaReady) {
+          const { error: visitDayDeleteError } = await supabase.from('place_visit_days').delete()
+            .eq('restaurant_id', place.id).eq('user_id', currentUser.id);
+          if (visitDayDeleteError) throw visitDayDeleteError;
+        }
 
         setRatings(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
         setVisits(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        setVisitDays(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
         setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
         await refreshGroup();
         await logActivity(availableGroups.map(group => group.id), 'impression_saved', place, {
@@ -5462,6 +5493,10 @@ function App() {
     const previousVisit = visits.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id) || null;
     const firstVisitDateEdited = Boolean(previousVisit && impression.visitedOn !== previousVisit.visited_on);
     let firstVisitedOn = impression.visitedOn || previousVisit?.visited_on || today();
+    const visitCountDelta = previousVisit
+      ? Math.max(0, visitCount - getVisitCount(previousVisit))
+      : visitCount;
+    const visitEventDate = previousVisit ? today() : firstVisitedOn;
     const previousRating = ratings.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id) || null;
     const ratingBefore = previousRating
       ? Object.fromEntries(['room','location','food','vibe'].map(key => [key, Number(previousRating[key]) || 0]))
@@ -5483,7 +5518,9 @@ function App() {
       visited_on_before: previousVisit?.visited_on || null,
       visited_on: firstVisitedOn,
       visit_count_before: previousVisit ? getVisitCount(previousVisit) : 0,
-      visit_count: visitCount
+      visit_count: visitCount,
+      visit_day: visitCountDelta > 0 ? visitEventDate : null,
+      visit_day_delta: visitCountDelta
     };
 
     setBusy(true);
@@ -5505,6 +5542,11 @@ function App() {
             visitedOn: firstVisitedOn,
             firstVisitDateEdited,
             visitCount,
+            visitCountDelta,
+            visitEventDate,
+            activityDetails,
+            placeName: place.custom_name || place.name || 'Мак',
+            locationSnapshot: formatLocationLine(place),
             note,
             scores: hasCompleteRating ? scores : null,
             clearRating: Boolean(impression.clearRating),
@@ -5520,6 +5562,20 @@ function App() {
           };
           return [next, ...oldVisits.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id))];
         });
+        if (visitCountDelta > 0) {
+          setVisitDays(old => {
+            const existing = old.find(item => item.restaurant_id === place.id
+              && item.user_id === currentUser.id && item.visited_on === visitEventDate);
+            if (existing) return old.map(item => item === existing
+              ? { ...item, visit_count: Math.min(999, Number(item.visit_count || 0) + visitCountDelta), offline_pending: true }
+              : item);
+            return [{
+              id: 'offline-day-' + crypto.randomUUID(), restaurant_id: place.id, user_id: currentUser.id,
+              visited_on: visitEventDate, visit_count: visitCountDelta, created_at: updatedAt,
+              updated_at: updatedAt, offline_pending: true
+            }, ...old];
+          });
+        }
         if (hasCompleteRating) {
           setRatings(oldRatings => {
             const existing = oldRatings.find(item => item.restaurant_id === place.id && item.user_id === currentUser.id);
@@ -5562,6 +5618,18 @@ function App() {
           note
         }, { onConflict: 'restaurant_id,user_id' });
         if (visitError) throw visitError;
+        if (visitCountDelta > 0) {
+          const { error: visitDayError } = await supabase.rpc('mzs_record_place_visit_day', {
+            p_operation_id: crypto.randomUUID(),
+            p_restaurant_id: place.id,
+            p_visited_on: visitEventDate,
+            p_visit_count_delta: visitCountDelta
+          });
+          if (visitDayError) {
+            setVisitDaySchemaReady(false);
+            throw new Error('Для календарной истории выполни supabase/migrate-v30.sql в SQL Editor Supabase.');
+          }
+        }
 
         if (hasCompleteRating) {
           const { error: ratingError } = await supabase.from('place_ratings').upsert({
