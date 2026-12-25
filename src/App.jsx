@@ -5,7 +5,7 @@ import {
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink, Star,
   CloudOff, CloudUpload,
   Filter, Flame, Heart, Info, ImagePlus, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
-  MessageCircle, MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Reply, Search, Send, Settings2, Share2,
+  MessageCircle, MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Reply, Search, Send, Share2,
   ShieldCheck, SlidersHorizontal, Pencil, RotateCcw, Sparkles, Store, Trash2, TrendingUp, User, UserRound,
   Users, X, LoaderCircle, Maximize2, Minimize2
 } from 'lucide-react';
@@ -6595,7 +6595,7 @@ useEffect(() => {
       restaurants={allGroupInsights.restaurants || []} visits={allGroupInsights.visits || []}
       ratings={allGroupInsights.ratings || []} favorites={allGroupInsights.favorites || []}
       comparisonRatings={(allGroupInsights.ratings || []).filter(rating => rating.user_id !== directPersonalStatsUserId)}
-      showingAll={true} onOpenPlace={openInsightPlace}
+      showingAll={true} onOpenPlace={placeId => { setDirectPersonalStatsUserId(null); openInsightPlace(placeId); }}
       onClose={() => setDirectPersonalStatsUserId(null)}/>}
     {directPersonalStatsUserId && (!allGroupInsights || !directPersonalStatsMember) && <Modal
       title="Личная статистика" subtitle={directPersonalStatsMember?.display_name || 'Участник'}
