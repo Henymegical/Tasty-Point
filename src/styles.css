@@ -14262,3 +14262,204 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   background:transparent;
   box-shadow:none;
 }
+
+
+
+/* Tiny build identifier: deliberately quieter than the product wordmark. */
+.redesigned-app.loading-screen {
+  position:relative;
+  isolation:isolate;
+}
+.redesigned-app.loading-screen .loading-version {
+  position:absolute;
+  z-index:2;
+  left:50%;
+  bottom:max(13px, env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  color:rgba(182,192,207,.34);
+  font-size:8px;
+  font-weight:550;
+  letter-spacing:.16em;
+  line-height:1;
+  font-variant-numeric:tabular-nums;
+  user-select:none;
+  pointer-events:none;
+}
+
+/* Global winter atmosphere — the map remains fully interactive. */
+.redesigned-app.holiday-theme .map-shell {
+  position:relative;
+  isolation:isolate;
+}
+.redesigned-app.holiday-theme .map-shell::after {
+  content:"";
+  position:absolute;
+  z-index:3;
+  inset:0;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 12% 9%, rgba(174,209,240,.12), transparent 34%),
+    radial-gradient(ellipse at 84% 73%, rgba(140,184,222,.10), transparent 40%),
+    linear-gradient(145deg, rgba(166,203,235,.045), transparent 42%, rgba(185,211,235,.045)),
+    radial-gradient(circle at 16% 28%, rgba(235,245,255,.28) 0 1px, transparent 2px),
+    radial-gradient(circle at 63% 17%, rgba(235,245,255,.22) 0 1px, transparent 2.2px),
+    radial-gradient(circle at 87% 43%, rgba(235,245,255,.22) 0 1px, transparent 2px),
+    radial-gradient(circle at 36% 76%, rgba(235,245,255,.18) 0 1px, transparent 2px);
+  opacity:.72;
+}
+.redesigned-app.holiday-theme .topbar.brand-only,
+.redesigned-app.holiday-theme .topbar.brand-only:hover {
+  background:
+    radial-gradient(80% 180% at 18% 0%, rgba(157,195,231,.18), transparent 67%),
+    linear-gradient(112deg, rgba(37,49,66,.68) 0%, rgba(24,35,51,.65) 48%, rgba(13,20,32,.70) 100%) !important;
+  border-bottom-color:rgba(191,220,246,.23) !important;
+  box-shadow:
+    0 8px 26px rgba(0,0,0,.2),
+    inset 0 1px 0 rgba(232,244,255,.10),
+    inset 0 -6px 12px -11px rgba(211,232,251,.9) !important;
+}
+.redesigned-app.holiday-theme .topbar.brand-only::after {
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:0;
+  left:16px;
+  right:16px;
+  height:13px;
+  pointer-events:none;
+  opacity:.88;
+  background:
+    radial-gradient(circle at 5% 7px, rgba(206,231,251,.92) 0 1.6px, transparent 2.8px),
+    radial-gradient(circle at 18% 4px, rgba(242,218,178,.88) 0 1.5px, transparent 2.8px),
+    radial-gradient(circle at 32% 8px, rgba(205,228,249,.9) 0 1.5px, transparent 2.8px),
+    radial-gradient(circle at 47% 4px, rgba(242,218,178,.86) 0 1.5px, transparent 2.8px),
+    radial-gradient(circle at 62% 8px, rgba(205,228,249,.9) 0 1.5px, transparent 2.8px),
+    radial-gradient(circle at 77% 4px, rgba(242,218,178,.86) 0 1.5px, transparent 2.8px),
+    radial-gradient(circle at 93% 8px, rgba(205,228,249,.9) 0 1.5px, transparent 2.8px),
+    linear-gradient(177deg, transparent 0 48%, rgba(193,219,243,.34) 50%, transparent 62%);
+  filter:drop-shadow(0 0 3px rgba(193,219,243,.3));
+}
+.redesigned-app.holiday-theme .winter-brand-snow {
+  display:inline-block;
+  margin-left:9px;
+  color:rgba(210,230,249,.82);
+  font-family:Georgia,serif;
+  font-size:12px;
+  vertical-align:4px;
+  text-shadow:0 0 10px rgba(173,211,243,.48);
+}
+.redesigned-app.holiday-theme .nav-rail {
+  background:rgba(18,27,40,.76) !important;
+  border-color:rgba(183,211,237,.18) !important;
+}
+.redesigned-app.holiday-theme .sidebar {
+  box-shadow:inset 0 0 0 1px rgba(193,216,240,.04);
+}
+@media (max-width:760px) {
+  .redesigned-app.holiday-theme .topbar.brand-only::after {
+    left:10px;
+    right:10px;
+    height:10px;
+    opacity:.72;
+  }
+  .redesigned-app.holiday-theme .winter-brand-snow {
+    margin-left:6px;
+    font-size:10px;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .redesigned-app.holiday-theme *,
+  .redesigned-app.holiday-theme *::before,
+  .redesigned-app.holiday-theme *::after {
+    scroll-behavior:auto !important;
+    animation:none !important;
+    transition:none !important;
+  }
+}
+
+/* Admin controls for the shared seasonal theme. */
+.mzs-admin-appearance-page { max-width:760px; }
+.mzs-admin-holiday-card {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:20px;
+}
+.mzs-admin-holiday-copy {
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  min-width:0;
+}
+.mzs-admin-holiday-icon {
+  display:grid;
+  place-items:center;
+  width:38px;
+  height:38px;
+  flex:0 0 38px;
+  border:1px solid rgba(164,201,235,.22);
+  border-radius:11px;
+  background:rgba(105,151,195,.12);
+  color:#bcd8f0;
+}
+.mzs-admin-holiday-copy > div { min-width:0; }
+.mzs-admin-holiday-copy b { display:block; color:#f0efeb; font-size:13px; }
+.mzs-admin-holiday-copy p {
+  margin:6px 0 7px;
+  color:#9ba8b8;
+  font-size:10px;
+  line-height:1.55;
+}
+.mzs-admin-holiday-copy small { color:#8a9aab; font-size:9px; }
+.mzs-admin-switch {
+  position:relative;
+  display:block;
+  width:46px;
+  height:27px;
+  flex:0 0 46px;
+  padding:0;
+  border:1px solid #485363;
+  border-radius:999px;
+  background:#262f3c;
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.mzs-admin-switch > span {
+  position:absolute;
+  top:3px;
+  left:3px;
+  width:19px;
+  height:19px;
+  border-radius:50%;
+  background:#d0d6df;
+  box-shadow:0 1px 4px rgba(0,0,0,.35);
+  transition:transform .18s ease,background .18s ease;
+}
+.mzs-admin-switch.is-on {
+  border-color:rgba(155,205,244,.58);
+  background:linear-gradient(110deg,#3b688f,#4c829f);
+  box-shadow:0 0 0 3px rgba(129,182,225,.09);
+}
+.mzs-admin-switch.is-on > span {
+  transform:translateX(19px);
+  background:#f7fbff;
+}
+.mzs-admin-switch:disabled { opacity:.62; cursor:wait; }
+.mzs-admin-holiday-saving,
+.mzs-admin-holiday-error {
+  flex:1 0 100%;
+  color:#93a5b8;
+  font-size:9px;
+}
+.mzs-admin-holiday-error { color:#e7aaa4; }
+.mzs-admin-holiday-card { flex-wrap:wrap; }
+.mzs-admin-appearance-page .mzs-admin-test-note code {
+  color:#c8d8e8;
+  font-size:inherit;
+}
+@media (max-width:760px) {
+  .mzs-admin-appearance-page { max-width:none; }
+  .mzs-admin-holiday-card { gap:13px; padding:13px; }
+  .mzs-admin-holiday-copy { gap:9px; }
+  .mzs-admin-holiday-icon { width:33px; height:33px; flex-basis:33px; }
+}
