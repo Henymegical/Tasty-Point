@@ -3335,7 +3335,7 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app.is-picking .sidebar { display: none !important; }
 
 /* The MapLibre root is a separate wrapper; the visible pin is its centered child. */
-.mzs-map-marker-root { overflow: visible !important; }
+.mzs-map-marker-root { position: relative; overflow: visible !important; }
 .mzs-map-marker { position: relative !important; overflow: visible !important; }
 .mzs-map-marker-content {
   position: relative;
@@ -9990,3 +9990,11 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .mzs-map-offline-status { left:10px; bottom:12px; max-width:calc(100% - 20px); font-size:8px; }
   .redesigned-app .mzs-map-history-panel + .mzs-map-offline-status { bottom:118px; }
 }
+
+.redesigned-app .mzs-map-offline-retry {
+  margin-left:auto; padding:4px 7px; border:1px solid rgba(184,160,159,.28);
+  border-radius:6px; color:#e7d4d0; background:rgba(184,160,159,.11);
+  font-size:8px; font-weight:700; cursor:pointer;
+}
+.redesigned-app .mzs-map-offline-retry:hover { background:rgba(184,160,159,.2); }
+.redesigned-app .mzs-map-offline-retry:disabled { opacity:.5; cursor:wait; }
