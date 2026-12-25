@@ -13035,30 +13035,6 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   z-index:2;
 }
 
-/* Sidebar member rows are profile entry points, not decorative labels. */
-.redesigned-app .pair-person.profile-trigger {
-  width:100%;
-  min-width:0;
-  padding:0;
-  border:0;
-  border-radius:8px;
-  appearance:none;
-  -webkit-appearance:none;
-  background:transparent;
-  color:inherit;
-  font:inherit;
-  text-align:left;
-  cursor:pointer;
-  transition:background .16s ease,transform .16s ease;
-}
-.redesigned-app .pair-person.profile-trigger:hover {
-  background:rgba(255,255,255,.045);
-}
-.redesigned-app .pair-person.profile-trigger:focus-visible {
-  outline:2px solid rgba(230,135,121,.48);
-  outline-offset:2px;
-}
-
 /* The direct-message roster keeps its existing chat action separate from avatar clicks. */
 .redesigned-app .chat-people-list > .chat-person-entry {
   display:grid;
@@ -13181,13 +13157,6 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   outline:2px solid rgba(230,135,121,.5);
   outline-offset:3px;
 }
-.redesigned-app .stats-favorite-avatars .profile-avatar-clickable {
-  position:relative;
-}
-.redesigned-app .stats-favorite-avatars .profile-avatar-clickable:hover {
-  z-index:3;
-}
-
 /* In participant cards, the avatar opens the mini profile and the rest opens statistics. */
 .redesigned-app .stats-participant-card {
   cursor:default;
@@ -13230,100 +13199,92 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   height:34px;
 }
 
-/* Extend the existing chat mini profile with a clear path to personal statistics. */
+/* Quiet, compact action inside the shared mini profile. */
 .redesigned-app .chat-mini-profile-actions {
-  display:grid;
-  gap:8px;
-  padding-top:2px;
+  display:flex;
+  align-items:center;
+  padding-top:1px;
 }
-.redesigned-app .chat-mini-profile-actions .button {
-  min-height:42px;
+.redesigned-app .chat-mini-profile-stats-button {
+  display:inline-flex;
+  align-items:center;
   justify-content:center;
-  gap:8px;
-  border-radius:11px;
-  font-size:11px;
-  font-weight:800;
+  gap:7px;
+  width:max-content;
+  max-width:100%;
+  min-height:33px;
+  padding:0 10px;
+  border:1px solid rgba(214,225,242,.12);
+  border-radius:9px;
+  color:#b8c2d0;
+  background:rgba(255,255,255,.035);
+  font-size:10px;
+  font-weight:650;
+  letter-spacing:0;
+  cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,color .16s ease;
 }
-.redesigned-app .chat-mini-profile-actions .button svg {
-  width:16px;
-  height:16px;
+.redesigned-app .chat-mini-profile-stats-button:hover {
+  border-color:rgba(214,225,242,.22);
+  color:#e4e9f0;
+  background:rgba(255,255,255,.07);
+}
+.redesigned-app .chat-mini-profile-stats-button svg {
+  flex:0 0 auto;
+  width:14px;
+  height:14px;
+  color:#aab8ca;
+}
+.redesigned-app .chat-mini-profile-stats-button:focus-visible {
+  outline:2px solid rgba(184,160,159,.5);
+  outline-offset:3px;
 }
 @media (max-width:560px) {
   .redesigned-app .chat-mini-profile-hero { min-height:138px; }
-  .redesigned-app .chat-mini-profile-actions .button { min-height:44px; }
+  .redesigned-app .chat-mini-profile-stats-button { min-height:34px; }
 }
 
 
-/* The top-right avatar opens the shared profile; the adjacent gear still opens settings. */
-.redesigned-app .topbar-account-group {
-  position:absolute;
-  top:50%;
-  right:17px;
-  z-index:3;
-  display:flex;
-  align-items:center;
-  gap:7px;
-  transform:translateY(-50%);
-}
-.redesigned-app .topbar-account-group > .topbar-account {
-  position:relative !important;
-  inset:auto !important;
-  top:auto !important;
-  right:auto !important;
-  left:auto !important;
-  width:36px !important;
-  min-width:36px !important;
-  height:36px !important;
-  min-height:36px !important;
+/* Restore the favorite-place title to a plain text link-like action in personal statistics.
+   The button must not receive the browser's default grey face or a full-width fill. */
+.stats-personal-popup .stats-favorite-place-action {
+  all:unset !important;
+  box-sizing:border-box !important;
+  display:grid !important;
+  align-content:center;
+  gap:3px;
+  min-width:0;
+  flex:1 1 auto;
+  width:100%;
   padding:0 !important;
-  border-radius:50% !important;
-  transform:none !important;
-}
-.redesigned-app .topbar-account-group > .topbar-account.no-avatar {
-  display:grid;
-  place-items:center;
-}
-.redesigned-app .topbar-settings-shortcut {
-  display:grid;
-  place-items:center;
-  width:32px;
-  min-width:32px;
-  height:32px;
-  min-height:32px;
-  padding:0;
-  border:1px solid rgba(222,230,244,.14);
-  border-radius:10px;
-  color:#aab5c5;
-  background:rgba(255,255,255,.035);
+  border:0 !important;
+  border-radius:0 !important;
+  color:inherit;
+  background:transparent !important;
+  box-shadow:none !important;
+  font:inherit;
+  text-align:left;
   cursor:pointer;
-  transition:color .16s ease,border-color .16s ease,background .16s ease,transform .16s ease;
 }
-.redesigned-app .topbar-settings-shortcut:hover {
-  border-color:rgba(222,230,244,.27);
-  color:#f0c0b9;
-  background:rgba(255,255,255,.075);
-  transform:translateY(-1px);
+.stats-personal-popup .stats-favorite-place-action b {
+  overflow:hidden;
+  color:#e9edf3;
+  font-size:13px;
+  font-weight:700;
+  text-overflow:ellipsis;
+  white-space:nowrap;
 }
-.redesigned-app .topbar-settings-shortcut:focus-visible {
-  outline:2px solid rgba(230,135,121,.55);
+.stats-personal-popup .stats-favorite-place-action small {
+  overflow:hidden;
+  color:#919dad;
+  font-size:11px;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.stats-personal-popup .stats-favorite-place-action:hover b {
+  color:#f3c1b6;
+}
+.stats-personal-popup .stats-favorite-place-action:focus-visible {
+  outline:2px solid rgba(230,135,121,.5);
   outline-offset:3px;
-}
-@media (max-width:760px) {
-  .redesigned-app .topbar-account-group {
-    right:11px;
-    gap:5px;
-  }
-  .redesigned-app .topbar-account-group > .topbar-account {
-    width:33px !important;
-    min-width:33px !important;
-    height:33px !important;
-    min-height:33px !important;
-  }
-  .redesigned-app .topbar-settings-shortcut {
-    width:30px;
-    min-width:30px;
-    height:30px;
-    min-height:30px;
-    border-radius:9px;
-  }
 }

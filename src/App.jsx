@@ -5,7 +5,7 @@ import {
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink, Star,
   CloudOff, CloudUpload,
   Filter, Flame, Heart, Info, ImagePlus, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
-  MessageCircle, MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Reply, Search, Send, Settings2, Share2,
+  MessageCircle, MoreHorizontal, PanelLeft, PanelLeftOpen, Plus, Reply, Search, Send, Share2,
   ShieldCheck, SlidersHorizontal, Pencil, RotateCcw, Sparkles, Store, Trash2, TrendingUp, User, UserRound,
   Users, X, LoaderCircle, Maximize2, Minimize2
 } from 'lucide-react';
@@ -692,8 +692,8 @@ function UserMiniProfileModal({ member, currentUserId, onlineMemberIds = [], pre
           : <p className="muted">Статус не установлен</p>}
       </section>
       <div className="chat-mini-profile-actions">
-        <button type="button" className="button primary full" onClick={() => onOpenStatistics?.(member)}>
-          <TrendingUp size={16}/> Личная статистика
+        <button type="button" className="chat-mini-profile-stats-button" onClick={() => onOpenStatistics?.(member)}>
+          <TrendingUp size={14}/> Личная статистика <ChevronRight size={14}/>
         </button>
       </div>
     </div>
@@ -2720,7 +2720,7 @@ function TasteHeatmap({ ratings = [], comparisonRatings = [], title = 'Карт�
   </section>;
 }
 
-function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], personalUserId = null, title = 'Избранное', onOpenPlace, onOpenProfile }) {
+function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], personalUserId = null, title = 'Избранное', onOpenPlace }) {
   const personalMode = personalUserId !== null && personalUserId !== undefined;
   const [expanded, setExpanded] = useState(false);
   const scopedFavorites = personalMode ? favorites.filter(item => item.user_id === personalUserId) : favorites;
@@ -2768,8 +2768,7 @@ function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], p
             {!personalMode && <span className="stats-favorite-users">
               <span className="stats-favorite-avatars">
                 {itemMembers.slice(0, 3).map(member => <ProfileAvatar key={member.user_id}
-                  member={member} className="stats-favorite-avatar" fallback="?"
-                  onClick={() => onOpenProfile?.(member)}/>)}
+                  member={member} className="stats-favorite-avatar" fallback="?"/>)} 
               </span>
               <b>{count} {countLabel}</b>
             </span>}
@@ -2785,7 +2784,7 @@ function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], p
   </section>;
 }
 
-function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings, favorites = [], comparisonRatings, showingAll, onOpenPlace, onOpenProfile, onClose }) {
+function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings, favorites = [], comparisonRatings, showingAll, onOpenPlace, onClose }) {
   if (!member) return null;
   const ownVisits = visits.filter(row => row.user_id === member.user_id);
   const ownRatings = ratings.filter(row => row.user_id === member.user_id);
@@ -2824,7 +2823,7 @@ function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings,
       aria-label={'Личная статистика · ' + (member.user_id === member.currentUserId ? 'Ты' : (member.display_name || 'Участник'))}>
     <div className="modal-head">
       <div><h3>Личная статистика</h3></div>
-      <button type="button" className="icon-button" onClick={onClose} aria-label="Вернуться к статистике"><X size={19}/></button>
+      <button type="button" className="icon-button" onClick={onClose} aria-label="Закрыть личную статистику"><X size={19}/></button>
     </div>
     <div className="stats-popup-scroll">
       <section className="stats-profile-hero">
@@ -2833,7 +2832,7 @@ function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings,
           : <div className="stats-profile-cover-placeholder" style={{ '--profile-accent': personColor(member) }}/>}
         <div className="stats-profile-cover-shade"/>
         <div className="stats-profile-heading">
-          <ProfileAvatar member={member} className="stats-profile-avatar" role={member.user_id === member.currentUserId ? 'mine' : 'friend'} onClick={() => onOpenProfile?.(member)}/>
+          <ProfileAvatar member={member} className="stats-profile-avatar" role={member.user_id === member.currentUserId ? 'mine' : 'friend'}/>
           <div className="stats-profile-identity">
             <b>{member.user_id === member.currentUserId ? 'Ты' : (member.display_name || 'Участник')}</b>
             {member.status_text
@@ -2878,7 +2877,7 @@ function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings,
             </div>}
       </div>
       <StatsFavoritePlaces favorites={ownFavorites} restaurants={restaurants} members={[member]}
-        personalUserId={member.user_id} title="Избранные маки" onOpenPlace={onOpenPlace} onOpenProfile={onOpenProfile}/>
+        personalUserId={member.user_id} title="Избранные маки" onOpenPlace={onOpenPlace}/>
     </div>
     </div>
     </div>,
@@ -2958,7 +2957,7 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
     </div>
     <TasteHeatmap ratings={ratings} title="Карта вкусов" comparisonLabel=""/>
     <StatsFavoritePlaces favorites={favorites} restaurants={restaurants} members={members}
-      title={showingAll ? 'Избранное во всех группах' : 'Избранное участников'} onOpenPlace={onOpenPlace} onOpenProfile={onOpenProfile}/>
+      title={showingAll ? 'Избранное во всех группах' : 'Избранное участников'} onOpenPlace={onOpenPlace}/>
     <div className="stats-aggregate-card stats-aggregate-top-places">
       <div className="stats-aggregate-card-head"><b>Лучшие маки</b><small>Средняя оценка участников</small></div>
       {topPlaces.length?topPlaces.map((item,index)=>{
@@ -3081,7 +3080,7 @@ function InsightsModal({initialTab,initialScope='group',initialStatsUserId=null,
     showingAll={showingAll} totalPlaces={viewRestaurants.length}
     restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings} favorites={viewFavorites}
     comparisonRatings={viewRatings.filter(rating=>rating.user_id!==selectedMember.user_id)}
-    onOpenPlace={onOpenPlace} onOpenProfile={onOpenProfile} onClose={()=>setSelectedStatsUserId(null)}/>}
+    onOpenPlace={onOpenPlace} onClose={()=>setSelectedStatsUserId(null)}/>}
   </>;
 }
 
@@ -3144,7 +3143,9 @@ function App() {
   const [showInsights, setShowInsights] = useState(false);
   const [insightsTab, setInsightsTab] = useState('stats');
   const [profilePreviewMember, setProfilePreviewMember] = useState(null);
-  const [profileStatsLaunch, setProfileStatsLaunch] = useState(null);
+  const [directPersonalStatsUserId, setDirectPersonalStatsUserId] = useState(null);
+  const [directStatsRetryNonce, setDirectStatsRetryNonce] = useState(0);
+  const directStatsLoadRequestedRef = useRef(null);
   const [ratingFilter, setRatingFilter] = useState('all');
   const [needsGroup, setNeedsGroup] = useState(false);
   const [search, setSearch] = useState('');
@@ -3211,14 +3212,14 @@ function App() {
     const userId = member?.user_id || profilePreviewMember?.user_id;
     if (!userId) return;
     setProfilePreviewMember(null);
-    setProfileStatsLaunch({ userId, scope: 'all' });
-    setInsightsTab('stats');
+    setDirectPersonalStatsUserId(userId);
+    setDirectStatsRetryNonce(value => value + 1);
+    setShowInsights(false);
     setShowChat(false);
     setShowShare(false);
     setShowSettings(false);
     setShowGroupManager(false);
     setShowAdminPanel(false);
-    setShowInsights(true);
   }, [profilePreviewMember?.user_id]);
 
   useEffect(() => {
@@ -4245,6 +4246,19 @@ function App() {
     } catch (error) { notify(error.message || 'Не удалось собрать статистику всех групп'); }
     finally { setAllGroupInsightsLoading(false); }
   }, [isDemo, availableGroups, restaurants, visits, ratings, members, activityEvents, profileDirectoryMembers, placeFavorites, notify]);
+
+  // Load all-group totals for a standalone personal-statistics window opened from a mini profile.
+  useEffect(() => {
+    if (!directPersonalStatsUserId) {
+      directStatsLoadRequestedRef.current = null;
+      return;
+    }
+    if (allGroupInsights || allGroupInsightsLoading) return;
+    const requestKey = directPersonalStatsUserId + ':' + directStatsRetryNonce;
+    if (directStatsLoadRequestedRef.current === requestKey) return;
+    directStatsLoadRequestedRef.current = requestKey;
+    void loadAllGroupInsights();
+  }, [directPersonalStatsUserId, directStatsRetryNonce, allGroupInsights, allGroupInsightsLoading, loadAllGroupInsights]);
 
   // Preload aggregate data as soon as the statistics/history modal opens.
   // This keeps the "Все группы" switch responsive rather than starting its query on click.
@@ -6401,22 +6415,20 @@ useEffect(() => {
   const friendUserColor = personColor(friendMember || { user_id: 'friend:' + String(collection?.id || 'mzs') });
   const collectionColor = groupColors[collection?.id] || getGroupColor(collection?.id,
     [currentUserColor, ...(friendMember ? [friendUserColor] : [])]);
+  const directPersonalStatsMember = directPersonalStatsUserId
+    ? (allGroupInsights?.members || []).find(member => member.user_id === directPersonalStatsUserId)
+      || [...(profileDirectoryMembers || []), ...(members || [])].find(member => member.user_id === directPersonalStatsUserId)
+    : null;
 
   return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open', selectedPlace && !pickMode && 'place-card-open')}
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
       <div className="brand-wordmark"><b>Мака за строчество</b></div>
-      <div className="topbar-account-group" aria-label="Профиль и настройки аккаунта">
-        <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
-          type="button" title="Открыть профиль" aria-label="Открыть мой профиль"
-          onClick={() => openUserProfile(activeMember || { user_id:activeUser?.id, display_name:'Ты' })}>
-          {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
-        </button>
-        <button type="button" className="topbar-settings-shortcut" title="Настройки аккаунта"
-          aria-label="Настройки аккаунта" onClick={() => setShowSettings(true)}>
-          <Settings2 size={16}/>
-        </button>
-      </div>
+      <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
+        type="button" title="Аккаунт" aria-label="Аккаунт" onClick={() => setShowSettings(true)}>
+        {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
+        <span className="account-label">Аккаунт</span>
+      </button>
     </header>
     <div className="app-body">
     <aside className="nav-rail" aria-label="Навигация МЗС">
@@ -6468,20 +6480,19 @@ useEffect(() => {
         </div>
 
         <div className="pair-panel">
-          <button type="button" className="pair-person you profile-trigger"
-            onClick={() => openUserProfile(activeMember || { user_id:activeUser?.id, display_name:'Ты' })}
-            aria-label="Открыть профиль: Ты">
-            <ProfileAvatar member={activeMember} className="pair-person-avatar" role="mine" fallback="Я" />
+          <div className="pair-person you">
+            <ProfileAvatar member={activeMember} className="pair-person-avatar" role="mine" fallback="Я"
+              onClick={() => openUserProfile(activeMember || { user_id:activeUser?.id, display_name:'Ты' })}/>
             <span className="pair-person-copy"><b>{activeMember?.display_name || 'Ты'}</b><small><AnimatedNumber value={mineCount}/> {mineCount === 1 ? 'мак' : 'маков'}</small></span>
             <span className="pair-status-dot mine" style={{ backgroundColor: currentUserColor }} />
-          </button>
+          </div>
           <span className="pair-panel-divider" />
-          {friendMember ? <button type="button" className="pair-person profile-trigger"
-            onClick={() => openUserProfile(friendMember)} aria-label={'Открыть профиль: ' + (friendMember.display_name || 'Друг')}>
-            <ProfileAvatar member={friendMember} className="pair-person-avatar" role="friend" fallback="Друг" />
+          {friendMember ? <div className="pair-person">
+            <ProfileAvatar member={friendMember} className="pair-person-avatar" role="friend" fallback="Друг"
+              onClick={() => openUserProfile(friendMember)}/>
             <span className="pair-person-copy"><b>{friendMember.display_name || 'Друг'}</b><small><AnimatedNumber value={friendCount}/> {friendCount === 1 ? 'мак' : 'маков'}</small></span>
             <span className="pair-status-dot friend" style={{ backgroundColor: friendUserColor }} />
-          </button> : <button className="pair-invite-empty" onClick={() => setShowShare(true)}>
+          </div> : <button className="pair-invite-empty" onClick={() => setShowShare(true)}>
             <span className="pair-person-avatar waiting">+</span><span><b>Пригласить друга</b><small>В группе пока только ты</small></span><ChevronRight size={16} />
           </button>}
         </div>
@@ -6578,14 +6589,34 @@ useEffect(() => {
       onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onLeave={leaveGroup} onClose={() => setShowGroupManager(false)} />}
     {showShare && <ShareModal collection={collection} members={members} isDemo={isDemo}
       onClose={() => setShowShare(false)} onCopy={handleCopyInvite} onOpenProfile={openUserProfile} />}
-    {showInsights && <InsightsModal key={profileStatsLaunch?.userId || 'default'} initialTab={insightsTab} collection={collection} restaurants={restaurants}
+    {directPersonalStatsUserId && allGroupInsights && directPersonalStatsMember && <PersonalStatsPopup
+      key={directPersonalStatsUserId} member={{...directPersonalStatsMember, currentUserId:activeUser?.id}}
+      totalPlaces={allGroupInsights.restaurants?.length || 0}
+      restaurants={allGroupInsights.restaurants || []} visits={allGroupInsights.visits || []}
+      ratings={allGroupInsights.ratings || []} favorites={allGroupInsights.favorites || []}
+      comparisonRatings={(allGroupInsights.ratings || []).filter(rating => rating.user_id !== directPersonalStatsUserId)}
+      showingAll={true} onOpenPlace={placeId => { setDirectPersonalStatsUserId(null); openInsightPlace(placeId); }}
+      onClose={() => setDirectPersonalStatsUserId(null)}/>}
+    {directPersonalStatsUserId && (!allGroupInsights || !directPersonalStatsMember) && <Modal
+      title="Личная статистика" subtitle={directPersonalStatsMember?.display_name || 'Участник'}
+      onClose={() => setDirectPersonalStatsUserId(null)} className="direct-stats-loading-modal">
+      <div className="insight-empty">
+        {allGroupInsightsLoading || directStatsLoadRequestedRef.current !== (directPersonalStatsUserId + ':' + directStatsRetryNonce)
+          ? <><LoaderCircle size={20} className="spin"/><b>Собираю личную статистику…</b></>
+          : <><Info size={20}/><b>Не удалось загрузить статистику</b>
+            <p>Проверь подключение и попробуй ещё раз.</p>
+            <button type="button" className="button secondary compact"
+              onClick={() => setDirectStatsRetryNonce(value => value + 1)}>Повторить</button>
+          </>}
+      </div>
+    </Modal>}
+    {showInsights && <InsightsModal initialTab={insightsTab} collection={collection} restaurants={restaurants}
       visits={visits} ratings={ratings} favorites={placeFavorites} members={members} currentUserId={activeUser?.id}
       events={activityEvents} activityReady={activitySchemaReady}
       allGroupInsights={allGroupInsights} allGroupInsightsLoading={allGroupInsightsLoading}
       groupsCount={availableGroups.length || 1}
-      initialScope={profileStatsLaunch?.scope || 'group'} initialStatsUserId={profileStatsLaunch?.userId || null}
       onLoadAllGroupInsights={loadAllGroupInsights} onOpenPlace={openInsightPlace} onOpenProfile={openUserProfile}
-      onClose={() => { setShowInsights(false); setProfileStatsLaunch(null); }} />}
+      onClose={() => setShowInsights(false)} />}
     {showAdminPanel && canSeeAdminPanel && <AdminPanel onClose={() => setShowAdminPanel(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember}
       avatarSchemaReady={avatarSchemaReady} coverSchemaReady={coverSchemaReady} colorSchemaReady={colorSchemaReady}
