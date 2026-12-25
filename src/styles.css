@@ -12867,3 +12867,142 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     font-size:9.5px !important;
   }
 }
+
+
+/* Final compact pass: rating reset belongs to the rating panel, not the form footer. */
+.redesigned-app .detail-overlay .impression-rating-heading {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:5px 9px;
+  margin:0 0 3px;
+}
+.redesigned-app .detail-overlay .impression-rating-copy {
+  display:grid;
+  min-width:0;
+  gap:3px;
+}
+.redesigned-app .detail-overlay .impression-rating-copy b {
+  color:#f0f2f6;
+  font-size:13px;
+  font-weight:800;
+  line-height:1.25;
+}
+.redesigned-app .detail-overlay .impression-rating-copy small {
+  color:#9eabba;
+  font-size:10px;
+  line-height:1.35;
+}
+.redesigned-app .detail-overlay .impression-rating-heading .impression-clear-rating {
+  justify-self:end;
+  align-self:center;
+  min-height:29px;
+  margin:0 !important;
+  padding:0 9px;
+  border:1px solid rgba(218,228,242,.13);
+  border-radius:8px;
+  color:#c0cad7;
+  background:rgba(255,255,255,.035);
+  font-size:9px !important;
+  font-weight:700;
+  white-space:nowrap;
+}
+.redesigned-app .detail-overlay .impression-rating-heading .impression-clear-rating:hover {
+  border-color:rgba(230,135,121,.32);
+  color:#f1c7c0;
+  background:rgba(230,93,80,.09);
+}
+
+/* Keep the two primary form actions on one baseline at every phone width. */
+.redesigned-app .detail-overlay .impression-editor-actions {
+  display:flex !important;
+  flex-wrap:nowrap !important;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
+  min-width:0;
+}
+.redesigned-app .detail-overlay .impression-editor-actions .button.compact {
+  flex:0 0 auto;
+  min-width:76px;
+  min-height:36px;
+  padding:0 12px;
+  font-size:11px;
+  white-space:nowrap;
+}
+.redesigned-app .detail-overlay .impression-editor-actions .button.primary.compact {
+  min-width:88px;
+}
+.redesigned-app .detail-overlay .impression-editor-actions .button.ghost.compact {
+  min-width:76px;
+}
+
+/* Rebuild the custom checkbox at 17px; center the tick mathematically. */
+.redesigned-app .detail-overlay .impression-editor-unvisit .unvisit-place-toggle input {
+  -webkit-appearance:none !important;
+  appearance:none !important;
+  position:relative !important;
+  display:block !important;
+  box-sizing:border-box !important;
+  flex:0 0 17px !important;
+  width:17px !important;
+  min-width:17px !important;
+  max-width:17px !important;
+  height:17px !important;
+  min-height:17px !important;
+  max-height:17px !important;
+  aspect-ratio:1 / 1;
+  padding:0 !important;
+  margin:0 !important;
+  border:1px solid #778395 !important;
+  border-radius:4px !important;
+  background:#202733 !important;
+  box-shadow:none !important;
+  accent-color:transparent;
+}
+.redesigned-app .detail-overlay .impression-editor-unvisit .unvisit-place-toggle input:checked {
+  border-color:#e7796d !important;
+  background:#e7796d !important;
+  box-shadow:none !important;
+}
+.redesigned-app .detail-overlay .impression-editor-unvisit .unvisit-place-toggle input::after,
+.redesigned-app .detail-overlay .impression-editor-unvisit .unvisit-place-toggle input:checked::after {
+  content:"";
+  position:absolute;
+  left:50% !important;
+  top:50% !important;
+  width:5px !important;
+  height:8px !important;
+  margin:0 !important;
+  border:solid #fff;
+  border-width:0 2px 2px 0;
+  opacity:0 !important;
+  transform:translate(-50%,-65%) rotate(45deg) !important;
+  transform-origin:center;
+}
+.redesigned-app .detail-overlay .impression-editor-unvisit .unvisit-place-toggle input:checked::after {
+  opacity:1 !important;
+}
+.redesigned-app .detail-overlay .impression-editor-unvisit .unvisit-place-toggle input:focus-visible {
+  outline:2px solid rgba(231,121,109,.5);
+  outline-offset:3px;
+}
+
+@media (max-width:360px) {
+  .redesigned-app .detail-overlay .impression-rating-heading {
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:5px;
+  }
+  .redesigned-app .detail-overlay .impression-rating-heading .impression-clear-rating {
+    padding:0 7px;
+    font-size:8.5px !important;
+  }
+  .redesigned-app .detail-overlay .impression-editor-actions {
+    gap:6px;
+  }
+  .redesigned-app .detail-overlay .impression-editor-actions .button.compact {
+    min-height:35px;
+    padding:0 9px;
+    font-size:10.5px;
+  }
+}
