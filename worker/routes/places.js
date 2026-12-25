@@ -133,6 +133,84 @@ async function queryOfficialRestaurants() {
   return [...unique.values()];
 }
 
+export async function diagnoseOfficialRestaurants() {
+  const startedAt = Date.now();
+  const result = {
+    ok: false,
+    checkedAt: new Date().toISOString(),
+    elapsedMs: 0,
+    httpStatus: null,
+    contentType: '',
+    bodyBytes: 0,
+    jsonParsed: false,
+    rootType: '',
+    topLevelKeys: [],
+    recordsFound: 0,
+    recordsWithCoordinates: 0,
+    sampleRecordKeys: [],
+    error: ''
+  };
+
+  try {
+    const deviceBytes = new Uint8Array(8);
+    crypto.getRandomValues(deviceBytes);
+    const deviceId = Array.from(deviceBytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    const response = await fetch(OFFICIAL_RESTAURANTS_URL + "?modified=0", {
+      headers: {
+        Accept: "application/json",
+        "X-Device-ID": deviceId,
+        "X-City-ID": ""
+      },
+      signal: AbortSignal.timeout(12000),
+      cache: "no-store"
+    });
+
+    result.httpStatus = response.status;
+    result.contentType = response.headers.get("content-type") || "";
+    const raw = await response.text();
+    result.bodyBytes = new TextEncoder().encode(raw).byteLength;
+    result.elapsedMs = Date.now() - startedAt;
+
+    if (!response.ok) {
+      result.error = "Каталог ответил HTTP " + response.status + ".";
+      result.responsePreview = raw.replace(/<[^>]*>/g, " ").replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+      return result;
+    }
+
+    let payload;
+    try {
+      payload = JSON.parse(raw);
+      result.jsonParsed = true;
+    } catch {
+      result.error = "Сервер ответил успешно, но тело ответа не является корректным JSON.";
+      result.responsePreview = raw.replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+      return result;
+    }
+
+    result.rootType = Array.isArray(payload) ? "array" : payload === null ? "null" : typeof payload;
+    result.topLevelKeys = payload && typeof payload === "object" && !Array.isArray(payload)
+      ? Object.keys(payload).slice(0, 30)
+      : [];
+    const records = findRestaurantRecords(payload);
+    result.recordsFound = records.length;
+    result.sampleRecordKeys = records[0] && typeof records[0] === "object"
+      ? Object.keys(records[0]).slice(0, 35)
+      : [];
+    result.recordsWithCoordinates = records.filter(record => Boolean(normalizeOfficialRestaurant(record))).length;
+    result.ok = result.recordsWithCoordinates > 0;
+    if (!result.recordsFound) {
+      result.error = "JSON получен, но список ресторанов не распознан текущим парсером.";
+    } else if (!result.recordsWithCoordinates) {
+      result.error = "Записи получены, но парсер не нашёл в них пригодные координаты.";
+    }
+    return result;
+  } catch (error) {
+    result.elapsedMs = Date.now() - startedAt;
+    result.error = (error?.name ? error.name + ": " : "") + String(error?.message || error || "Неизвестная ошибка").slice(0, 240);
+    return result;
+  }
+}
+
 async function getOfficialRestaurants(requestUrl) {
   // Cache API keys must use this Worker zone's hostname. Use a private same-origin
   // synthetic path so every viewport request shares one national catalogue entry.

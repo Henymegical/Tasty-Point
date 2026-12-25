@@ -4,6 +4,7 @@ import { handlePushSend } from "./routes/push-send.js";
 import { handleAdminAccess } from "./routes/admin-access.js";
 import { handleAdminOverview } from "./routes/admin.js";
 import { handlePlaces } from "./routes/places.js";
+import { handleCatalogDiagnostics } from "./routes/catalog-diagnostics.js";
 import { handleGeocode } from "./routes/geocode.js";
 import { ReverseGeocodeCoordinator } from "./durable/reverse-geocode.js";
 
@@ -46,6 +47,7 @@ async function dispatchApi(request, env) {
   if (pathname === "/api/push/send") return handlePushSend(request, env);
   if (pathname === "/api/admin/access") return handleAdminAccess(request, env);
   if (pathname === "/api/admin/overview") return handleAdminOverview(request, env);
+  if (pathname === "/api/catalog/diagnostics") return handleCatalogDiagnostics(request, env);
   if (pathname === "/api/places") return handlePlaces(request);
   if (pathname === "/api/geocode") return handleGeocode(request);
   if (pathname === "/api/reverse") {
