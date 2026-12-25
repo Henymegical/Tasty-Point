@@ -6734,6 +6734,7 @@ useEffect(() => {
             onSyncNow={handleSyncNow}
             currentUserColor={currentUserColor} groupColor={collectionColor} toolsContainer={mapToolsSlot} activeFilter={filter}
             onHistoryVisiblePlacesChange={handleHistoryVisiblePlacesChange} />
+          {holidayThemeEnabled && <div className="winter-snowfall" aria-hidden="true" />}
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
