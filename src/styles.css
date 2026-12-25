@@ -14503,7 +14503,7 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   background:linear-gradient(90deg, transparent, rgba(222,239,255,.42) 24%, rgba(222,239,255,.16) 76%, transparent);
   box-shadow:0 1px 7px rgba(188,220,247,.16);
 }
-.redesigned-app.holiday-theme .sidebar > * {
+.redesigned-app.holiday-theme .sidebar > *:not(.mobile-sheet-handle) {
   position:relative;
   z-index:1;
 }
