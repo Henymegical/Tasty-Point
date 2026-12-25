@@ -2414,7 +2414,9 @@ function GroupChatModal({
               aria-label="Поделиться маком" disabled={!shareablePlaces.length}
               onClick={() => setShowPlacePicker(old => !old)}><MapPin size={18}/></button>
             <button type="submit" className="button primary"
-              disabled={!draft.trim() || busy || !ready} title={editingMessageId ? 'Сохранить сообщение' : 'Отправить сообщение'}>
+              disabled={!draft.trim() || busy || !ready}
+              title={editingMessageId ? 'Сохранить сообщение' : 'Отправить сообщение'}
+              aria-label={busy ? 'Сохранение сообщения' : editingMessageId ? 'Сохранить сообщение' : 'Отправить сообщение'}>
               {busy ? <LoaderCircle size={17} className="spin"/> : editingMessageId ? <Check size={17}/> : <Send size={17}/>}
               <span>{busy ? 'Сохранение…' : editingMessageId ? 'Сохранить' : 'Отправить'}</span>
             </button>
