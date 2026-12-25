@@ -13245,26 +13245,43 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 }
 
 
-/* Restore the favorite-place title to a plain text link-like action in personal statistics.
-   The button must not receive the browser's default grey face or a full-width fill. */
+/* Keep the favorite-place title flexible so every arrow lands on the same right edge.
+   Avoid the old all: unset !important reset: it was overriding flex-grow and width. */
+.stats-personal-popup .stats-favorite-row-action {
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
 .stats-personal-popup .stats-favorite-place-action {
-  all:unset !important;
-  box-sizing:border-box !important;
-  display:grid !important;
+  box-sizing:border-box;
+  appearance:none;
+  -webkit-appearance:none;
+  display:grid;
   align-content:center;
   gap:3px;
   min-width:0;
-  flex:1 1 auto;
-  width:100%;
-  padding:0 !important;
-  border:0 !important;
-  border-radius:0 !important;
+  flex:1 1 0%;
+  width:auto;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
   color:inherit;
-  background:transparent !important;
-  box-shadow:none !important;
+  background:transparent;
+  box-shadow:none;
   font:inherit;
   text-align:left;
   cursor:pointer;
+}
+.stats-personal-popup .stats-favorite-open {
+  display:block;
+  width:15px;
+  height:15px;
+  flex:0 0 15px;
+  margin-left:auto;
+  color:#7f8b9a;
+  justify-self:end;
+  align-self:center;
 }
 .stats-personal-popup .stats-favorite-place-action b {
   overflow:hidden;
@@ -13677,4 +13694,9 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   width:34px;
   height:34px;
   flex:0 0 34px;
+}
+
+.stats-personal-popup .stats-favorite-row-action:hover .stats-favorite-open {
+  color:#e8a59a;
+  transform:translateX(2px);
 }
