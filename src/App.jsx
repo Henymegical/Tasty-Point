@@ -679,7 +679,7 @@ function PasswordRecoveryScreen({ hasSession }) {
 
 function FriesMark({ small = false }) {
   return <div className={cx('fries-mark mzs-mark', small && 'small')} aria-label="МЗС">
-    <img src="/ico.png?v=17" alt="" draggable="false" />
+    <img src="/icon.png?v=18" alt="" draggable="false" />
   </div>;
 }
 
@@ -4251,8 +4251,8 @@ function App() {
           ).reduce((latest, value) => Math.max(latest, value), 0);
           const options = {
             body,
-            icon: '/ico.png?v=17',
-            badge: '/ico.png?v=17',
+            icon: '/icon.png?v=18',
+            badge: '/icon.png?v=18',
             tag: notificationTag,
             timestamp: latestMessageAt || Date.now(),
             data: {
