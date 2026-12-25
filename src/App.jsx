@@ -3256,6 +3256,40 @@ function App() {
   }, [isDemo, currentUser, collection?.id, loadGroup, notify]);
 
   useEffect(() => {
+    let alive = true;
+    if (isDemo || !currentUser?.id) {
+      setPendingSyncCount(0);
+      setOfflineSyncStatus('online');
+      return undefined;
+    }
+    const syncPendingChanges = async () => {
+      try {
+        const count = await getPendingMapChangeCount(currentUser.id);
+        if (!alive) return;
+        setPendingSyncCount(count);
+        if (!isOnline || !count) {
+          setOfflineSyncStatus(!isOnline ? 'offline' : 'online');
+          return;
+        }
+        if (syncRunningRef.current) return;
+        syncRunningRef.current = true;
+        setOfflineSyncStatus('syncing');
+        const result = await flushPendingMapChanges(supabase, currentUser.id);
+        if (!alive) return;
+        setPendingSyncCount(result.remaining);
+        setOfflineSyncStatus(result.remaining ? 'pending' : 'online');
+        if (result.synced > 0) await refreshGroup();
+      } catch {
+        if (alive) setOfflineSyncStatus('pending');
+      } finally {
+        syncRunningRef.current = false;
+      }
+    };
+    void syncPendingChanges();
+    return () => { alive = false; };
+  }, [isDemo, currentUser?.id, isOnline, refreshGroup]);
+
+  useEffect(() => {
     if (isDemo || !supabase || !currentUser?.id || !collection?.id) return undefined;
     const channel = supabase.channel('mzs-place-favorites-' + collection.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'place_favorites' }, payload => {
