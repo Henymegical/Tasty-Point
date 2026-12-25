@@ -2950,6 +2950,7 @@ function App() {
     if (!memberships?.length) {
       setAvailableGroups([]); setGroupColors({});
       setCollection(null); setMembers([]); setProfileDirectoryMembers([]); setRestaurants([]); setVisits([]); setRatings([]);
+      setPlaceFavorites([]); setFavoriteSchemaReady(true);
       setPlaceCardImages([]); setPlaceCardImagesSchemaReady(true);
       setActivityEvents([]); setSaveSchemaReady(true); setActivitySchemaReady(true);
       setNeedsGroup(true); setBooting(false);
@@ -3133,7 +3134,9 @@ function App() {
     }
     let visitRows = [];
     let ratingRows = [];
+    let favoriteRows = [];
     let ratingsAvailable = true;
+    let favoritesAvailable = true;
     if (placeIds.length && memberRows?.length) {
       const memberIds = memberRows.map(member => member.user_id);
       const { data, error } = await supabase.from('place_visits').select('*')
@@ -3148,6 +3151,15 @@ function App() {
         if (missingRatingsTable) ratingsAvailable = false;
         else throw ratingError;
       } else ratingRows = ratingData || [];
+
+      const favoriteResult = await supabase.from('place_favorites').select('*')
+        .in('restaurant_id', placeIds).in('user_id', memberIds);
+      if (favoriteResult.error) {
+        const missingFavoritesTable = favoriteResult.error.code === 'PGRST205'
+          || /place_favorites|schema cache|does not exist|relation/i.test(favoriteResult.error.message || '');
+        if (missingFavoritesTable) favoritesAvailable = false;
+        else throw favoriteResult.error;
+      } else favoriteRows = favoriteResult.data || [];
     }
 
     const saveProbe = await supabase.from('collection_place_saves')
@@ -3165,6 +3177,8 @@ function App() {
     setRestaurants(placeRows);
     setVisits(visitRows);
     setRatings(ratingRows);
+    setPlaceFavorites(favoriteRows);
+    setFavoriteSchemaReady(favoritesAvailable);
     setPlaceCardImages(placeImageRows);
     setPlaceCardImagesSchemaReady(placeImagesAvailable);
     setRatingSchemaReady(ratingsAvailable);
