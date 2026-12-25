@@ -2395,7 +2395,7 @@ function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], p
   </section>;
 }
 
-function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visits, ratings, favorites = [], comparisonRatings, showingAll, onOpenPlace, onClose }) {
+function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings, favorites = [], comparisonRatings, showingAll, onOpenPlace, onClose }) {
   if (!member) return null;
   const ownVisits = visits.filter(row => row.user_id === member.user_id);
   const ownRatings = ratings.filter(row => row.user_id === member.user_id);
@@ -2679,7 +2679,7 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,favorit
 
   </Modal>
   {tab==='stats'&&selectedMember&&<PersonalStatsPopup member={{...selectedMember,currentUserId}}
-    scopeName={collection?.name||'Эта группа'} showingAll={showingAll} totalPlaces={viewRestaurants.length}
+    showingAll={showingAll} totalPlaces={viewRestaurants.length}
     restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings} favorites={viewFavorites}
     comparisonRatings={viewRatings.filter(rating=>rating.user_id!==selectedMember.user_id)}
     onOpenPlace={onOpenPlace} onClose={()=>setSelectedStatsUserId(null)}/>}
