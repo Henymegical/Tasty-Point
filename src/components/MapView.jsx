@@ -885,10 +885,13 @@ export default function MapView({
   const activeHistoryDay = Math.min(historyMax, Math.max(historyMin, historyValue ?? historyMax));
   const historyPlaceIds = useMemo(() => {
     if (!showHistory) return null;
+    // In "Не был", keep friend-visited places on the timeline and also show
+    // every shared recommendation that neither member has visited yet.
+    if (activeFilter === 'unvisited') return categoryPlaceIds;
     return new Set(historyRecords.filter(visit =>
       Math.floor(Date.parse(visit.visited_on + 'T12:00:00') / 86400000) <= activeHistoryDay
     ).map(visit => visit.restaurant_id));
-  }, [showHistory, historyRecords, activeHistoryDay]);
+  }, [showHistory, activeFilter, categoryPlaceIds, historyRecords, activeHistoryDay]);
   const historyDisplayDate = day => day
     ? new Date(day * 86400000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
@@ -1026,7 +1029,7 @@ export default function MapView({
     if (!map || !mapReady) return undefined;
     const sourceId = 'mzs-visit-history-route';
     const layerId = 'mzs-visit-history-route-line';
-    if (!showHistory) {
+    if (!showHistory || showHeatmap) {
       if (map.getLayer(layerId)) map.removeLayer(layerId);
       if (map.getSource(sourceId)) map.removeSource(sourceId);
       return undefined;
@@ -1042,20 +1045,41 @@ export default function MapView({
       seen.add(visit.restaurant_id);
       path.push([Number(place.lng), Number(place.lat)]);
     });
-    const data = { type: 'FeatureCollection', features: path.length > 1 ? [{
-      type: 'Feature', geometry: { type: 'LineString', coordinates: path }, properties: {}
-    }] : [] };
+    const features = [];
+    if (path.length > 1) features.push({
+      type: 'Feature', geometry: { type: 'LineString', coordinates: path }, properties: { kind: 'visited' }
+    });
+    if (activeFilter === 'unvisited') {
+      const unvisitedPath = categoryRestaurants
+        .filter(place => !(visits || []).some(visit => visit.restaurant_id === place.id &&
+          members.some(member => member.user_id === visit.user_id)))
+        .filter(place => Number.isFinite(Number(place.lng)) && Number.isFinite(Number(place.lat)))
+        .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
+        .map(place => [Number(place.lng), Number(place.lat)]);
+      if (unvisitedPath.length > 1) features.push({
+        type: 'Feature', geometry: { type: 'LineString', coordinates: unvisitedPath }, properties: { kind: 'unvisited' }
+      });
+    }
+    const data = { type: 'FeatureCollection', features };
     if (map.getSource(sourceId)) map.getSource(sourceId).setData(data);
     else map.addSource(sourceId, { type: 'geojson', data });
     if (!map.getLayer(layerId)) map.addLayer({
       id: layerId, type: 'line', source: sourceId,
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': activeFilter === 'mine' ? currentUserColor : activeFilter === 'friend' ? (members.find(member => member.user_id !== currentUserId)?.color_hex || groupColor) : groupColor,
-        'line-width': 2.5, 'line-opacity': 0.72, 'line-dasharray': [1.2, 1.6] }
+      paint: {
+        'line-color': ['match', ['get', 'kind'], 'unvisited', '#9AA3AE',
+          activeFilter === 'mine' ? currentUserColor : activeFilter === 'friend' ? (members.find(member => member.user_id !== currentUserId)?.color_hex || groupColor) : groupColor],
+        'line-width': 2.3,
+        'line-opacity': 0.68,
+        'line-dasharray': [1.2, 1.6]
+      }
     }, map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id);
-    else map.setPaintProperty(layerId, 'line-color', activeFilter === 'mine' ? currentUserColor : activeFilter === 'friend' ? (members.find(member => member.user_id !== currentUserId)?.color_hex || groupColor) : groupColor);
+    else {
+      map.setPaintProperty(layerId, 'line-color', ['match', ['get', 'kind'], 'unvisited', '#9AA3AE',
+        activeFilter === 'mine' ? currentUserColor : activeFilter === 'friend' ? (members.find(member => member.user_id !== currentUserId)?.color_hex || groupColor) : groupColor]);
+    }
     return undefined;
-  }, [mapReady, showHistory, historyRecords, activeHistoryDay, restaurants, activeFilter, currentUserColor, groupColor, members, currentUserId]);
+  }, [mapReady, showHistory, showHeatmap, historyRecords, activeHistoryDay, restaurants, categoryRestaurants, visits, activeFilter, currentUserColor, groupColor, members, currentUserId]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
@@ -1063,6 +1087,7 @@ export default function MapView({
     previewPopupRef.current = null;
     placeMarkersRef.current.forEach(marker => marker.remove());
     placeMarkersRef.current = [];
+    if (showHeatmap) return undefined;
 
     // Map pins mirror the current restaurant list filters.
     const located = (visibleRestaurants || restaurants || []).filter(place => {
@@ -1115,7 +1140,7 @@ export default function MapView({
       placeMarkersRef.current.forEach(marker => marker.remove());
       placeMarkersRef.current = [];
     };
-  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, favorites, members, currentUserId, selectedId, adminMode, zoom, bounds, historyPlaceIds, pickMode]);
+  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, favorites, members, currentUserId, selectedId, adminMode, zoom, bounds, historyPlaceIds, pickMode, showHeatmap]);
 
   useEffect(() => {
     const map = mapRef.current;

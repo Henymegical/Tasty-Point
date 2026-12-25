@@ -1007,7 +1007,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy, isDemo = false, pla
 function PlaceDetails({
   place, visits, ratings, favorites = [], favoriteSchemaReady = true, ratingSchemaReady, members, currentUser,
   placeImages = [], placeImagesSchemaReady = true, isDemo = false,
-  onSaveImpression, onSavePlaceImage, onDeletePlaceImage, onToggleFavorite,
+  onSaveImpression, onSavePlaceImage, onDeletePlaceImage, onToggleFavorite, onUnvisit,
   onClose, onDelete, onRename, onShareToGroup, busy
 }) {
   const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
@@ -1023,6 +1023,7 @@ function PlaceDetails({
   const totalVisitCount = placeVisits.reduce((sum, visit) => sum + getVisitCount(visit), 0);
   const [editingMyImpression, setEditingMyImpression] = useState(false);
   const [impressionError, setImpressionError] = useState('');
+  const [confirmUnvisit, setConfirmUnvisit] = useState(false);
   const [impressionDraft, setImpressionDraft] = useState(() => ({
     visitedOn: myVisit?.visited_on || today(),
     visitCount: getVisitCount(myVisit),
@@ -1287,6 +1288,21 @@ function PlaceDetails({
         {impressionPersonCard(members.find(member => member.user_id === currentUser?.id), myVisit, myRating, true)}
         {friend && impressionPersonCard(friend, friendVisit, friendRating, false)}
       </div>
+      {myVisit && <div className="unvisit-place-action">
+        {!confirmUnvisit ? <button type="button" className="unvisit-place-trigger"
+          onClick={() => setConfirmUnvisit(true)} disabled={busy}>
+          <RotateCcw size={14}/> Снять отметку «Посетил»
+        </button> : <div className="unvisit-place-confirm">
+          <div><b>Отменить посещение?</b><small>Твои впечатления, оценка и фото будут удалены. Данные друга останутся.</small></div>
+          <div className="unvisit-place-confirm-actions">
+            <button type="button" className="button ghost compact" onClick={() => setConfirmUnvisit(false)} disabled={busy}>Оставить</button>
+            <button type="button" className="button danger compact" onClick={async () => {
+              const removed = await onUnvisit?.(place);
+              if (removed) setConfirmUnvisit(false);
+            }} disabled={busy}>{busy ? 'Удаляю…' : 'Снять посещение'}</button>
+          </div>
+        </div>}
+      </div>}
       <div className="detail-coords"><MapPin size={12}/> {Number(place.lat).toFixed(4)}, {Number(place.lng).toFixed(4)}</div>
     </div>
   </div>;
@@ -4701,6 +4717,54 @@ function App() {
     finally { setBusy(false); }
   }, [isDemo, isOnline, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, savePlaceCardImage, logActivity, notify]);
 
+  const unvisitPlace = useCallback(async place => {
+    if (!activeUser?.id || !place?.id) return false;
+    const myVisit = visits.some(item => item.restaurant_id === place.id && item.user_id === activeUser.id);
+    if (!myVisit) return true;
+    if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
+      notify('Чтобы снять посещение и удалить фото, подключись к интернету.');
+      return false;
+    }
+
+    setBusy(true);
+    try {
+      if (isDemo) {
+        setVisits(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === activeUser.id)));
+        setRatings(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === activeUser.id)));
+        setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === activeUser.id)));
+      } else {
+        // Remove the user's own image while their personal place access is still intact.
+        const photoRemoved = await deletePlaceCardImage(place, { silent: true });
+        if (!photoRemoved) throw new Error('Не удалось удалить твоё фото. Посещение оставлено без изменений.');
+
+        const { error: ratingError } = await supabase.from('place_ratings').delete()
+          .eq('restaurant_id', place.id).eq('user_id', currentUser.id);
+        if (ratingError && !/place_ratings|schema cache|does not exist/i.test(ratingError.message || '')) throw ratingError;
+        if (ratingError) setRatingSchemaReady(false);
+
+        const { error: visitError } = await supabase.from('place_visits').delete()
+          .eq('restaurant_id', place.id).eq('user_id', currentUser.id);
+        if (visitError) throw visitError;
+
+        setRatings(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        setVisits(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        await refreshGroup();
+        await logActivity(availableGroups.map(group => group.id), 'impression_saved', place, {
+          visited: false, visit_removed: true, rating_cleared: true, photo_cleared: true,
+          note: '', visit_count: 0
+        });
+      }
+      notify('Твоё посещение и впечатления удалены. Мак остался в списке.');
+      return true;
+    } catch (error) {
+      notify(error.message || 'Не удалось снять отметку посещения.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [activeUser?.id, isDemo, isOnline, visits, currentUser?.id, deletePlaceCardImage, refreshGroup, logActivity, availableGroups, notify]);
+
   const saveImpression = useCallback(async (place, impression) => {
     if (!activeUser?.id) return false;
     const scores = {
@@ -5416,7 +5480,7 @@ useEffect(() => {
               favoriteSchemaReady={favoriteSchemaReady} ratingSchemaReady={ratingSchemaReady}
               placeImages={placeCardImages} placeImagesSchemaReady={placeCardImagesSchemaReady} isDemo={isDemo}
               onSavePlaceImage={savePlaceCardImage} onDeletePlaceImage={deletePlaceCardImage}
-              onToggleFavorite={togglePlaceFavorite}
+              onToggleFavorite={togglePlaceFavorite} onUnvisit={unvisitPlace}
               members={members} currentUser={activeUser} onSaveImpression={saveImpression}
               onClose={closeSelectedPlace} onDelete={setDeletePlace}
               onShareToGroup={sharePlaceFromDetails}
