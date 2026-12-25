@@ -29,7 +29,7 @@ const today = () => {
 // This only controls visibility of the admin entry; every API still enforces the server-side allowlist.
 const ADMIN_PANEL_UI_USER_IDS = new Set(['c0ee6761-5087-463f-a737-f99075a181e1']);
 // Public release stays in the 0.1 line; the last digit tracks small maintenance updates.
-const APP_DISPLAY_VERSION = '0.1.13';
+const APP_DISPLAY_VERSION = '0.1.14';
 
 const WINTER_GARLAND_LIGHTS = [
   { left: '8.5%', top: '14px', tone: 'ice', delay: '-0.6s' },
@@ -6634,6 +6634,35 @@ useEffect(() => {
   return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open', selectedPlace && !pickMode && 'place-card-open', holidayThemeEnabled && 'holiday-theme')}
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
+      {holidayThemeEnabled && <div className="winter-ice-cracks" aria-hidden="true">
+        <svg viewBox="0 0 1440 54" preserveAspectRatio="none" focusable="false">
+          <defs>
+            <linearGradient id="mzs-ice-fracture" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#a8d6f5" stopOpacity=".12"/>
+              <stop offset=".48" stopColor="#edf8ff" stopOpacity=".68"/>
+              <stop offset="1" stopColor="#a8d6f5" stopOpacity=".16"/>
+            </linearGradient>
+          </defs>
+          <g fill="none" stroke="url(#mzs-ice-fracture)" strokeWidth=".9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M334 0 350 7 370 7 384 16 405 16 421 28 441 28 454 38"/>
+            <path d="m370 7 7-6m7 15-7 11 9 9m29-20 8-10 17-4m-17 4 5 13 16 8"/>
+            <path d="M742 0 758 8 778 8 794 18 815 18 831 30 852 30"/>
+            <path d="m778 8 7-7m9 17-8 11 8 12m21-23 8-9 17-4m-17 4 7 13 16 7"/>
+            <path d="M1082 0 1098 7 1117 7 1133 17 1154 17 1170 28 1192 28 1205 39"/>
+            <path d="m1117 7 8-6m8 16-7 12 9 10m19-22 8-9 18-3m-18 3 7 13 17 7"/>
+            <path d="M1440 3 1415 5 1399 14 1379 14 1363 24 1342 24 1326 36 1308 36"/>
+            <path d="m1399 14-7-9m-13 9-8 12 7 11m-36-13-8-9-18-4m18 4-6 13-16 8"/>
+            <path d="M510 54 523 45 542 45 555 36 574 36"/>
+            <path d="m542 45 5 8m8-17 8-10 15-3"/>
+          </g>
+          <g fill="none" stroke="#f0f8ff" strokeOpacity=".36" strokeWidth=".55" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M334 1 350 8 370 8 384 17 405 17 421 29 441 29"/>
+            <path d="M742 1 758 9 778 9 794 19 815 19 831 31 852 31"/>
+            <path d="M1082 1 1098 8 1117 8 1133 18 1154 18 1170 29 1192 29"/>
+            <path d="M1440 4 1415 6 1399 15 1379 15 1363 25 1342 25 1326 37"/>
+          </g>
+        </svg>
+      </div>}
       {holidayThemeEnabled && <div className="winter-garland" aria-hidden="true">
         <svg viewBox="0 0 1440 54" preserveAspectRatio="none" focusable="false">
           <path d="M0 8 C55 8 74 19 128 18 C186 17 202 5 260 6 C322 7 345 23 405 24 C468 25 490 10 548 10 C610 10 636 27 698 27 C760 27 780 9 842 8 C905 7 928 18 990 18 C1052 18 1070 6 1125 6 C1182 6 1203 12 1250 13 C1280 14 1295 4 1324 3 C1354 2 1369 13 1392 12 C1412 11 1420 5 1440 3"
