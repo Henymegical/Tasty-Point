@@ -62,7 +62,7 @@ Preview нужен для проверки сборки и интерфейса.
   ]);
   const toBase64Url = value => btoa(
     String.fromCharCode(...new Uint8Array(value))
-  ).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  ).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   console.log({
     publicKey: toBase64Url(publicRaw),
     privateKey: privateJwk.d
