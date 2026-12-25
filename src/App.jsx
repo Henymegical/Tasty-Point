@@ -4777,7 +4777,22 @@ function App() {
 
     setBusy(true);
     try {
-      if (isDemo) {
+      if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
+        if (locationChanged) throw new Error('Изменение адреса доступно при подключении к интернету. Название можно изменить офлайн.');
+        if (nameChanged) {
+          await enqueueMapChange({
+            userId: currentUser.id,
+            collectionId: collection.id,
+            type: 'place-rename',
+            payload: { restaurantId: place.id, restaurantSource: place.source, restaurantSourceId: place.source_id, customName }
+          });
+          setRestaurants(old => old.map(item => item.id === place.id ? { ...item, custom_name: customName, offline_pending: true } : item));
+          setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+          setOfflineSyncStatus('pending');
+          notify('Название изменено офлайн · синхронизируем при подключении');
+          return true;
+        }
+      } else if (isDemo) {
         setRestaurants(old => old.map(item => item.id === place.id
           ? { ...item, custom_name: customName, address, city, region }
           : item));
@@ -4821,7 +4836,7 @@ function App() {
     } finally {
       setBusy(false);
     }
-  }, [isDemo, collection, refreshGroup, logActivity, notify]);
+  }, [isDemo, isOnline, currentUser, collection, refreshGroup, logActivity, notify]);
 
   const deleteRestaurant = useCallback(async () => {
     if (!deletePlace) return;
