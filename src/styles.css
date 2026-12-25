@@ -11655,3 +11655,11 @@ body .stats-personal-backdrop .stats-personal-popup .stats-highlight-card > smal
     min-height:164px !important;
   }
 }
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value em .mzs-animated-number {
+  display:inline-block;
+  width:auto;
+  color:inherit;
+  font-size:15px !important;
+  font-weight:650 !important;
+  letter-spacing:0 !important;
+}
