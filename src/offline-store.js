@@ -243,7 +243,7 @@ async function runQueuedChange(client, item) {
 
     if (payload.scores) {
       const { error } = await client.from('place_ratings').upsert({
-        restaurant_id: payload.restaurantId,
+        restaurant_id: restaurantId,
         user_id: userId,
         ...payload.scores,
         updated_at: payload.updatedAt || new Date().toISOString()
