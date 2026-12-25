@@ -13,23 +13,55 @@ function getServiceKey(env) {
   return env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || "";
 }
 
-export async function getAuthenticatedUser(request, env) {
+export async function authenticateRequestDetailed(request, env) {
   const authorization = request.headers.get("Authorization") || "";
   const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   const supabaseUrl = getSupabaseUrl(env);
   const publishableKey = getPublishableKey(env);
-  if (!token || !supabaseUrl || !publishableKey) return null;
 
-  const response = await fetch(supabaseUrl + "/auth/v1/user", {
-    headers: {
-      apikey: publishableKey,
-      Authorization: "Bearer " + token
-    },
-    signal: AbortSignal.timeout(8000)
-  });
-  if (!response.ok) return null;
-  const user = await response.json();
-  return user?.id ? user : null;
+  if (!token) return { user: null, reason: "missing_bearer" };
+  if (!supabaseUrl || !publishableKey) {
+    return { user: null, reason: "worker_supabase_config_missing" };
+  }
+
+  let response;
+  try {
+    response = await fetch(supabaseUrl + "/auth/v1/user", {
+      headers: {
+        apikey: publishableKey,
+        Authorization: "Bearer " + token
+      },
+      signal: AbortSignal.timeout(8000)
+    });
+  } catch (error) {
+    return {
+      user: null,
+      reason: "supabase_auth_unreachable",
+      detail: String(error?.name || "fetch_error").slice(0, 40)
+    };
+  }
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    const rawCode = payload?.code || payload?.error_code || payload?.error;
+    const code = typeof rawCode === "string" && /^[a-z0-9_-]{1,64}$/i.test(rawCode)
+      ? rawCode
+      : null;
+    return {
+      user: null,
+      reason: "supabase_rejected_token",
+      status: response.status,
+      code
+    };
+  }
+
+  const user = await response.json().catch(() => null);
+  if (!user?.id) return { user: null, reason: "supabase_invalid_user_response" };
+  return { user };
+}
+
+export async function getAuthenticatedUser(request, env) {
+  return (await authenticateRequestDetailed(request, env)).user || null;
 }
 
 export async function authenticateRequest(request, env) {
