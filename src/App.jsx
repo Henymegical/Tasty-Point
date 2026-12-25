@@ -3761,6 +3761,11 @@ function App() {
       try {
         const requestedGroup = preferredCollectionId || localStorage.getItem('our-macs-current-collection');
         snapshot = await readMapSnapshot(user.id, requestedGroup);
+        // The remembered group can belong to a different account on this device.
+        // On initial login, fall back to this account's most recently saved group.
+        if (!snapshot && !preferredCollectionId) {
+          snapshot = await readMapSnapshot(user.id);
+        }
       } catch {
         // IndexedDB may be unavailable or disabled; preserve the original network error below.
       }
