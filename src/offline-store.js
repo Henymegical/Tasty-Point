@@ -179,6 +179,17 @@ async function recordPlaceVisitDay(client, operationId, restaurantId, visitedOn,
   if (error) throw error;
 }
 
+async function movePlaceVisitDay(client, operationId, restaurantId, fromDate, toDate) {
+  if (!fromDate || !toDate || fromDate === toDate) return;
+  const { error } = await client.rpc('mzs_move_place_visit_day', {
+    p_operation_id: operationId,
+    p_restaurant_id: restaurantId,
+    p_from_date: fromDate,
+    p_to_date: toDate
+  });
+  if (error) throw error;
+}
+
 function locationFromPlace(place) {
   return [place?.address, place?.city, place?.region].filter(value => String(value || '').trim()).join(', ');
 }
@@ -408,6 +419,10 @@ async function runQueuedChange(client, item) {
     const { error: saveError } = await client.from('collection_place_saves')
       .upsert(saves, { onConflict: 'collection_id,restaurant_id,user_id', ignoreDuplicates: true });
     if (saveError) throw saveError;
+    if (payload.firstVisitDateEdited && payload.previousFirstVisitDate) {
+      await movePlaceVisitDay(client, payload.visitDateMoveOperationId || crypto.randomUUID(),
+        restaurantId, payload.previousFirstVisitDate, payload.visitedOn);
+    }
     if (Number(payload.visitCountDelta) > 0) {
       await recordPlaceVisitDay(client, item.id, restaurantId,
         payload.visitEventDate || new Date().toISOString().slice(0, 10), payload.visitCountDelta);
@@ -442,9 +457,6 @@ async function runQueuedChange(client, item) {
       contentType: 'image/webp', cacheControl: '31536000', upsert: true
     });
     if (uploadError) throw uploadError;
-    await recordQueuedActivities(client, item, restaurantId, [{
-      eventType: 'impression_saved', details: { photo_changed: true, photo_added: true }
-    }]);
     return;
   }
 
@@ -460,9 +472,6 @@ async function runQueuedChange(client, item) {
       if (storageError) throw storageError;
       await runDelete(client, 'place_card_images', { restaurant_id: restaurantId, user_id: userId });
     }
-    await recordQueuedActivities(client, item, restaurantId, [{
-      eventType: 'impression_saved', details: { photo_changed: true, photo_removed: true }
-    }]);
     return;
   }
 
