@@ -15190,3 +15190,247 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   0%, 100% { rotate: -1.8deg; }
   50% { rotate: 2.2deg; }
 }
+
+/* v81 — restore the v0.1.3 navigation controls and refine the rose-red ornament hardware. */
+
+/* Side navigation keeps the compact, familiar squared controls on every device. */
+.redesigned-app.holiday-theme .nav-rail-action {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border: 1px solid rgba(208,220,239,.13) !important;
+  border-radius: 12px !important;
+  color: #9ca5b3 !important;
+  background: rgba(255,255,255,.035) !important;
+  box-shadow: inset 0 1px rgba(255,255,255,.025) !important;
+  transform: none;
+  rotate: 0deg;
+  filter: none;
+  animation: none !important;
+  transition: color .16s ease, background .16s ease, border-color .16s ease, transform .16s ease;
+}
+.redesigned-app.holiday-theme .nav-rail-action::before,
+.redesigned-app.holiday-theme .nav-rail-action::after {
+  display: none !important;
+  content: none !important;
+}
+.redesigned-app.holiday-theme .nav-rail-action > svg {
+  position: static;
+  z-index: auto;
+  filter: none;
+}
+.redesigned-app.holiday-theme .nav-rail-action:hover {
+  color: #f4f5f7 !important;
+  background: rgba(255,255,255,.085) !important;
+  border-color: rgba(220,230,245,.25) !important;
+  transform: translateY(-1px);
+  filter: none;
+  box-shadow: 0 5px 18px rgba(0,0,0,.18), inset 0 1px rgba(255,255,255,.06) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-action.active {
+  color: #f5b4ad !important;
+  background: rgba(230,93,80,.15) !important;
+  border-color: rgba(230,93,80,.34) !important;
+  box-shadow: inset 2px 0 #e65d50, 0 4px 14px rgba(0,0,0,.16) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-action.nav-rail-add,
+.redesigned-app.holiday-theme .nav-rail-action.nav-rail-add:hover {
+  color: #fff !important;
+  background: #df5a50 !important;
+  border-color: #e86e63 !important;
+  box-shadow: 0 6px 18px rgba(190,65,57,.22) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-group { color: #d4d9e2 !important; }
+.redesigned-app.holiday-theme .nav-rail-group-dot {
+  width: 8px;
+  height: 8px;
+  border: 0 !important;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.4px rgba(242,239,225,.92), 0 0 7px var(--group-color) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-action:focus-visible {
+  outline: 2px solid rgba(226,151,161,.9);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .nav-rail-action {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: 10px !important;
+  }
+  .redesigned-app.holiday-theme .nav-rail-action > svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+@media (max-width: 360px) {
+  .redesigned-app.holiday-theme .nav-rail-action {
+    width: 31px;
+    height: 32px;
+    flex-basis: 31px;
+  }
+}
+
+/* A suspended account ornament: the thread reaches the top edge, the rose-metal cap sits above the glass sphere. */
+.redesigned-app.holiday-theme .topbar.brand-only,
+.redesigned-app.holiday-theme .topbar.brand-only:hover {
+  background:
+    radial-gradient(75% 180% at 14% 0%, rgba(166,204,231,.16), transparent 68%),
+    radial-gradient(34% 150% at 88% 0%, rgba(218,137,151,.12), transparent 72%),
+    linear-gradient(112deg, rgba(29,47,62,.80) 0%, rgba(21,37,52,.77) 48%, rgba(11,23,36,.82) 100%) !important;
+  border-bottom: 1px solid rgba(218,151,163,.27) !important;
+  box-shadow:
+    0 9px 28px rgba(0,0,0,.24),
+    inset 0 1px 0 rgba(240,247,255,.12),
+    inset 0 -1px 0 rgba(222,151,163,.10) !important;
+}
+.redesigned-app.holiday-theme .topbar.brand-only::after {
+  left: 22px;
+  right: 72px;
+  height: 15px;
+  opacity: .9;
+  background:
+    radial-gradient(circle at 4% 7px, rgba(216,237,255,.98) 0 1.8px, transparent 3px),
+    radial-gradient(circle at 22% 4px, rgba(235,168,178,.98) 0 1.7px, transparent 3px),
+    radial-gradient(circle at 40% 8px, rgba(216,237,255,.95) 0 1.7px, transparent 3px),
+    radial-gradient(circle at 58% 4px, rgba(235,168,178,.96) 0 1.7px, transparent 3px),
+    radial-gradient(circle at 76% 8px, rgba(216,237,255,.95) 0 1.7px, transparent 3px),
+    radial-gradient(circle at 96% 5px, rgba(235,168,178,.96) 0 1.7px, transparent 3px),
+    linear-gradient(177deg, transparent 0 47%, rgba(218,151,163,.42) 49%, transparent 53%);
+  filter: drop-shadow(0 0 4px rgba(218,151,163,.25));
+  animation: none;
+}
+.redesigned-app.holiday-theme .brand-wordmark b {
+  color: #f5f0e7;
+  text-shadow: 0 1px 0 rgba(0,0,0,.25), 0 0 18px rgba(180,211,237,.13);
+}
+.redesigned-app.holiday-theme .winter-brand-snow {
+  color: #e8d9df;
+  text-shadow: 0 0 9px rgba(224,159,171,.32);
+}
+
+.redesigned-app.holiday-theme .topbar-account,
+.redesigned-app.holiday-theme .topbar-account:hover {
+  width: 36px;
+  height: 36px;
+  overflow: visible !important;
+  border: 1.5px solid rgba(229,157,169,.9) !important;
+  border-radius: 50%;
+  color: #f7e9ec !important;
+  background:
+    radial-gradient(ellipse at 31% 18%, rgba(255,255,255,.34), transparent 42%),
+    linear-gradient(145deg, rgba(111,77,94,.98), rgba(61,43,61,.98) 55%, rgba(37,34,49,.99)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.29),
+    inset 0 -4px 8px rgba(3,10,18,.30),
+    0 0 0 2px rgba(222,132,150,.13),
+    0 4px 13px rgba(0,0,0,.28) !important;
+  transform-origin: 50% -9px;
+  rotate: 0deg;
+  animation: mzs-winter-bauble-sway 6.8s ease-in-out infinite;
+}
+.redesigned-app.holiday-theme .topbar-account::before {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  top: -9px;
+  left: 50%;
+  width: 14px;
+  height: 16px;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg, transparent 6px, rgba(222,151,163,.98) 6px 7px, transparent 7px) center top / 14px 9px no-repeat,
+    linear-gradient(180deg, #f4d9de 0%, #d28a98 48%, #965365 100%) center bottom / 13px 7px no-repeat;
+  box-shadow: none;
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .topbar-account::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  left: 7px;
+  width: 42%;
+  height: 24%;
+  transform: rotate(-17deg);
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgba(255,255,255,.43), rgba(255,255,255,.04) 78%, transparent);
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .topbar-account > img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.redesigned-app.holiday-theme .topbar-account > svg {
+  position: relative;
+  z-index: 1;
+}
+
+/* Match the reference avatars: a fine rose thread reaches the card edge and the metal loop remains outside the portrait. */
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting) {
+  overflow: visible !important;
+  border: 2px solid rgba(226,151,163,.92) !important;
+  box-shadow:
+    0 0 0 1px rgba(226,151,163,.18),
+    inset 0 1px 0 rgba(255,255,255,.30),
+    0 3px 9px rgba(0,0,0,.3) !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting)::before {
+  top: -15px;
+  left: 50%;
+  width: 12px;
+  height: 17px;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg, transparent 5px, rgba(222,151,163,.98) 5px 6px, transparent 6px) center top / 12px 10px no-repeat,
+    linear-gradient(180deg, #f4d9de 0%, #d28a98 48%, #965365 100%) center bottom / 12px 7px no-repeat;
+  box-shadow: none;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting)::after {
+  top: 3px;
+  left: 4px;
+  width: 42%;
+  height: 25%;
+}
+.redesigned-app.holiday-theme .sidebar-head h1 span {
+  color: #f4dce0 !important;
+  border-color: rgba(226,151,163,.42) !important;
+  background: linear-gradient(145deg, rgba(135,72,82,.82), rgba(76,43,56,.92)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.17), 0 2px 8px rgba(0,0,0,.18);
+}
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .topbar.brand-only::after {
+    left: 15px;
+    right: 58px;
+    height: 12px;
+  }
+  .redesigned-app.holiday-theme .topbar-account::before {
+    top: -9px;
+    height: 16px;
+  }
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting)::before {
+    top: -10px;
+    width: 9px;
+    height: 13px;
+    background:
+      linear-gradient(90deg, transparent 4px, rgba(222,151,163,.98) 4px 5px, transparent 5px) center top / 9px 8px no-repeat,
+      linear-gradient(180deg, #f4d9de 0%, #d28a98 48%, #965365 100%) center bottom / 9px 5px no-repeat;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .redesigned-app.holiday-theme .topbar-account,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting) {
+    animation: none !important;
+    rotate: 0deg !important;
+  }
+}
