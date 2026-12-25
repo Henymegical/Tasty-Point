@@ -424,7 +424,7 @@ async function runQueuedChange(client, item) {
         restaurantId, payload.previousFirstVisitDate, payload.visitedOn);
     }
     if (Number(payload.visitCountDelta) > 0) {
-      await recordPlaceVisitDay(client, item.id, restaurantId,
+      await recordPlaceVisitDay(client, payload.visitDayOperationId || item.id, restaurantId,
         payload.visitEventDate || new Date().toISOString().slice(0, 10), payload.visitCountDelta);
     }
     await recordQueuedActivities(client, item, restaurantId, [{
