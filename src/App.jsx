@@ -6663,7 +6663,14 @@ useEffect(() => {
           </g>
         </svg>
         <svg className="winter-ice-cracks-mobile" viewBox="0 0 390 49" preserveAspectRatio="xMidYMid slice" focusable="false">
-          <g fill="none" stroke="url(#mzs-ice-fracture)" strokeWidth="1.05" strokeLinecap="round" strokeLinejoin="round">
+          <defs>
+            <linearGradient id="mzs-ice-fracture-mobile" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#a8d6f5" stopOpacity=".12"/>
+              <stop offset=".5" stopColor="#edf8ff" stopOpacity=".68"/>
+              <stop offset="1" stopColor="#a8d6f5" stopOpacity=".16"/>
+            </linearGradient>
+          </defs>
+          <g fill="none" stroke="url(#mzs-ice-fracture-mobile)" strokeWidth="1.05" strokeLinecap="round" strokeLinejoin="round">
             <path d="M0 3 14 8 27 8 38 16 53 16 65 25 81 25 93 34 109 34"/>
             <path d="m27 8 5-6m6 14-7 10 7 9m15-17 7-8 13-3m-13 3 5 10 12 5"/>
             <path d="M118 49 130 40 146 40 158 31 175 31 187 20 204 20 217 10"/>
