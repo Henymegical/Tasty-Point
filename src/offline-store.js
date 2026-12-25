@@ -145,11 +145,15 @@ async function runDelete(client, table, filters) {
   if (error) throw error;
 }
 
+function isMissingOptionalTable(error) {
+  return /PGRST205|42P01|schema cache|does not exist|could not find the table/i.test(error?.message || '');
+}
+
 async function runDeleteIfTableExists(client, table, filters) {
   try {
     await runDelete(client, table, filters);
   } catch (error) {
-    if (!/place_favorites|schema cache|does not exist|relation/i.test(error?.message || '')) throw error;
+    if (!isMissingOptionalTable(error)) throw error;
   }
 }
 
@@ -251,6 +255,27 @@ async function runQueuedChange(client, item) {
     return;
   }
 
+  if (item.type === 'impression-remove') {
+    const restaurantId = await resolveQueuedRestaurantId(client, payload);
+    const filters = { restaurant_id: restaurantId, user_id: userId };
+
+    // Keep the personal collection save intact. Removing a visit must not
+    // remove the shared place or another member's data.
+    const imageResult = await client.from('place_card_images')
+      .select('storage_path').eq('restaurant_id', restaurantId).eq('user_id', userId).maybeSingle();
+    if (imageResult.error && !isMissingOptionalTable(imageResult.error)) {
+      throw imageResult.error;
+    }
+    if (!imageResult.error && imageResult.data?.storage_path) {
+      const { error: storageError } = await client.storage.from('place-card-images').remove([imageResult.data.storage_path]);
+      if (storageError) throw storageError;
+    }
+    await runDeleteIfTableExists(client, 'place_card_images', filters);
+    await runDeleteIfTableExists(client, 'place_ratings', filters);
+    await runDelete(client, 'place_visits', filters);
+    return;
+  }
+
   if (item.type === 'impression-save') {
     const restaurantId = await resolveQueuedRestaurantId(client, payload);
     await upsertFirstVisit(client, {
@@ -315,7 +340,7 @@ async function runQueuedChange(client, item) {
     const restaurantId = await resolveQueuedRestaurantId(client, payload);
     const imageResult = await client.from('place_card_images')
       .select('storage_path').eq('restaurant_id', restaurantId).eq('user_id', userId).maybeSingle();
-    if (imageResult.error && !/place_card_images|schema cache|does not exist|relation/i.test(imageResult.error.message || '')) {
+    if (imageResult.error && !isMissingOptionalTable(imageResult.error)) {
       throw imageResult.error;
     }
     if (!imageResult.error && imageResult.data?.storage_path) {
@@ -379,7 +404,7 @@ async function runQueuedChange(client, item) {
     // Delete only the current user's own photo and personal records.
     const imageResult = await client.from('place_card_images')
       .select('storage_path').eq('restaurant_id', restaurantId).eq('user_id', userId).maybeSingle();
-    if (imageResult.error && !/place_card_images|schema cache|does not exist|relation/i.test(imageResult.error.message || '')) {
+    if (imageResult.error && !isMissingOptionalTable(imageResult.error)) {
       throw imageResult.error;
     }
     if (!imageResult.error && imageResult.data?.storage_path) {
