@@ -884,6 +884,145 @@ function getListRatingAverage(ratingRows, mode, currentUserId, friendUserId) {
   return getGroupRatingSummary(ratingRows).average;
 }
 
+
+const RATING_FILTER_OPTIONS = [
+  { value: 'all', label: 'Любая оценка' },
+  { value: 'top', label: 'Сначала лучшие' },
+  { value: '4plus', label: 'От 4.0 и выше' },
+  { value: '3plus', label: 'От 3.0 и выше' },
+  { value: 'rated', label: 'Только оценённые' },
+  { value: 'unrated', label: 'Без оценок' }
+];
+
+function RatingFilterDropdown({ value, onChange, disabled = false, disabledLabel = 'Оценки недоступны' }) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const selectedOption = RATING_FILTER_OPTIONS.find(option => option.value === value) || RATING_FILTER_OPTIONS[0];
+
+  function measurePosition() {
+    const trigger = triggerRef.current;
+    if (!trigger || typeof window === 'undefined') return;
+    const rect = trigger.getBoundingClientRect();
+    const menuHeight = Math.min(280, Math.max(120, window.innerHeight - 24));
+    const desiredHeight = Math.min(menuHeight, RATING_FILTER_OPTIONS.length * 38 + 14);
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openUp = spaceBelow < desiredHeight && spaceAbove > spaceBelow;
+    const width = Math.min(248, window.innerWidth - 24);
+    setPosition({
+      left: Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12)),
+      top: openUp
+        ? Math.max(12, rect.top - desiredHeight - 7)
+        : Math.min(rect.bottom + 7, window.innerHeight - desiredHeight - 12),
+      width
+    });
+  }
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOnOutside = event => {
+      if (triggerRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return;
+      setOpen(false);
+    };
+    const closeOnEscape = event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', closeOnOutside, true);
+    document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('scroll', measurePosition, true);
+    window.addEventListener('resize', measurePosition);
+    const focusFrame = window.requestAnimationFrame(() => {
+      menuRef.current?.querySelector('[aria-checked="true"]')?.focus();
+    });
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside, true);
+      document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('scroll', measurePosition, true);
+      window.removeEventListener('resize', measurePosition);
+      window.cancelAnimationFrame(focusFrame);
+    };
+  }, [open]);
+
+  function toggleMenu() {
+    if (disabled) return;
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    measurePosition();
+    setOpen(true);
+  }
+
+  function handleMenuKeyDown(event) {
+    const items = Array.from(menuRef.current?.querySelectorAll('[role="menuitemradio"]') || []);
+    const currentIndex = items.indexOf(document.activeElement);
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowDown') nextIndex = Math.min(items.length - 1, currentIndex + 1);
+    else if (event.key === 'ArrowUp') nextIndex = Math.max(0, currentIndex - 1);
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = items.length - 1;
+    else return;
+    event.preventDefault();
+    items[nextIndex]?.focus();
+  }
+
+  function chooseOption(option) {
+    onChange(option.value);
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
+
+  return (
+    <>
+      <div className="rating-filter-select">
+        <button
+          ref={triggerRef}
+          type="button"
+          className="rating-filter-select-trigger"
+          disabled={disabled}
+          aria-label="Фильтр по оценке"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={toggleMenu}
+        >
+          <span>{disabled ? disabledLabel : selectedOption.label}</span>
+          <ChevronDown size={14} aria-hidden="true" />
+        </button>
+      </div>
+      {open && position && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={menuRef}
+          className="rating-filter-dropdown-menu"
+          role="menu"
+          aria-label="Выбрать оценку"
+          style={{ position: 'fixed', top: position.top, left: position.left, width: position.width }}
+          onKeyDown={handleMenuKeyDown}
+        >
+          {RATING_FILTER_OPTIONS.map(option => (
+            <button
+              key={option.value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={value === option.value}
+              className={value === option.value ? 'selected' : ''}
+              onClick={() => chooseOption(option)}
+            >
+              <span>{option.label}</span>
+              {value === option.value && <Check size={15} aria-hidden="true" />}
+            </button>
+          ))}
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
 function AuthScreen() {
   const [isSignup, setIsSignup] = useState(false);
   const [email, setEmail] = useState('');
@@ -6502,18 +6641,16 @@ useEffect(() => {
           <button className={filter === 'both' ? 'active both-filter' : ''} onClick={() => setFilter(filter === 'both' ? 'all' : 'both')}><i className="filter-dot both" />Общие</button>
           <button className={filter === 'unvisited' ? 'active unvisited-filter' : 'unvisited-filter'} onClick={() => setFilter(filter === 'unvisited' ? 'all' : 'unvisited')} aria-label="Места, которые ты ещё не посещал" title="Места, которые ты ещё не посещал"><i className="filter-dot unvisited" />Не был</button>
         </div>
-        <label className="rating-filter-row">
+        <div className="rating-filter-row">
           <Star size={14}/>
           <span>{filter === 'mine' ? 'Моя оценка' : filter === 'friend' ? 'Оценка друга' : 'Оценка группы'}</span>
-          <select value={ratingFilter} onChange={event => setRatingFilter(event.target.value)} disabled={!isDemo && !ratingSchemaReady}>
-            <option value="all">{!isDemo && !ratingSchemaReady ? 'Сначала включи оценки' : 'Любая оценка'}</option>
-            <option value="top">Сначала лучшие</option>
-            <option value="4plus">От 4.0 и выше</option>
-            <option value="3plus">От 3.0 и выше</option>
-            <option value="rated">Только оценённые</option>
-            <option value="unrated">Без оценок</option>
-          </select>
-        </label>
+          <RatingFilterDropdown
+            value={ratingFilter}
+            onChange={setRatingFilter}
+            disabled={!isDemo && !ratingSchemaReady}
+            disabledLabel="Сначала включи оценки"
+          />
+        </div>
 
         <div className="search-box"><Search size={16} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Поиск по адресу…" /><button type="button" onClick={() => setSearch('')} aria-label="Очистить поиск" style={{display: search ? 'grid' : 'none'}}>×</button></div>
 
