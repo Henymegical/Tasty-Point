@@ -13964,3 +13964,46 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   .chat-mini-profile-identity > .chat-mini-profile-identity-copy { gap:6px !important; }
 }
 
+/* Compact mini-profile identity: keep the name/status beside the avatar, not centered across the modal. */
+.chat-mini-profile-identity {
+  display:flex !important;
+  justify-content:flex-start !important;
+  align-items:center !important;
+  gap:14px !important;
+}
+.chat-mini-profile-identity > .chat-mini-profile-identity-copy {
+  display:flex !important;
+  flex:0 1 auto !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:center !important;
+  align-content:center !important;
+  width:max-content !important;
+  max-width:calc(100% - 84px) !important;
+  min-width:0 !important;
+  gap:7px !important;
+  margin:0 !important;
+  padding:0 !important;
+  text-align:center !important;
+}
+.chat-mini-profile-identity > .chat-mini-profile-identity-copy > b {
+  display:block !important;
+  flex:0 1 auto !important;
+  width:auto !important;
+  max-width:100% !important;
+  margin:0 !important;
+  align-self:center !important;
+  text-align:center !important;
+}
+.chat-mini-profile-identity > .chat-mini-profile-identity-copy > .chat-mini-profile-presence {
+  display:inline-flex !important;
+  flex:0 0 auto !important;
+  justify-self:center !important;
+  align-self:center !important;
+  margin:0 !important;
+}
+@media (max-width:520px) {
+  .chat-mini-profile-identity { gap:12px !important; }
+  .chat-mini-profile-identity > .chat-mini-profile-identity-copy { gap:6px !important; }
+}
+
