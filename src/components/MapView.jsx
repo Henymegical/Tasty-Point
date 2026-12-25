@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AttributionControl, Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Compass, Flame, Shuffle, History, X } from 'lucide-react';
+import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Compass, Flame, Shuffle, History, X, CloudOff, CloudUpload } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 setWorkerUrl(workerUrl);
@@ -1325,9 +1325,17 @@ export default function MapView({
         </div>,
         shellRef.current
       )}
-      {(isOffline || pendingSyncCount > 0 || offlineSyncStatus === "syncing") && <div className="mzs-map-offline-status" role="status">
-        <span className="mzs-map-offline-dot"/>
-        {offlineSyncStatus === "syncing" ? "Синхронизация…" : pendingSyncCount ? "Ожидают отправки: " + pendingSyncCount : "Офлайн · сохранённая карта"}
+      {(isOffline || pendingSyncCount > 0 || offlineSyncStatus === "syncing") && <div className={`mzs-map-offline-status ${offlineSyncStatus === "syncing" ? "is-syncing" : pendingSyncCount > 0 ? "has-pending" : "is-offline"}`} role="status">
+        <span className="mzs-map-offline-icon">
+          {offlineSyncStatus === "syncing"
+            ? <LoaderCircle size={15} className="spin"/>
+            : pendingSyncCount > 0
+              ? <CloudUpload size={15}/>
+              : <CloudOff size={15}/>}
+        </span>
+        <span className="mzs-map-offline-label">
+          {offlineSyncStatus === "syncing" ? "Синхронизация" : pendingSyncCount > 0 ? "В очереди: " + pendingSyncCount : "Нет сети"}
+        </span>
         {(pendingSyncCount > 0 || isOffline) && <button type="button" className="mzs-map-offline-retry"
           onClick={onSyncNow} disabled={offlineSyncStatus === "syncing"}>Повторить</button>}
       </div>}
