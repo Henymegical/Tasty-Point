@@ -2352,7 +2352,7 @@ function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], p
   const visibleItems = expanded ? items : items.slice(0, 5);
   return <section className="stats-favorite-section">
     <div className="stats-favorite-heading">
-      <div><b>{title}</b>{!personalMode && <small>Места, которые выбирают участники карты</small>}</div>
+      <div><b>{title}</b></div>
       <strong>{items.length}<small>мест</small></strong>
     </div>
     {!items.length
@@ -2433,8 +2433,7 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
     <div className="modal-card wide stats-personal-popup" role="dialog" aria-modal="true"
       aria-label={'Личная статистика · ' + (member.user_id === member.currentUserId ? 'Ты' : (member.display_name || 'Участник'))}>
     <div className="modal-head">
-      <div><h3>Личная статистика</h3>
-        <p className="stats-scope-name">{showingAll ? 'Все группы вместе' : scopeName}</p></div>
+      <div><h3>Личная статистика</h3></div>
       <button type="button" className="icon-button" onClick={onClose} aria-label="Вернуться к статистике"><X size={19}/></button>
     </div>
     <div className="stats-popup-scroll">
@@ -2640,7 +2639,8 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,favorit
   const changeScope=next=>{setScope(next);setSelectedStatsUserId(null);if(next==='all'&&!allGroupInsights&&!allGroupInsightsLoading)onLoadAllGroupInsights?.();};
 
   return <>
-  <Modal title={tab==='stats'?'Статистика':'История'} subtitle={showingAll?'Все группы':(collection?.name||'Эта группа')}
+  <Modal title={tab==='stats'?'Статистика':'История'}
+    subtitle={tab==='stats' ? undefined : (showingAll?'Все группы':(collection?.name||'Эта группа'))}
     onClose={onClose} wide className="insights-modal" fixedHeader>
     <div className="insights-scope-switch" role="group" aria-label="Область статистики и истории">
       <button type="button" className={!showingAll?'active':''} onClick={()=>changeScope('group')}>Эта группа</button>
