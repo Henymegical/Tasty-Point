@@ -13700,3 +13700,49 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   color:#e8a59a;
   transform:translateX(2px);
 }
+
+
+/* Final mini-profile polish: no empty status-icon gutter and one restrained hover state. */
+.chat-mini-profile-presence {
+  display:inline-flex !important;
+  align-items:center;
+  gap:0 !important;
+  width:max-content;
+  padding:0 !important;
+}
+.chat-mini-profile-presence .chat-presence-dot { display:none !important; }
+
+.redesigned-app .chat-mini-profile-stats-button,
+.chat-mini-profile-modal .chat-mini-profile-stats-button {
+  border:1px solid rgba(205,218,237,.13) !important;
+  color:#e4eaf2 !important;
+  background:rgba(255,255,255,.035) !important;
+  box-shadow:inset 0 1px rgba(255,255,255,.025) !important;
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .16s ease !important;
+}
+.redesigned-app .chat-mini-profile-stats-button:hover,
+.chat-mini-profile-modal .chat-mini-profile-stats-button:hover {
+  border-color:rgba(205,218,237,.25) !important;
+  color:#f3f6fa !important;
+  background:rgba(205,218,237,.085) !important;
+  box-shadow:inset 0 1px rgba(255,255,255,.045),0 5px 16px rgba(0,0,0,.14) !important;
+  transform:translateY(-1px);
+}
+.redesigned-app .chat-mini-profile-stats-button:active,
+.chat-mini-profile-modal .chat-mini-profile-stats-button:active {
+  background:rgba(205,218,237,.065) !important;
+  transform:translateY(0);
+}
+.redesigned-app .chat-mini-profile-stats-button .chat-mini-profile-stats-icon,
+.chat-mini-profile-modal .chat-mini-profile-stats-button .chat-mini-profile-stats-icon {
+  border-color:rgba(205,218,237,.14) !important;
+  color:#c2ccda !important;
+  background:rgba(205,218,237,.065) !important;
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease !important;
+}
+.redesigned-app .chat-mini-profile-stats-button:hover .chat-mini-profile-stats-icon,
+.chat-mini-profile-modal .chat-mini-profile-stats-button:hover .chat-mini-profile-stats-icon {
+  border-color:rgba(205,218,237,.23) !important;
+  color:#edf2f8 !important;
+  background:rgba(205,218,237,.11) !important;
+}

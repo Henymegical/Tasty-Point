@@ -687,7 +687,6 @@ function UserMiniProfileModal({ member, currentUserId, onlineMemberIds = [], pre
         <div className="chat-mini-profile-identity-copy">
           <b>{displayName}</b>
           <span className={cx('chat-mini-profile-presence', presenceReady && isOnline && 'is-online')}>
-            <i className={cx('chat-presence-dot', presenceReady && isOnline && 'online')}/>
             {presence}
           </span>
         </div>
