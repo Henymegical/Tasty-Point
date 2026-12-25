@@ -861,17 +861,12 @@ export default function MapView({
     );
   }, []);
 
-  // The five sidebar categories are the single source of truth for all map tools.
-  const categoryRestaurants = useMemo(() => (restaurants || []).filter(place => {
-    const placeVisits = (visits || []).filter(visit => visit.restaurant_id === place.id);
-    const mine = placeVisits.some(visit => visit.user_id === currentUserId);
-    const friend = placeVisits.some(visit => visit.user_id !== currentUserId);
-    if (activeFilter === 'mine') return mine;
-    if (activeFilter === 'friend') return friend;
-    if (activeFilter === 'both') return mine && friend;
-    if (activeFilter === 'unvisited') return !mine;
-    return true;
-  }), [restaurants, visits, currentUserId, activeFilter]);
+  // App owns the complete filter pipeline (mine/friend/both/unvisited,
+  // rating and text search). Every map tool must use this exact same place set.
+  const categoryRestaurants = useMemo(
+    () => visibleRestaurants || restaurants || [],
+    [visibleRestaurants, restaurants]
+  );
   const categoryPlaceIds = useMemo(() => new Set(categoryRestaurants.map(place => place.id)), [categoryRestaurants]);
   const historyRecords = useMemo(() => (visits || []).filter(visit =>
     categoryPlaceIds.has(visit.restaurant_id) &&
@@ -957,13 +952,23 @@ export default function MapView({
     });
   }, [categoryRestaurants, categoryPlaceIds, heatmapVisits, ratings, members.length]);
 
-  const randomCandidates = categoryRestaurants.filter(place => place.lat != null && place.lng != null
-    && Number.isFinite(Number(place.lat)) && Math.abs(Number(place.lat)) <= 90
-    && Number.isFinite(Number(place.lng)) && Math.abs(Number(place.lng)) <= 180);
-
+  // In history replay, random selection is additionally bounded by the
+  // currently visible timeline state, just like map pins and the sidebar list.
+  const randomPool = useMemo(() => {
+    if (!showHistory || !historyPlaceIds) return categoryRestaurants;
+    return categoryRestaurants.filter(place => historyPlaceIds.has(place.id));
+  }, [categoryRestaurants, showHistory, historyPlaceIds]);
+  const randomCandidates = useMemo(() => randomPool.filter(place =>
+    place.lat != null && place.lng != null &&
+    Number.isFinite(Number(place.lat)) && Math.abs(Number(place.lat)) <= 90 &&
+    Number.isFinite(Number(place.lng)) && Math.abs(Number(place.lng)) <= 180
+  ), [randomPool]);
 
   const chooseRandomPlace = useCallback(() => {
-    if (!randomCandidates.length) { setRandomNotice('В этой категории пока нет маков.'); return; }
+    if (!randomCandidates.length) {
+      setRandomNotice('По текущим фильтрам нет маков с координатами.');
+      return;
+    }
     const place = randomCandidates[Math.floor(Math.random() * randomCandidates.length)];
     setRandomNotice('');
     const map = mapRef.current;
