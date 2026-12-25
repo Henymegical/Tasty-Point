@@ -1160,7 +1160,6 @@ function VisitCountControl({ value = 1, onChange }) {
         disabled={count >= 999} aria-label="Добавить посещение за сегодня"
         title="Добавить посещение за сегодня">+</button>
     </div>
-    <small className="visit-count-history-hint">Новые посещения записываются сегодняшним днём. Несколько нажатий за день объединяются.</small>
   </div>;
 }
 function PlaceForm({ initial, onSave, onClose, onPick, busy, isDemo = false, placeImagesSchemaReady = true }) {
@@ -1241,7 +1240,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy, isDemo = false, pla
       <div className={cx('address-map-state', hasSelectedPoint && 'ready')}>
         <div><MapPin size={16} /><span>
           <b>{hasSelectedPoint ? 'Точка выбрана' : 'Точка ещё не выбрана'}</b>
-          <small>{hasSelectedPoint ? 'Координаты сохранены. Город и адрес определены автоматически — их можно исправить ниже.' : 'Сначала выбери ресторан в OpenStreetMap или поставь точку вручную.'}</small>
+          <small>{hasSelectedPoint ? 'Координаты сохранены. Город и адрес определены автоматически — их можно исправить ниже.' : 'Сначала выбери ресторан на карте или поставь точку вручную.'}</small>
         </span></div>
         <button type="button" className="button secondary compact" onClick={() => onPick({ ...form, markVisited, ratingDraft, photoBlob })}>
           {form.lat && form.lng ? 'Изменить' : 'Выбрать на карте'}
