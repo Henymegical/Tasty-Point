@@ -16298,3 +16298,127 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     transition: none !important;
   }
 }
+
+
+/* v87 — remove competing avatar rotation, extend the account suspension to the header top, and unclip the mobile rail highlight. */
+
+/* The previous participant rules combined the legacy individual rotate property with transform rotation.
+   Keep exactly one mechanism: transform. */
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+  animation: none !important;
+  rotate: none !important;
+  transform: rotate(0deg) !important;
+  transform-origin: 50% calc(0px - var(--ornament-drop)) !important;
+  transition: transform .72s cubic-bezier(.2,.72,.2,1) !important;
+  will-change: transform;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar:hover,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar:focus-visible {
+  rotate: none !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar:focus-visible {
+  transform: rotate(0deg) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:hover {
+    transform: rotate(-10deg) !important;
+    rotate: none !important;
+  }
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:hover {
+    transform: rotate(10deg) !important;
+    rotate: none !important;
+  }
+}
+
+/* Suspend the account bauble from the very top edge of the header. The cord and pivot share y=0. */
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account,
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover,
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus-visible {
+  top: 12px !important;
+  right: 17px !important;
+  left: auto !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  transform-origin: 50% -12px !important;
+  transform: rotate(0deg) !important;
+  rotate: none !important;
+  transition: transform .72s cubic-bezier(.2,.72,.2,1) !important;
+}
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover {
+  transform: rotate(12deg) !important;
+  rotate: none !important;
+}
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus-visible {
+  transform: rotate(0deg) !important;
+  rotate: none !important;
+}
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account::before {
+  top: -12px !important;
+  left: 50% !important;
+  width: 1.2px !important;
+  height: 12px !important;
+  transform: translateX(-50%) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--member-mine) !important;
+  box-shadow: none !important;
+}
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account,
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover,
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus-visible {
+    top: 10px !important;
+    right: 11px !important;
+    width: 33px !important;
+    height: 33px !important;
+    min-width: 33px !important;
+    transform-origin: 50% -10px !important;
+  }
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account::before {
+    top: -10px !important;
+    height: 10px !important;
+  }
+}
+
+/* The mobile rail spans the viewport; remove its corner clipping and carry the highlight to both edges. */
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .nav-rail {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    clip-path: none !important;
+  }
+  .redesigned-app.holiday-theme .nav-rail::after {
+    content: "" !important;
+    position: absolute !important;
+    z-index: 5 !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: 1px !important;
+    transform: none !important;
+    pointer-events: none !important;
+    background: linear-gradient(90deg,
+      rgba(216,235,250,.17) 0%,
+      rgba(205,228,247,.30) 8%,
+      rgba(219,237,251,.44) 22%,
+      rgba(235,245,253,.70) 50%,
+      rgba(219,237,251,.44) 78%,
+      rgba(205,228,247,.30) 92%,
+      rgba(216,235,250,.17) 100%) !important;
+    box-shadow: 0 1px 9px rgba(165,205,235,.24) !important;
+  }
+}
+
+
+/* Keyboard focus should show its focus ring without retaining a hover lean. */
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:focus-visible,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:focus-visible {
+  transform: rotate(0deg) !important;
+  rotate: none !important;
+}
