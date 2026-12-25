@@ -2,14 +2,8 @@ import { jsonResponse, methodNotAllowed } from "../lib/http.js";
 
 // Restaurant lookup is deliberately OpenStreetMap-only until official catalogue access is approved.
 const OVERPASS_ENDPOINTS = [
-  {
-    name: "VK Maps",
-    url: "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
-  },
-  {
-    name: "Private.coffee",
-    url: "https://overpass.private.coffee/api/interpreter"
-  }
+  { name: "VK Maps", url: "https://maps.mail.ru/osm/tools/overpass/api/interpreter" },
+  { name: "Private.coffee", url: "https://overpass.private.coffee/api/interpreter" }
 ];
 
 function parseNumber(value) {
@@ -19,8 +13,6 @@ function parseNumber(value) {
 
 async function queryOverpass(query) {
   const failures = [];
-
-  // Use public OpenStreetMap Overpass instances sequentially to avoid duplicate load.
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
       const response = await fetch(endpoint.url, {
@@ -47,7 +39,6 @@ async function queryOverpass(query) {
         failures.push(endpoint.name + " returned an invalid response");
         continue;
       }
-
       return payload.elements;
     } catch (error) {
       const reason = error?.name === "TimeoutError" || error?.name === "AbortError"
@@ -56,7 +47,6 @@ async function queryOverpass(query) {
       failures.push(endpoint.name + " " + reason);
     }
   }
-
   throw new Error(failures.join("; ") || "No Overpass endpoint responded");
 }
 
@@ -74,11 +64,13 @@ export async function handlePlaces(request) {
   }
 
   const bbox = [south, west, north, east].join(",");
-  const query = "[out:json][timeout:25];\\n(" +
-    "nwr[\\"name\\"~\\"вкусно.*точка|vkusno.*tochka\\",i](" + bbox + ");" +
-    "nwr[\\"brand\\"~\\"вкусно.*точка|vkusno.*tochka\\",i](" + bbox + ");" +
-    "nwr[\\"operator\\"~\\"вкусно.*точка|vkusno.*tochka\\",i](" + bbox + ");" +
-  ");out center tags 100;";
+  const query = `[out:json][timeout:25];
+(
+  nwr["name"~"вкусно.*точка|vkusno.*tochka",i](${bbox});
+  nwr["brand"~"вкусно.*точка|vkusno.*tochka",i](${bbox});
+  nwr["operator"~"вкусно.*точка|vkusno.*tochka",i](${bbox});
+);
+out center tags 100;`;
 
   let elements;
   try {
