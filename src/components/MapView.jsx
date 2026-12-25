@@ -177,6 +177,50 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
   return new MapLibreMarker({ element: markerRoot, anchor: 'center' }).setLngLat(lngLat);
 }
 
+function makeClusterMarker(map, places, members, visits, onSelect) {
+  const markerRoot = document.createElement('div');
+  markerRoot.className = 'mzs-map-marker-root mzs-map-cluster-root';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'mzs-map-cluster-marker';
+  button.setAttribute('aria-label', 'Показать ' + places.length + ' маков');
+  button.title = places.length + ' маков';
+  const avatarStrip = document.createElement('span');
+  avatarStrip.className = 'mzs-cluster-avatar-strip';
+  const visitCounts = new Map();
+  places.forEach(place => visits.filter(visit => visit.restaurant_id === place.id).forEach(visit => {
+    visitCounts.set(visit.user_id, (visitCounts.get(visit.user_id) || 0) + 1);
+  }));
+  const topMembers = [...visitCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2)
+    .map(([userId]) => members.find(member => member.user_id === userId)).filter(Boolean);
+  topMembers.forEach((member, index) => {
+    const face = markerFace(member, index === 0 ? 'mine' : 'friend');
+    face.classList.add('mzs-cluster-avatar');
+    avatarStrip.appendChild(face);
+  });
+  const count = document.createElement('b');
+  count.textContent = places.length > 99 ? '99+' : String(places.length);
+  button.append(avatarStrip, count);
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    const coordinates = places.map(place => [Number(place.lng), Number(place.lat)]);
+    if (coordinates.length === 1) {
+      map.easeTo({ center: coordinates[0], zoom: Math.min(map.getZoom() + 2.2, 13), duration: 480 });
+      onSelect(places[0].id);
+      return;
+    }
+    const longitudes = coordinates.map(point => point[0]);
+    const latitudes = coordinates.map(point => point[1]);
+    map.fitBounds([[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]],
+      { padding: 92, maxZoom: Math.min(map.getZoom() + 3.2, 13), duration: 520 });
+  });
+  markerRoot.appendChild(button);
+  const center = places.reduce((acc, place) => [
+    acc[0] + Number(place.lng) / places.length,
+    acc[1] + Number(place.lat) / places.length
+  ], [0, 0]);
+  return new MapLibreMarker({ element: markerRoot, anchor: 'center' }).setLngLat(center);
+}
 function makeCurrentLocationMarker(location) {
   const element = document.createElement('div');
   element.className = 'mzs-user-location-marker';
@@ -195,9 +239,11 @@ function makeCurrentLocationMarker(location) {
 }
 
 export default function MapView({
-  restaurants, visibleRestaurants, visits, ratings, members, currentUserId, collectionId,
+  restaurants, visibleRestaurants, visits, ratings, members, favorites = [], currentUserId, collectionId,
   selectedId, onSelect,
-  pickMode, onPick, onAddPlace, adminMode = false, onExitAdminMap
+  pickMode, onPick, onAddPlace, adminMode = false, onExitAdminMap,
+  isOffline = false, pendingSyncCount = 0, offlineSyncStatus = 'online',
+  currentUserColor = '#B8A09F', groupColor = '#B8A09F'
 }) {
   const containerRef = useRef(null);
   const shellRef = useRef(null);
