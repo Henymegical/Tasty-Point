@@ -130,22 +130,31 @@ function makePlaceMarker(map, place, status, active, onSelect, members, visits, 
   }
   element.appendChild(content);
 
-  const placeFavorites = (favorites || []).filter(item => item.restaurant_id === place.id);
+  const placeFavorites = (favorites || [])
+    .filter(item => item.restaurant_id === place.id)
+    .sort((a, b) => Number(b.user_id === currentUserId) - Number(a.user_id === currentUserId));
   if (placeFavorites.length) {
+    const favoriteMembers = placeFavorites.slice(0, 2)
+      .map(favorite => members.find(item => item.user_id === favorite.user_id))
+      .filter(Boolean);
+    const primaryFavorite = favoriteMembers[0];
+    element.classList.add('has-favorite');
+    element.style.setProperty('--favorite-ring-color', primaryFavorite?.color_hex || '#B8A09F');
+
     const favoriteLayer = document.createElement('span');
     favoriteLayer.className = 'mzs-map-favorite-hearts';
-    placeFavorites.slice(0, 2).forEach(favorite => {
-      const member = members.find(item => item.user_id === favorite.user_id);
-      const heart = document.createElement('span');
-      heart.className = 'mzs-map-favorite-heart';
-      heart.textContent = '♥';
-      heart.style.color = member?.color_hex || '#B8A09F';
-      heart.title = (member?.display_name || 'Участник') + ' добавил в избранное';
-      favoriteLayer.appendChild(heart);
+    favoriteMembers.forEach(member => {
+      const heartBadge = document.createElement('span');
+      heartBadge.className = 'mzs-map-favorite-heart';
+      heartBadge.textContent = '♥';
+      heartBadge.style.setProperty('--favorite-color', member.color_hex || '#B8A09F');
+      heartBadge.title = (member.display_name || 'Участник') + ' добавил в избранное';
+      favoriteLayer.appendChild(heartBadge);
     });
     markerRoot.appendChild(favoriteLayer);
+    const favoriteNames = favoriteMembers.map(member => member.display_name || 'Участник').join(' и ');
     const previousLabel = element.getAttribute('aria-label') || 'Мак';
-    element.setAttribute('aria-label', previousLabel + ', в избранном у ' + placeFavorites.length + ' участников');
+    element.setAttribute('aria-label', previousLabel + ', в избранном у ' + favoriteNames);
   }
 
   const lngLat = [Number(place.lng), Number(place.lat)];
@@ -197,7 +206,7 @@ function makePlaceMarker(map, place, status, active, onSelect, members, visits, 
   return new MapLibreMarker({ element: markerRoot, anchor: 'center' }).setLngLat(lngLat);
 }
 
-function makeClusterMarker(map, places, members, visits, onSelect) {
+function makeClusterMarker(map, places, members, visits, favorites, currentUserId, onSelect) {
   const markerRoot = document.createElement('div');
   markerRoot.className = 'mzs-map-marker-root mzs-map-cluster-root';
   const button = document.createElement('button');
@@ -218,9 +227,34 @@ function makeClusterMarker(map, places, members, visits, onSelect) {
     face.classList.add('mzs-cluster-avatar');
     avatarStrip.appendChild(face);
   });
+  const clusterPlaceIds = new Set(places.map(place => place.id));
+  const clusterFavorites = (favorites || []).filter(favorite => clusterPlaceIds.has(favorite.restaurant_id));
+  const favoriteMembers = [...new Set(clusterFavorites.map(favorite => favorite.user_id))]
+    .sort((a, b) => Number(b === currentUserId) - Number(a === currentUserId))
+    .slice(0, 2)
+    .map(userId => members.find(member => member.user_id === userId))
+    .filter(Boolean);
+
   const count = document.createElement('b');
   count.textContent = places.length > 99 ? '99+' : String(places.length);
   button.append(avatarStrip, count);
+  if (favoriteMembers.length) {
+    button.classList.add('has-favorite');
+    button.style.setProperty('--favorite-ring-color', favoriteMembers[0]?.color_hex || '#B8A09F');
+    const favoriteLayer = document.createElement('span');
+    favoriteLayer.className = 'mzs-map-favorite-hearts mzs-cluster-favorite-hearts';
+    favoriteMembers.forEach(member => {
+      const heartBadge = document.createElement('span');
+      heartBadge.className = 'mzs-map-favorite-heart';
+      heartBadge.textContent = '♥';
+      heartBadge.style.setProperty('--favorite-color', member.color_hex || '#B8A09F');
+      heartBadge.title = (member.display_name || 'Участник') + ' добавил мак из этого кластера в избранное';
+      favoriteLayer.appendChild(heartBadge);
+    });
+    markerRoot.appendChild(favoriteLayer);
+    button.setAttribute('aria-label',
+      'Показать ' + places.length + ' ' + makWord(places.length) + ', есть избранное');
+  }
   button.addEventListener('click', event => {
     event.stopPropagation();
     const coordinates = places.map(place => [Number(place.lng), Number(place.lat)]);
@@ -1004,7 +1038,7 @@ export default function MapView({
       });
       grid.forEach(clusterPlaces => {
         if (clusterPlaces.length > 1) {
-          addMarker(makeClusterMarker(map, clusterPlaces, members, visits, id => onSelectRef.current(id)));
+          addMarker(makeClusterMarker(map, clusterPlaces, members, visits, favorites || [], currentUserId, id => onSelectRef.current(id)));
         } else individual.push(clusterPlaces[0]);
       });
       individual.forEach(place => {

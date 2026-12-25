@@ -9998,3 +9998,131 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 .redesigned-app .mzs-map-offline-retry:hover { background:rgba(184,160,159,.2); }
 .redesigned-app .mzs-map-offline-retry:disabled { opacity:.5; cursor:wait; }
+
+
+/* v58: map tools must sit below the glass header, not behind its stacking layer. */
+.redesigned-app .map-feature-toolbar {
+  z-index:760 !important;
+  top:68px !important;
+  left:86px !important;
+  right:16px !important;
+  width:min(590px,calc(100% - 112px));
+  min-height:42px;
+  justify-content:stretch;
+  pointer-events:auto !important;
+  background:rgba(13,17,25,.94);
+  border-color:rgba(218,228,242,.2);
+  box-shadow:0 12px 32px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.redesigned-app .map-feature-button {
+  min-height:34px;
+  flex:1 1 0;
+  justify-content:center;
+  font-size:10px;
+  letter-spacing:.005em;
+}
+.redesigned-app .mzs-heatmap-legend {
+  z-index:768 !important;
+  top:116px !important;
+  left:87px !important;
+}
+.redesigned-app .mzs-map-random-panel {
+  z-index:780 !important;
+  top:116px !important;
+  left:86px !important;
+}
+.redesigned-app .mzs-map-history-panel {
+  z-index:780 !important;
+}
+.redesigned-app .mzs-map-offline-status {
+  z-index:755 !important;
+}
+
+/* Favorite marks are a real marker state: a colored halo plus a rating-sized badge. */
+.redesigned-app .mzs-map-marker.has-favorite {
+  outline:2px solid var(--favorite-ring-color,#B8A09F) !important;
+  outline-offset:3px;
+}
+.redesigned-app .mzs-map-favorite-hearts {
+  position:absolute;
+  z-index:12;
+  top:-12px;
+  right:-12px;
+  display:flex;
+  align-items:center;
+  gap:0;
+  pointer-events:none;
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.72));
+}
+.redesigned-app .mzs-map-favorite-heart {
+  width:23px;
+  height:23px;
+  flex:0 0 23px;
+  display:grid;
+  place-items:center;
+  border:2px solid #0d1119;
+  border-radius:50%;
+  background:var(--favorite-color,#B8A09F);
+  color:#fff;
+  font-family:Arial,sans-serif;
+  font-size:13px;
+  font-weight:900;
+  line-height:1;
+  -webkit-text-stroke:.2px rgba(255,255,255,.4);
+  box-shadow:0 2px 7px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.28);
+}
+.redesigned-app .mzs-map-favorite-heart + .mzs-map-favorite-heart {
+  margin-left:-6px;
+}
+
+/* The toolbar stays reachable on phones beneath the 49px glass header. */
+@media (max-width:760px) {
+  .redesigned-app .map-feature-toolbar {
+    top:58px !important;
+    left:10px !important;
+    right:10px !important;
+    width:auto;
+    min-height:39px;
+    gap:3px;
+    padding:4px;
+    border-radius:11px;
+  }
+  .redesigned-app .map-feature-button {
+    min-height:31px;
+    min-width:0;
+    flex:1 1 0;
+    gap:5px;
+    padding:0 5px;
+    font-size:9px;
+  }
+  .redesigned-app .map-feature-button svg { width:14px; height:14px; flex:0 0 14px; }
+  .redesigned-app .mzs-heatmap-legend {
+    top:105px !important;
+    left:10px !important;
+  }
+  .redesigned-app .mzs-map-random-panel {
+    top:105px !important;
+    left:10px !important;
+    width:min(330px,calc(100% - 20px));
+  }
+  .redesigned-app .mzs-map-favorite-hearts { top:-12px; right:-11px; }
+  .redesigned-app .mzs-map-favorite-heart {
+    width:22px; height:22px; flex-basis:22px; font-size:12px;
+  }
+}
+
+
+.redesigned-app .mzs-map-cluster-marker.has-favorite {
+  outline:2px solid var(--favorite-ring-color,#B8A09F);
+  outline-offset:3px;
+}
+.redesigned-app .mzs-cluster-favorite-hearts {
+  top:-11px;
+  right:-11px;
+}
+.redesigned-app .mzs-cluster-favorite-hearts .mzs-map-favorite-heart {
+  width:21px;
+  height:21px;
+  flex-basis:21px;
+  font-size:11px;
+}

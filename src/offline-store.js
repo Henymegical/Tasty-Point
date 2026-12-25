@@ -153,6 +153,23 @@ async function runDeleteIfTableExists(client, table, filters) {
   }
 }
 
+async function upsertFirstVisit(client, visit, { allowDateChange = false } = {}) {
+  const { data: existing, error: lookupError } = await client.from('place_visits')
+    .select('visited_on')
+    .eq('restaurant_id', visit.restaurant_id)
+    .eq('user_id', visit.user_id)
+    .maybeSingle();
+  if (lookupError) throw lookupError;
+
+  const firstVisitedOn = allowDateChange ? visit.visited_on : existing?.visited_on || visit.visited_on;
+  const { error } = await client.from('place_visits').upsert({
+    ...visit,
+    visited_on: firstVisitedOn
+  }, { onConflict: 'restaurant_id,user_id' });
+  if (error) throw error;
+  return firstVisitedOn;
+}
+
 async function resolveQueuedRestaurantId(client, payload) {
   if (payload.restaurantSource && payload.restaurantSourceId) {
     const { data, error } = await client.from('restaurant_catalog').select('id')
@@ -196,14 +213,13 @@ async function runQueuedChange(client, item) {
     if (saveError) throw saveError;
 
     if (payload.markVisited) {
-      const { error: visitError } = await client.from('place_visits').upsert({
+      await upsertFirstVisit(client, {
         restaurant_id: restaurantId,
         user_id: userId,
         visited_on: payload.visitedOn,
         visit_count: payload.visitCount,
         note: payload.note || ''
-      }, { onConflict: 'restaurant_id,user_id' });
-      if (visitError) throw visitError;
+      });
     }
     if (payload.markVisited && payload.scores) {
       const { error: ratingError } = await client.from('place_ratings').upsert({
@@ -237,14 +253,13 @@ async function runQueuedChange(client, item) {
 
   if (item.type === 'impression-save') {
     const restaurantId = await resolveQueuedRestaurantId(client, payload);
-    const { error: visitError } = await client.from('place_visits').upsert({
+    await upsertFirstVisit(client, {
       restaurant_id: restaurantId,
       user_id: userId,
       visited_on: payload.visitedOn,
       visit_count: payload.visitCount,
       note: payload.note || ''
-    }, { onConflict: 'restaurant_id,user_id' });
-    if (visitError) throw visitError;
+    }, { allowDateChange: Boolean(payload.firstVisitDateEdited) });
 
     if (payload.scores) {
       const { error } = await client.from('place_ratings').upsert({
