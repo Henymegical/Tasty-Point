@@ -5618,8 +5618,10 @@ body { color-scheme: dark; background: #0b0d12; }
   width: 100%;
   min-width: 0;
   min-height: 42px;
-  max-height: 100px;
-  resize: vertical;
+  height: 42px;
+  max-height: 42px;
+  resize: none;
+  overflow-y: auto;
 }
 .redesigned-app .chat-composer .chat-share-place-button {
   grid-column: 2;
@@ -5646,9 +5648,17 @@ body { color-scheme: dark; background: #0b0d12; }
 .redesigned-app .chat-composer .button {
   grid-column: 3;
   grid-row: 1;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
   min-height: 42px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   white-space: nowrap;
 }
+.redesigned-app .chat-composer .button span { display: none !important; }
 .redesigned-app .chat-composer-hint { display:none !important; }
 @media (max-width: 760px) {
   .redesigned-app .sidebar .rating-filter-row select { font-size: 10px !important; }
