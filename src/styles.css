@@ -15457,3 +15457,107 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     linear-gradient(90deg, transparent 6px, rgba(222,151,163,.98) 6px 7px, transparent 7px) center top / 14px 7px no-repeat,
     linear-gradient(180deg, #f4d9de 0%, #d28a98 48%, #965365 100%) center bottom / 13px 7px no-repeat;
 }
+
+
+/* v82 — profile-colored ornament hardware and identity-aware map filters. */
+.redesigned-app.holiday-theme .topbar-account {
+  border-color: var(--member-mine) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.29),
+    inset 0 -4px 8px rgba(3,10,18,.30),
+    0 0 0 2px color-mix(in srgb, var(--member-mine) 18%, transparent),
+    0 0 10px color-mix(in srgb, var(--member-mine) 20%, transparent),
+    0 4px 13px rgba(0,0,0,.28) !important;
+}
+.redesigned-app.holiday-theme .topbar-account::before {
+  background:
+    linear-gradient(90deg, transparent 6px, color-mix(in srgb, var(--member-mine) 84%, white 16%) 6px 7px, transparent 7px) center top / 14px 7px no-repeat,
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--member-mine) 42%, white 58%) 0%,
+      var(--member-mine) 48%,
+      color-mix(in srgb, var(--member-mine) 70%, black 30%) 100%) center bottom / 13px 7px no-repeat;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine {
+  border-color: var(--member-mine) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--member-mine) 22%, transparent),
+    0 0 8px color-mix(in srgb, var(--member-mine) 18%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.30),
+    0 3px 9px rgba(0,0,0,.3) !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend {
+  border-color: var(--member-friend) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--member-friend) 22%, transparent),
+    0 0 8px color-mix(in srgb, var(--member-friend) 18%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.30),
+    0 3px 9px rgba(0,0,0,.3) !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before {
+  background:
+    linear-gradient(90deg, transparent 5px, color-mix(in srgb, var(--member-mine) 84%, white 16%) 5px 6px, transparent 6px) center top / 12px 10px no-repeat,
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--member-mine) 42%, white 58%) 0%,
+      var(--member-mine) 48%,
+      color-mix(in srgb, var(--member-mine) 70%, black 30%) 100%) center bottom / 12px 7px no-repeat;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
+  background:
+    linear-gradient(90deg, transparent 5px, color-mix(in srgb, var(--member-friend) 84%, white 16%) 5px 6px, transparent 6px) center top / 12px 10px no-repeat,
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--member-friend) 42%, white 58%) 0%,
+      var(--member-friend) 48%,
+      color-mix(in srgb, var(--member-friend) 70%, black 30%) 100%) center bottom / 12px 7px no-repeat;
+}
+
+/* Filter fills always follow the actual profile dots, independently of theme. */
+.redesigned-app .map-filter-row button.active.mine-filter {
+  color: var(--member-mine) !important;
+  background: color-mix(in srgb, var(--member-mine) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-mine) 40%, transparent) !important;
+}
+.redesigned-app .map-filter-row button.active.friend-filter {
+  color: var(--member-friend) !important;
+  background: color-mix(in srgb, var(--member-friend) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-friend) 40%, transparent) !important;
+}
+.redesigned-app .map-filter-row button.active.both-filter {
+  color: var(--member-both) !important;
+  background: color-mix(in srgb, var(--member-both) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-both) 40%, transparent) !important;
+}
+.redesigned-app .map-filter-row button.active.all-filter,
+.redesigned-app .map-filter-row button.active.unvisited-filter {
+  color: #c4ccd7 !important;
+  background: rgba(148,163,184,.12) !important;
+  border-color: rgba(148,163,184,.22) !important;
+}
+.redesigned-app.holiday-theme .map-filter-row button.active.both-filter:not(.mine-filter):not(.friend-filter) {
+  color: var(--member-both) !important;
+  background: color-mix(in srgb, var(--member-both) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--member-both) 40%, transparent) !important;
+}
+.redesigned-app.holiday-theme .map-filter-row button.active.all-filter:not(.mine-filter):not(.friend-filter),
+.redesigned-app.holiday-theme .map-filter-row button.active.unvisited-filter:not(.mine-filter):not(.friend-filter) {
+  color: #c4ccd7 !important;
+  background: rgba(148,163,184,.12) !important;
+  border-color: rgba(148,163,184,.22) !important;
+}
+
+/* Group switching uses the same quiet square surface as the other rail actions. */
+.redesigned-app.holiday-theme .nav-rail-action.nav-rail-group {
+  color: #d4d9e2 !important;
+  border-color: rgba(191,218,238,.18) !important;
+  background: rgba(255,255,255,.035) !important;
+  box-shadow: inset 0 1px rgba(255,255,255,.025) !important;
+  transform: none;
+  filter: none;
+}
+.redesigned-app.holiday-theme .nav-rail-action.nav-rail-group:hover {
+  color: #f4f5f7 !important;
+  border-color: rgba(220,230,245,.25) !important;
+  background: rgba(255,255,255,.085) !important;
+  box-shadow: 0 5px 18px rgba(0,0,0,.18), inset 0 1px rgba(255,255,255,.06) !important;
+  transform: translateY(-1px);
+  filter: none;
+}
