@@ -14787,3 +14787,336 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     transform:translateY(45%);
   }
 }
+
+/* v79 — winter bauble finish for the three primary navigation surfaces. */
+.redesigned-app.holiday-theme .topbar.brand-only,
+.redesigned-app.holiday-theme .topbar.brand-only:hover {
+  background:
+    radial-gradient(78% 185% at 14% 0%, rgba(177,211,239,.19), transparent 68%),
+    radial-gradient(30% 150% at 88% 0%, rgba(228,194,137,.075), transparent 72%),
+    linear-gradient(112deg, rgba(29,49,64,.80) 0%, rgba(21,38,53,.77) 48%, rgba(11,23,36,.82) 100%) !important;
+  border-bottom: 1px solid rgba(221,194,148,.25) !important;
+  box-shadow:
+    0 9px 28px rgba(0,0,0,.24),
+    inset 0 1px 0 rgba(240,247,255,.12),
+    inset 0 -1px 0 rgba(222,194,145,.08) !important;
+}
+.redesigned-app.holiday-theme .topbar.brand-only::after {
+  left: 22px;
+  right: 72px;
+  height: 15px;
+  opacity: .9;
+  background:
+    radial-gradient(circle at 4% 7px, rgba(216,237,255,.98) 0 1.8px, transparent 3px),
+    radial-gradient(circle at 22% 4px, rgba(245,215,164,.98) 0 1.7px, transparent 3px),
+    radial-gradient(circle at 40% 8px, rgba(216,237,255,.95) 0 1.7px, transparent 3px),
+    radial-gradient(circle at 58% 4px, rgba(245,215,164,.96) 0 1.7px, transparent 3px),
+    radial-gradient(circle at 76% 8px, rgba(216,237,255,.95) 0 1.7px, transparent 3px),
+    radial-gradient(circle at 96% 5px, rgba(245,215,164,.96) 0 1.7px, transparent 3px),
+    linear-gradient(177deg, transparent 0 47%, rgba(212,190,153,.48) 49%, transparent 53%);
+  filter: drop-shadow(0 0 4px rgba(190,220,246,.34));
+  animation: mzs-winter-garland-glimmer 6s ease-in-out infinite alternate;
+}
+.redesigned-app.holiday-theme .brand-wordmark b {
+  color: #f5f0e7;
+  text-shadow: 0 1px 0 rgba(0,0,0,.25), 0 0 18px rgba(180,211,237,.13);
+}
+.redesigned-app.holiday-theme .winter-brand-snow {
+  color: #e8d2a7;
+  text-shadow: 0 0 9px rgba(231,202,151,.42);
+}
+.redesigned-app.holiday-theme .topbar-account {
+  border: 1px solid rgba(231,203,157,.72) !important;
+  background:
+    radial-gradient(ellipse at 31% 18%, rgba(255,255,255,.30), transparent 42%),
+    linear-gradient(145deg, rgba(70,91,108,.96), rgba(26,45,61,.96)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 -4px 8px rgba(3,10,18,.3),
+    0 0 0 2px rgba(226,198,151,.10),
+    0 4px 13px rgba(0,0,0,.28) !important;
+}
+.redesigned-app.holiday-theme .topbar-account::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 50%;
+  width: 9px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(180deg, #f3dfb8, #b78e54);
+  box-shadow: 0 1px 2px rgba(0,0,0,.32);
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .topbar-account::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  left: 7px;
+  width: 42%;
+  height: 24%;
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgba(255,255,255,.43), rgba(255,255,255,.04) 78%, transparent);
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .topbar-account > img,
+.redesigned-app.holiday-theme .topbar-account > svg {
+  position: relative;
+  z-index: 1;
+}
+
+/* The navigation rail becomes a dark evergreen case for individual glass ornaments. */
+.redesigned-app.holiday-theme .nav-rail,
+.redesigned-app.holiday-theme .nav-rail:hover {
+  background:
+    radial-gradient(115% 24% at 50% 0%, rgba(175,211,239,.15), transparent 76%),
+    linear-gradient(180deg, rgba(19,43,51,.93) 0%, rgba(16,34,44,.94) 48%, rgba(11,25,36,.96) 100%) !important;
+  border-right: 1px solid rgba(219,192,145,.23) !important;
+  border-top: 1px solid rgba(219,192,145,.20) !important;
+  box-shadow: 9px 0 28px rgba(0,0,0,.24), inset -1px 0 0 rgba(226,238,249,.045) !important;
+}
+.redesigned-app.holiday-theme .nav-rail::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 18px;
+  right: 0;
+  bottom: 18px;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(229,202,157,.42) 14%, rgba(176,211,238,.28) 52%, rgba(229,202,157,.36) 86%, transparent);
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .nav-rail-action {
+  position: relative;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+  overflow: visible;
+  border: 1px solid rgba(191,218,238,.42) !important;
+  border-radius: 50% !important;
+  color: #e7f0f7;
+  background:
+    radial-gradient(ellipse at 30% 19%, rgba(255,255,255,.30), transparent 38%),
+    radial-gradient(ellipse at 52% 112%, rgba(5,12,20,.62), transparent 70%),
+    linear-gradient(145deg, #496980 0%, #2b4a60 48%, #183246 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 -5px 9px rgba(3,11,19,.34),
+    0 3px 9px rgba(0,0,0,.28) !important;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, filter .18s ease;
+}
+.redesigned-app.holiday-theme .nav-rail-action::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: -3px;
+  left: 50%;
+  width: 9px;
+  height: 6px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(245,222,184,.7);
+  border-radius: 3px 3px 2px 2px;
+  background: linear-gradient(180deg, #f3dfb8, #b88e56);
+  box-shadow: 0 1px 2px rgba(0,0,0,.32);
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .nav-rail-action::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  left: 6px;
+  width: 43%;
+  height: 28%;
+  transform: rotate(-17deg);
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgba(255,255,255,.37), rgba(255,255,255,.04) 78%, transparent);
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .nav-rail-action > svg {
+  position: relative;
+  z-index: 3;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,.34));
+}
+.redesigned-app.holiday-theme .nav-rail-action:hover {
+  color: #fff;
+  border-color: rgba(250,226,183,.8) !important;
+  transform: translateY(-2px) scale(1.035);
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.34),
+    inset 0 -5px 9px rgba(3,11,19,.3),
+    0 0 0 2px rgba(231,204,157,.10),
+    0 6px 15px rgba(0,0,0,.3) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-action.active {
+  color: #fff4dc;
+  border-color: rgba(249,220,167,.92) !important;
+  background:
+    radial-gradient(ellipse at 30% 18%, rgba(255,255,255,.34), transparent 38%),
+    radial-gradient(ellipse at 52% 112%, rgba(5,12,20,.56), transparent 70%),
+    linear-gradient(145deg, #92754e 0%, #5e513f 48%, #293849 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.32),
+    inset 0 -5px 9px rgba(3,11,19,.34),
+    0 0 0 2px rgba(228,198,147,.14),
+    0 0 14px rgba(225,193,137,.16),
+    0 4px 11px rgba(0,0,0,.26) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-action.nav-rail-add,
+.redesigned-app.holiday-theme .nav-rail-action.nav-rail-add:hover {
+  color: #fff8f1;
+  border-color: rgba(249,216,177,.82) !important;
+  background:
+    radial-gradient(ellipse at 30% 18%, rgba(255,255,255,.34), transparent 38%),
+    radial-gradient(ellipse at 52% 112%, rgba(57,5,10,.48), transparent 70%),
+    linear-gradient(145deg, #c96a63 0%, #a84343 49%, #6f2934 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.34),
+    inset 0 -5px 9px rgba(47,4,10,.32),
+    0 0 0 1px rgba(238,204,164,.12),
+    0 4px 13px rgba(0,0,0,.28) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-action.nav-rail-group {
+  border-color: rgba(208,222,183,.62) !important;
+  background:
+    radial-gradient(ellipse at 30% 18%, rgba(255,255,255,.30), transparent 38%),
+    radial-gradient(ellipse at 52% 112%, rgba(3,15,12,.54), transparent 70%),
+    linear-gradient(145deg, #557d70 0%, #315c50 48%, #1d3d3a 100%) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-group-dot {
+  width: 8px;
+  height: 8px;
+  border: 0 !important;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.4px rgba(242,239,225,.88), 0 0 8px var(--group-color) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-section-divider {
+  background: linear-gradient(90deg, transparent, rgba(220,194,151,.36), transparent) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-unread {
+  border: 1px solid rgba(255,229,201,.8);
+  box-shadow: 0 0 9px rgba(219,113,105,.26);
+}
+.redesigned-app.holiday-theme .nav-rail-action:focus-visible {
+  outline: 2px solid rgba(246,220,174,.95);
+  outline-offset: 3px;
+}
+
+/* The place-list header and the two member avatars get the same ornament language. */
+.redesigned-app.holiday-theme .sidebar-head h1 span {
+  color: #f4dfb9 !important;
+  border: 1px solid rgba(234,202,151,.42);
+  border-radius: 999px;
+  background: linear-gradient(145deg, rgba(135,72,65,.82), rgba(76,43,49,.92)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.17), 0 2px 8px rgba(0,0,0,.18);
+}
+.redesigned-app.holiday-theme .pair-panel {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(190,216,237,.23) !important;
+  background:
+    radial-gradient(90% 130% at 8% 0%, rgba(177,212,237,.12), transparent 72%),
+    linear-gradient(135deg, rgba(34,54,68,.76), rgba(21,37,51,.84)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(239,247,255,.09),
+    inset 0 -1px 0 rgba(4,13,22,.28),
+    0 5px 16px rgba(0,0,0,.16) !important;
+}
+.redesigned-app.holiday-theme .pair-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(231,207,166,.4), rgba(196,224,246,.32), transparent);
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .pair-person,
+.redesigned-app.holiday-theme .pair-panel-divider,
+.redesigned-app.holiday-theme .pair-invite-empty {
+  position: relative;
+  z-index: 1;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting) {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid rgba(232,207,161,.92) !important;
+  background: linear-gradient(145deg, #56718a, #263d53) !important;
+  box-shadow:
+    0 0 0 1px rgba(240,223,191,.18),
+    inset 0 1px 0 rgba(255,255,255,.3),
+    0 3px 9px rgba(0,0,0,.3) !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting)::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 50%;
+  width: 8px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(180deg, #f6e5c4, #bd965b);
+  box-shadow: 0 1px 2px rgba(0,0,0,.34);
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting)::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 3px;
+  left: 4px;
+  width: 42%;
+  height: 25%;
+  border-radius: 50%;
+  background: linear-gradient(145deg, rgba(255,255,255,.43), rgba(255,255,255,.04) 78%, transparent);
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting) > img {
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .topbar.brand-only::after {
+    left: 15px;
+    right: 58px;
+    height: 12px;
+  }
+  .redesigned-app.holiday-theme .nav-rail::before {
+    top: 0;
+    right: 14px;
+    bottom: auto;
+    left: 14px;
+    width: auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(229,202,157,.40) 18%, rgba(176,211,238,.32) 50%, rgba(229,202,157,.36) 82%, transparent);
+  }
+  .redesigned-app.holiday-theme .nav-rail-action {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+  .redesigned-app.holiday-theme .nav-rail-action::before {
+    width: 7px;
+    height: 5px;
+  }
+  .redesigned-app.holiday-theme .nav-rail-action::after {
+    top: 3px;
+    left: 5px;
+  }
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting)::before {
+    width: 6px;
+    height: 3px;
+  }
+}
+@keyframes mzs-winter-garland-glimmer {
+  from { opacity: .72; filter: drop-shadow(0 0 2px rgba(190,220,246,.22)); }
+  to { opacity: .98; filter: drop-shadow(0 0 5px rgba(225,204,160,.37)); }
+}
