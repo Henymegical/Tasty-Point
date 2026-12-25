@@ -2321,7 +2321,58 @@ function TasteHeatmap({ ratings = [], comparisonRatings = [], title = 'Карт�
   </section>;
 }
 
-function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visits, ratings, comparisonRatings, showingAll, onClose }) {
+function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], personalUserId = null, title = 'Избранное' }) {
+  const personalMode = personalUserId !== null && personalUserId !== undefined;
+  const scopedFavorites = personalMode ? favorites.filter(item => item.user_id === personalUserId) : favorites;
+  const placeById = new Map(restaurants.map(place => [place.id, place]));
+  const grouped = new Map();
+  scopedFavorites.forEach(favorite => {
+    if (!favorite.restaurant_id || !placeById.has(favorite.restaurant_id)) return;
+    const item = grouped.get(favorite.restaurant_id) || { place: placeById.get(favorite.restaurant_id), users: new Map(), latest: '' };
+    if (favorite.user_id) item.users.set(favorite.user_id, favorite);
+    if (String(favorite.created_at || '') > item.latest) item.latest = String(favorite.created_at || '');
+    grouped.set(favorite.restaurant_id, item);
+  });
+  const items = [...grouped.values()].sort((a, b) =>
+    personalMode ? b.latest.localeCompare(a.latest) : b.users.size - a.users.size || b.latest.localeCompare(a.latest)
+  );
+  return <section className="stats-favorite-section">
+    <div className="stats-favorite-heading">
+      <div><b>{title}</b><small>{personalMode ? 'Маки, которые сохранены в избранном' : 'Места, которые выбирают участники карты'}</small></div>
+      <strong>{items.length}<small>мест</small></strong>
+    </div>
+    {!items.length
+      ? <div className="stats-favorite-empty"><Heart size={17}/><span>{personalMode ? 'Пока нет сохранённых маков.' : 'Пока никто не добавил маки в избранное.'}</span></div>
+      : <div className="stats-favorite-list">
+        {items.slice(0, 8).map(item => {
+          const itemMembers = [...item.users.keys()].map(userId =>
+            members.find(member => member.user_id === userId) || { user_id: userId, display_name: 'Участник' }
+          );
+          const count = item.users.size;
+          const countLabel = count === 1 ? 'участник' : count >= 2 && count <= 4 ? 'участника' : 'участников';
+          return <div className="stats-favorite-row" key={item.place.id}>
+            <span className="stats-favorite-mark"><Heart size={15} fill="currentColor"/></span>
+            <div className="stats-favorite-place">
+              <b>{item.place.custom_name || item.place.name || 'Мак'}</b>
+              <small>{formatLocationLine(item.place) || 'Адрес не указан'}</small>
+            </div>
+            {personalMode
+              ? <span className="stats-favorite-saved">Сохранено</span>
+              : <div className="stats-favorite-users">
+                <span className="stats-favorite-avatars">
+                  {itemMembers.slice(0, 3).map(member => <ProfileAvatar key={member.user_id}
+                    member={member} className="stats-favorite-avatar" fallback="?"/>)}
+                </span>
+                <b>{count} {countLabel}</b>
+              </div>}
+          </div>;
+        })}
+        {items.length > 8 && <div className="stats-favorite-more">И ещё {items.length - 8} {items.length - 8 === 1 ? 'мак' : 'маков'} в избранном</div>}
+      </div>}
+  </section>;
+}
+
+function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visits, ratings, favorites = [], comparisonRatings, showingAll, onClose }) {
   useEffect(()=>{
     const handler=event=>{if(event.key==='Escape'){event.stopPropagation();onClose();}};
     window.addEventListener('keydown',handler);
@@ -2330,6 +2381,7 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
   if(!member) return null;
   const ownVisits=visits.filter(row=>row.user_id===member.user_id);
   const ownRatings=ratings.filter(row=>row.user_id===member.user_id);
+  const ownFavorites=favorites.filter(row=>row.user_id===member.user_id);
   const visited=new Set(ownVisits.map(row=>row.restaurant_id).filter(Boolean)).size;
   const rated=new Set(ownRatings.map(row=>row.restaurant_id).filter(Boolean)).size;
   const average=getGroupRatingSummary(ownRatings).average;
@@ -2367,9 +2419,21 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
             </div>
           </section>
           <div className="stats-personal-kpis">
-            <div className="stats-kpi-primary"><small>Посещено</small><strong><AnimatedNumber value={visited}/></strong><span>из <AnimatedNumber value={totalPlaces}/> маков в списке</span></div>
-            <div><small>Оценено</small><strong><AnimatedNumber value={rated}/></strong><span>маков</span></div>
-            <div><small>Средняя оценка</small><strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}<em>/ 5</em></strong><span>по личным оценкам</span></div>
+            <div className="stats-kpi-primary">
+              <div className="stats-kpi-title"><span className="stats-kpi-icon"><MapPin size={15}/></span><small>Посещено</small></div>
+              <strong><AnimatedNumber value={visited}/></strong>
+              <span className="stats-kpi-caption">из <AnimatedNumber value={totalPlaces}/> маков в списке</span>
+            </div>
+            <div>
+              <div className="stats-kpi-title"><span className="stats-kpi-icon"><Check size={15}/></span><small>Оценено</small></div>
+              <strong><AnimatedNumber value={rated}/></strong>
+              <span className="stats-kpi-caption">маков с оценкой</span>
+            </div>
+            <div>
+              <div className="stats-kpi-title"><span className="stats-kpi-icon"><Star size={15}/></span><small>Средняя оценка</small></div>
+              <strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}<em>/ 5</em></strong>
+              <span className="stats-kpi-caption">по личным оценкам</span>
+            </div>
           </div>
           <PersonalStatsCharts totalPlaces={totalPlaces} visits={ownVisits} ratings={ownRatings}/>
           <TasteHeatmap ratings={ownRatings} comparisonRatings={comparisonRatings} title="Карта вкусов" comparisonLabel="Среднее других"/>
@@ -2377,13 +2441,15 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
             <div className="stats-highlight-card"><span><MapPin size={14}/> Чаще всего посещал(а)</span><b>{topCity}</b><small>Город с наибольшим числом посещений</small></div>
             <div className="stats-highlight-card"><span><Star size={14}/> Самая высокая оценка</span><b>{best?.place?.custom_name||best?.place?.name||'Пока нет'}</b><small>{best?score(best.score)+' / 5':'Появится после первой оценки'}</small></div>
           </div>
+          <StatsFavoritePlaces favorites={ownFavorites} restaurants={restaurants} members={[member]}
+            personalUserId={member.user_id} title="Избранные маки"/>
         </div>
       </div>
     </div>,document.body
   );
 }
 
-function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,visits,ratings}) {
+function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,visits,ratings,favorites=[],members=[]}) {
   const visitedCount=new Set(visits.map(row=>row.restaurant_id).filter(Boolean)).size;
   const totalVisitCount=visits.reduce((sum,row)=>sum+getVisitCount(row),0);
   const ratedCount=new Set(ratings.map(row=>row.restaurant_id).filter(Boolean)).size;
@@ -2438,6 +2504,8 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
       </div>
     </div>
     <TasteHeatmap ratings={ratings} title="Карта вкусов группы" comparisonLabel=""/>
+    <StatsFavoritePlaces favorites={favorites} restaurants={restaurants} members={members}
+      title={showingAll ? 'Избранное во всех группах' : 'Избранное участников'}/>
     <div className="stats-aggregate-card stats-aggregate-top-places">
       <div className="stats-aggregate-card-head"><b>Лучшие по общей оценке</b><small>Среднее из оценок участников</small></div>
       {topPlaces.length?topPlaces.map((item,index)=><div className="stats-top-place-row" key={item.place.id}>
@@ -2448,7 +2516,7 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
   </section>;
 }
 
-function StatsParticipants({members,visits,ratings,currentUserId,showingAll,onSelect}) {
+function StatsParticipants({members,visits,ratings,favorites=[],currentUserId,showingAll,onSelect}) {
   return <section className="stats-participants">
     <div className="stats-participants-heading">
       <div><h3>{showingAll?'Участники всех групп':'Участники группы'}</h3>
@@ -2459,6 +2527,7 @@ function StatsParticipants({members,visits,ratings,currentUserId,showingAll,onSe
       {members.map(member=>{
         const ownVisits=visits.filter(row=>row.user_id===member.user_id);
         const ownRatings=ratings.filter(row=>row.user_id===member.user_id);
+        const favoriteCount=new Set(favorites.filter(row=>row.user_id===member.user_id).map(row=>row.restaurant_id).filter(Boolean)).size;
         const visitCount=new Set(ownVisits.map(row=>row.restaurant_id).filter(Boolean)).size;
         const average=getGroupRatingSummary(ownRatings).average;
         const groupCount=Array.isArray(member.groupIds)?member.groupIds.length:1;
@@ -2466,7 +2535,7 @@ function StatsParticipants({members,visits,ratings,currentUserId,showingAll,onSe
         return <button type="button" className="stats-participant-card" key={member.user_id} onClick={()=>onSelect(member.user_id)}>
           <span className="stats-participant-avatar"><ProfileAvatar member={member} className="stats-avatar-image" role={isMe?'mine':'friend'} fallback="?"/></span>
           <span className="stats-participant-info"><b>{isMe?'Ты':(member.display_name||'Участник')}</b>
-            <small><AnimatedNumber value={visitCount}/> посещено · <AnimatedNumber value={ownRatings.length}/> оценок</small>
+            <small><AnimatedNumber value={visitCount}/> посещено · <AnimatedNumber value={ownRatings.length}/> оценок · <AnimatedNumber value={favoriteCount}/> в избранном</small>
             {showingAll&&<em>{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</em>}</span>
           <strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}<small>/5</small></strong><ChevronRight size={15}/>
         </button>;
@@ -2476,15 +2545,16 @@ function StatsParticipants({members,visits,ratings,currentUserId,showingAll,onSe
   </section>;
 }
 
-function InsightsModal({initialTab,collection,restaurants,visits,ratings,members,currentUserId,events,activityReady,allGroupInsights,allGroupInsightsLoading,groupsCount=1,onLoadAllGroupInsights,onClose}) {
+function InsightsModal({initialTab,collection,restaurants,visits,ratings,favorites=[],members,currentUserId,events,activityReady,allGroupInsights,allGroupInsightsLoading,groupsCount=1,onLoadAllGroupInsights,onClose}) {
   const tab=initialTab==='activity'?'activity':'stats';
   const [scope,setScope]=useState('group');
   const [selectedStatsUserId,setSelectedStatsUserId]=useState(null);
   const showingAll=scope==='all';
-  const data=showingAll&&allGroupInsights?allGroupInsights:{restaurants,visits,ratings,members,events,collectionNames:{}};
+  const data=showingAll&&allGroupInsights?allGroupInsights:{restaurants,visits,ratings,favorites,members,events,collectionNames:{}};
   const viewRestaurants=data.restaurants||[];
   const viewVisits=data.visits||[];
   const viewRatings=data.ratings||[];
+  const viewFavorites=data.favorites||[];
   const viewMembers=data.members||[];
   const viewEvents=data.events||[];
   const selectedMember=viewMembers.find(member=>member.user_id===selectedStatsUserId)||null;
@@ -2500,9 +2570,10 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,members
       ?<div className="insight-empty"><LoaderCircle size={20} className="spin"/><b>Собираю общую статистику…</b></div>
       :tab==='stats'?<div className="insights-content stats-dashboard stats-rebuilt-dashboard">
         <StatsAggregateDashboard showingAll={showingAll} collection={collection} groupsCount={groupsCount}
-          restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings}/>
+          restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings}
+          favorites={viewFavorites} members={viewMembers}/>
         <StatsParticipants members={viewMembers} visits={viewVisits} ratings={viewRatings}
-          currentUserId={currentUserId} showingAll={showingAll} onSelect={setSelectedStatsUserId}/>
+          favorites={viewFavorites} currentUserId={currentUserId} showingAll={showingAll} onSelect={setSelectedStatsUserId}/>
       </div>:<div className="insights-content activity-content">
         {!activityReady?<div className="insight-empty"><Activity size={22}/><b>История пока не подключена</b>
           <p>Чтобы сохранять события, один раз выполни файл <code>supabase/migrate-v12.sql</code> в SQL Editor Supabase. Существующие посещения и оценки сохранятся.</p>
@@ -2527,7 +2598,7 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,members
       </div>}
     {tab==='stats'&&selectedMember&&<PersonalStatsPopup member={{...selectedMember,currentUserId}}
       scopeName={collection?.name||'Эта группа'} showingAll={showingAll} totalPlaces={viewRestaurants.length}
-      restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings}
+      restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings} favorites={viewFavorites}
       comparisonRatings={viewRatings.filter(rating=>rating.user_id!==selectedMember.user_id)}
       onClose={()=>setSelectedStatsUserId(null)}/>}
   </Modal>;
@@ -2593,6 +2664,7 @@ function App() {
   const [needsGroup, setNeedsGroup] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+  const [historyVisiblePlaceIds, setHistoryVisiblePlaceIds] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
 
   const [showAdd, setShowAdd] = useState(false);
@@ -2614,6 +2686,9 @@ function App() {
 
   const selectPlace = useCallback(id => {
     setSelectedId(id);
+  }, []);
+  const handleHistoryVisiblePlacesChange = useCallback(ids => {
+    setHistoryVisiblePlaceIds(ids ? new Set(ids) : null);
   }, []);
 
   const closeSelectedPlace = useCallback(() => {
@@ -2969,7 +3044,7 @@ function App() {
 
   const applyDemo = useCallback((next) => {
     setDemoState(next); saveDemoState(next);
-    setRestaurants(next.restaurants || []); setVisits(next.visits || []); setRatings(next.ratings || []); setActivityEvents(next.activityEvents || []); setRatingSchemaReady(true); setMembers((next.members || []).map(member => ({ ...member, color_hex: member.color_hex || getMemberColor(member.user_id) }))); setCollection(next.collection || null);
+    setRestaurants(next.restaurants || []); setVisits(next.visits || []); setRatings(next.ratings || []); setPlaceFavorites(next.placeFavorites || []); setActivityEvents(next.activityEvents || []); setRatingSchemaReady(true); setMembers((next.members || []).map(member => ({ ...member, color_hex: member.color_hex || getMemberColor(member.user_id) }))); setCollection(next.collection || null);
     setCurrentUser({ id: 'demo-me', email: 'demo@our-macs.local' }); setIsDemo(true); setNeedsGroup(false); setBooting(false);
   }, []);
 
@@ -3359,6 +3434,7 @@ function App() {
           if (payload.eventType === 'DELETE') return old.filter(item => !key(item));
           return [...old.filter(item => !key(item)), row];
         });
+        setAllGroupInsights(null);
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -3381,7 +3457,7 @@ function App() {
 
   const loadAllGroupInsights = useCallback(async () => {
     if (isDemo) {
-      setAllGroupInsights({ restaurants, visits, ratings, members, events: activityEvents, collectionNames: {} });
+      setAllGroupInsights({ restaurants, visits, ratings, favorites: placeFavorites, members, events: activityEvents, collectionNames: {} });
       return;
     }
     const groupIds = [...new Set((availableGroups || []).map(group => group.id).filter(Boolean))];
@@ -3416,18 +3492,25 @@ function App() {
       const userIds = [...memberById.keys()];
       let allVisits = [];
       let allRatings = [];
+      let allFavorites = [];
       if (placeIds.length && userIds.length) {
-        const [visitResult, ratingResult] = await Promise.all([
+        const [visitResult, ratingResult, favoriteResult] = await Promise.all([
           supabase.from('place_visits').select('*').in('restaurant_id', placeIds).in('user_id', userIds),
-          supabase.from('place_ratings').select('*').in('restaurant_id', placeIds).in('user_id', userIds)
+          supabase.from('place_ratings').select('*').in('restaurant_id', placeIds).in('user_id', userIds),
+          supabase.from('place_favorites').select('*').in('restaurant_id', placeIds).in('user_id', userIds)
         ]);
         if (visitResult.error) throw visitResult.error;
         if (ratingResult.error && !/place_ratings|schema cache|does not exist/i.test(ratingResult.error.message || '')) throw ratingResult.error;
+        if (favoriteResult.error) {
+          const missingFavoritesTable = favoriteResult.error.code === 'PGRST205'
+            || /place_favorites|schema cache|does not exist|relation/i.test(favoriteResult.error.message || '');
+          if (!missingFavoritesTable) throw favoriteResult.error;
+        } else allFavorites = favoriteResult.data || [];
         allVisits = visitResult.data || [];
         allRatings = ratingResult.data || [];
       }
       setAllGroupInsights({
-        restaurants: [...restaurantsById.values()], visits: allVisits, ratings: allRatings,
+        restaurants: [...restaurantsById.values()], visits: allVisits, ratings: allRatings, favorites: allFavorites,
         members: [...memberById.values()].map(member => ({
           ...member,
           ...(directoryById.get(member.user_id) || {}),
@@ -3437,7 +3520,7 @@ function App() {
       });
     } catch (error) { notify(error.message || 'Не удалось собрать статистику всех групп'); }
     finally { setAllGroupInsightsLoading(false); }
-  }, [isDemo, availableGroups, restaurants, visits, ratings, members, activityEvents, profileDirectoryMembers, notify]);
+  }, [isDemo, availableGroups, restaurants, visits, ratings, members, activityEvents, profileDirectoryMembers, placeFavorites, notify]);
 
   // Preload aggregate data as soon as the statistics/history modal opens.
   // This keeps the "Все группы" switch responsive rather than starting its query on click.
@@ -5134,23 +5217,31 @@ function App() {
     const userId = activeUser?.id;
     if (!userId || !place?.id) return false;
     if (!isDemo && !favoriteSchemaReady) {
-      notify('Чтобы использовать избранное, выполни supabase/migrate-v28.sql в Supabase SQL Editor.');
+      notify('Чтобы использовать избранное, выполни supabase/migrate-v28.sql в SQL Editor Supabase.');
       return false;
     }
 
-    const wasFavorite = placeFavorites.some(item =>
-      item.restaurant_id === place.id && item.user_id === userId);
+    const previousFavorite = placeFavorites.find(item =>
+      item.restaurant_id === place.id && item.user_id === userId) || null;
+    const wasFavorite = Boolean(previousFavorite);
     const nextFavorite = !wasFavorite;
-    const favoriteRow = {
-      restaurant_id: place.id,
-      user_id: userId,
-      created_at: new Date().toISOString()
-    };
-    setPlaceFavorites(old => nextFavorite
-      ? [...old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), favoriteRow]
-      : old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)));
+    const favoriteRow = { restaurant_id: place.id, user_id: userId, created_at: new Date().toISOString() };
+    const nextFavorites = nextFavorite
+      ? [...placeFavorites.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), favoriteRow]
+      : placeFavorites.filter(item => !(item.restaurant_id === place.id && item.user_id === userId));
+    const groupIds = [...new Set([collection?.id, ...(availableGroups || []).map(group => group.id)].filter(Boolean))];
 
-    if (isDemo) return true;
+    setPlaceFavorites(nextFavorites);
+    setAllGroupInsights(null);
+
+    if (isDemo) {
+      const nextDemoState = { ...demoState, placeFavorites: nextFavorites };
+      setDemoState(nextDemoState);
+      saveDemoState(nextDemoState);
+      await logActivity(groupIds, nextFavorite ? 'favorite_added' : 'favorite_removed', place, { favorite: nextFavorite });
+      return true;
+    }
+
     try {
       if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
         await enqueueMapChange({
@@ -5161,7 +5252,10 @@ function App() {
             restaurantId: place.id,
             restaurantSource: place.source,
             restaurantSourceId: place.source_id,
-            favorite: nextFavorite
+            favorite: nextFavorite,
+            groupIds,
+            placeName: place.custom_name || place.name || 'Мак',
+            locationSnapshot: formatLocationLine(place)
           }
         });
         setPendingSyncCount(await getPendingMapChangeCount(userId));
@@ -5178,10 +5272,11 @@ function App() {
           .eq('restaurant_id', place.id).eq('user_id', userId);
         if (error) throw error;
       }
+      await logActivity(groupIds, nextFavorite ? 'favorite_added' : 'favorite_removed', place, { favorite: nextFavorite });
       return true;
     } catch (error) {
       setPlaceFavorites(old => wasFavorite
-        ? [...old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), favoriteRow]
+        ? [...old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), previousFavorite]
         : old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)));
       if (/place_favorites|schema cache|does not exist/i.test(error?.message || '')) {
         setFavoriteSchemaReady(false);
@@ -5189,7 +5284,8 @@ function App() {
       } else notify(error?.message || 'Не удалось изменить избранное');
       return false;
     }
-  }, [activeUser?.id, isDemo, favoriteSchemaReady, placeFavorites, isOnline, collection?.id, notify]);
+  }, [activeUser?.id, isDemo, favoriteSchemaReady, placeFavorites, isOnline, collection?.id,
+    availableGroups, demoState, logActivity, notify]);
 
   const handleCopyInvite = useCallback(async () => {
     try { await navigator.clipboard.writeText(collection?.invite_code || ''); notify('Код приглашения скопирован'); }
@@ -5233,6 +5329,11 @@ function App() {
       return (b.created_at || '').localeCompare(a.created_at || '');
     });
   }, [restaurants, visits, ratings, members, search, filter, ratingFilter, activeUser?.id]);
+
+  const historyFilteredRestaurants = useMemo(() => historyVisiblePlaceIds
+    ? filteredRestaurants.filter(place => historyVisiblePlaceIds.has(place.id))
+    : filteredRestaurants,
+  [filteredRestaurants, historyVisiblePlaceIds]);
   const selectedPlace = restaurants.find(place => place.id === selectedId) || null;
 
 useEffect(() => {
@@ -5444,30 +5545,31 @@ useEffect(() => {
 
         <div className="search-box"><Search size={16} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Поиск по адресу…" /><button type="button" onClick={() => setSearch('')} aria-label="Очистить поиск" style={{display: search ? 'grid' : 'none'}}>×</button></div>
 
-        <div className="list-label"><span>РЕСТОРАНЫ</span><span>{filteredRestaurants.length}</span></div>
+        <div className="list-label"><span>РЕСТОРАНЫ</span><span>{historyFilteredRestaurants.length}</span></div>
         <div className="restaurant-list">
-          {filteredRestaurants.length ? filteredRestaurants.map(place =>
+          {historyFilteredRestaurants.length ? historyFilteredRestaurants.map(place =>
             <RestaurantRow key={place.id} place={place} visits={visits} ratings={ratings}
               currentUserId={activeUser?.id} friendUserId={friendMember?.user_id} ratingMode={filter === 'unvisited' ? 'all' : filter} active={place.id === selectedId}
               onClick={() => { selectPlace(place.id); setShowMobilePlaces(false); }} />
           ) : <div className="empty-list">
             <div className="empty-list-icon"><MapPin size={20} /></div>
-            <b>{restaurants.length ? 'Ничего не найдено' : 'Здесь пока пусто'}</b>
-            <p>{restaurants.length ? 'Попробуй другой фильтр или адрес.' : 'Добавь первый ресторан — и он появится на общей карте.'}</p>
+            <b>{historyVisiblePlaceIds?.size === 0 ? 'На эту дату пока нет маков' : restaurants.length ? 'Ничего не найдено' : 'Здесь пока пусто'}</b>
+            <p>{historyVisiblePlaceIds?.size === 0 ? 'Перемотай историю вперёд, чтобы увидеть следующие посещения.' : restaurants.length ? 'Попробуй другой фильтр или адрес.' : 'Добавь первый ресторан — и он появится на общей карте.'}</p>
             {!restaurants.length && <button className="button primary compact" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={14} /> Добавить мак</button>}
           </div>}
         </div>
       </aside>
       <section className="workspace">
         <div className={cx('map-view', selectedPlace && !pickMode && 'has-selected-place')} style={{ '--detail-ui-height': `${detailPanelHeight}px` }}>
-          {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}
+          {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{historyFilteredRestaurants.length}</span></button>}
           <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings}
             members={members} favorites={placeFavorites}
             currentUserId={activeUser?.id} collectionId={collection?.id} selectedId={selectedId} onSelect={selectPlace}
             pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)}
             isOffline={!isOnline} pendingSyncCount={pendingSyncCount} offlineSyncStatus={offlineSyncStatus}
             onSyncNow={handleSyncNow}
-            currentUserColor={currentUserColor} groupColor={collectionColor} toolsContainer={mapToolsSlot} activeFilter={filter} />
+            currentUserColor={currentUserColor} groupColor={collectionColor} toolsContainer={mapToolsSlot} activeFilter={filter}
+            onHistoryVisiblePlacesChange={handleHistoryVisiblePlacesChange} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
@@ -5514,7 +5616,7 @@ useEffect(() => {
     {showShare && <ShareModal collection={collection} members={members} isDemo={isDemo}
       onClose={() => setShowShare(false)} onCopy={handleCopyInvite} />}
     {showInsights && <InsightsModal initialTab={insightsTab} collection={collection} restaurants={restaurants}
-      visits={visits} ratings={ratings} members={members} currentUserId={activeUser?.id}
+      visits={visits} ratings={ratings} favorites={placeFavorites} members={members} currentUserId={activeUser?.id}
       events={activityEvents} activityReady={activitySchemaReady}
       allGroupInsights={allGroupInsights} allGroupInsightsLoading={allGroupInsightsLoading}
       groupsCount={availableGroups.length || 1}

@@ -10516,3 +10516,107 @@ body { color-scheme: dark; background: #0b0d12; }
   .unvisit-place-confirm { align-items:flex-start; flex-direction:column; }
   .unvisit-place-confirm-actions { width:100%; justify-content:flex-end; }
 }
+
+
+/* v64 — polished personal statistics, favorites and the map history timeline. */
+.stats-personal-popup .stats-personal-kpis > div {
+  min-height:116px; padding:13px 14px 12px; gap:9px;
+  border:1px solid rgba(218,228,242,.11); border-radius:15px;
+  background:linear-gradient(145deg,rgba(255,255,255,.052),rgba(255,255,255,.014));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035); font-family:inherit;
+}
+.stats-personal-popup .stats-personal-kpis .stats-kpi-primary {
+  border-color:rgba(230,135,121,.30);
+  background:linear-gradient(145deg,rgba(190,104,96,.18),rgba(24,30,40,.96));
+}
+.stats-personal-popup .stats-kpi-title { display:flex; align-items:center; gap:8px; min-width:0; }
+.stats-personal-popup .stats-kpi-icon {
+  display:grid; place-items:center; width:27px; height:27px; flex:0 0 27px;
+  border:1px solid rgba(255,255,255,.09); border-radius:9px;
+  color:#c8aaa5; background:rgba(255,255,255,.045);
+}
+.stats-personal-popup .stats-kpi-primary .stats-kpi-icon {
+  border-color:rgba(230,135,121,.22); color:#f0a096; background:rgba(230,110,96,.11);
+}
+.stats-personal-popup .stats-personal-kpis .stats-kpi-title small {
+  color:#c1cad6; font-size:12px; font-weight:700; letter-spacing:0;
+}
+.stats-personal-popup .stats-personal-kpis strong {
+  color:#f2f3f5; font-family:inherit; font-size:32px; font-weight:760;
+  letter-spacing:-.045em; line-height:1.04;
+}
+.stats-personal-popup .stats-personal-kpis .stats-kpi-primary strong { color:#f0a096; }
+.stats-personal-popup .stats-personal-kpis strong em { color:#aab4c2; font-size:12px; }
+.stats-personal-popup .stats-personal-kpis .stats-kpi-caption { color:#aab5c4; font-size:11px; line-height:1.35; }
+.stats-personal-popup .stats-profile-identity > b { font-size:14px; }
+.stats-personal-popup .stats-profile-status { font-size:11px; }
+.stats-personal-popup .stats-chart-heading b,
+.stats-personal-popup .stats-taste-heatmap-head b { font-size:13px; }
+.stats-personal-popup .stats-chart-heading small,
+.stats-personal-popup .stats-taste-heatmap-head small { font-size:10px; }
+.stats-personal-popup .stats-progress-layout > div span { font-size:10px; }
+.stats-personal-popup .stats-month-column > span,
+.stats-personal-popup .stats-month-column > small { font-size:10px; }
+.stats-personal-popup .stats-highlight-card > span { font-size:11px; }
+.stats-personal-popup .stats-highlight-card > b { font-size:14px; }
+.stats-personal-popup .stats-highlight-card > small { font-size:10px; }
+
+.stats-favorite-section {
+  display:grid; gap:10px; min-width:0; padding:14px;
+  border:1px solid rgba(218,228,242,.10); border-radius:15px;
+  background:linear-gradient(145deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+}
+.stats-favorite-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.stats-favorite-heading > div { display:grid; gap:3px; min-width:0; }
+.stats-favorite-heading > div b { color:#eff2f6; font-size:14px; font-weight:780; }
+.stats-favorite-heading > div small { color:#98a4b4; font-size:10px; line-height:1.4; }
+.stats-favorite-heading > strong {
+  display:flex; align-items:baseline; gap:5px; color:#f0a096;
+  font-size:22px; font-weight:780; font-variant-numeric:tabular-nums;
+}
+.stats-favorite-heading > strong small { color:#9ba6b5; font-size:10px; font-weight:600; }
+.stats-favorite-list { display:grid; gap:6px; }
+.stats-favorite-row {
+  display:flex; align-items:center; gap:10px; min-width:0; padding:9px 10px;
+  border:1px solid rgba(255,255,255,.055); border-radius:11px; background:rgba(255,255,255,.022);
+}
+.stats-favorite-mark {
+  display:grid; place-items:center; width:30px; height:30px; flex:0 0 30px;
+  border:1px solid rgba(230,135,121,.18); border-radius:9px;
+  color:#e4a097; background:rgba(230,110,96,.085);
+}
+.stats-favorite-place { display:grid; gap:3px; min-width:0; flex:1 1 auto; }
+.stats-favorite-place b { overflow:hidden; color:#e9edf3; font-size:12px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+.stats-favorite-place small { overflow:hidden; color:#919dad; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.stats-favorite-saved { flex:0 0 auto; color:#d5a39a; font-size:10px; font-weight:700; }
+.stats-favorite-users { display:grid; justify-items:end; gap:3px; flex:0 0 auto; }
+.stats-favorite-users > b { color:#b5bfcc; font-size:9px; font-weight:650; }
+.stats-favorite-avatars { display:flex; align-items:center; padding-left:5px; }
+.stats-favorite-avatar {
+  width:21px !important; height:21px !important; min-width:21px !important; min-height:21px !important;
+  margin-left:-5px; border-width:1.5px !important; font-size:8px !important;
+}
+.stats-favorite-more { padding:3px 2px 0; color:#98a4b4; font-size:10px; }
+.stats-favorite-empty {
+  display:flex; align-items:center; gap:9px; min-height:55px; padding:10px;
+  border:1px dashed rgba(255,255,255,.10); border-radius:11px; color:#9ba7b6; font-size:11px;
+}
+.stats-favorite-empty svg { color:#c38d86; flex:0 0 auto; }
+
+/* Same translucent gradient as the OSM "Добавить мак" picker. */
+.redesigned-app .mzs-map-timeline {
+  border:1px solid rgba(213,226,246,.17);
+  border-radius:16px;
+  background:linear-gradient(135deg,rgba(29,35,47,.90),rgba(10,14,22,.92));
+  box-shadow:0 18px 52px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.09);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+@media (max-width:760px) {
+  .stats-personal-popup .stats-personal-kpis > div { min-height:105px; padding:10px; }
+  .stats-personal-popup .stats-personal-kpis strong { font-size:26px; }
+  .stats-personal-popup .stats-personal-kpis .stats-kpi-title small { font-size:10px; }
+  .stats-personal-popup .stats-kpi-icon { width:23px; height:23px; flex-basis:23px; }
+  .stats-favorite-section { padding:11px; }
+  .stats-favorite-place b { font-size:11px; }
+}
