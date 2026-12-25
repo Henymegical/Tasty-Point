@@ -14007,3 +14007,32 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   .chat-mini-profile-identity > .chat-mini-profile-identity-copy { gap:6px !important; }
 }
 
+/* Shared scroll treatment: activity and statistics use the same slim track as the restaurant list. */
+.redesigned-app .insights-modal .activity-content,
+.redesigned-app .insights-modal .stats-rebuilt-dashboard,
+.redesigned-app .stats-personal-popup .stats-popup-scroll {
+  scrollbar-width:thin !important;
+  scrollbar-color:rgba(143,157,178,.30) transparent !important;
+}
+.redesigned-app .insights-modal .activity-content::-webkit-scrollbar,
+.redesigned-app .insights-modal .stats-rebuilt-dashboard::-webkit-scrollbar,
+.redesigned-app .stats-personal-popup .stats-popup-scroll::-webkit-scrollbar {
+  width:4px;
+}
+.redesigned-app .insights-modal .activity-content::-webkit-scrollbar-track,
+.redesigned-app .insights-modal .stats-rebuilt-dashboard::-webkit-scrollbar-track,
+.redesigned-app .stats-personal-popup .stats-popup-scroll::-webkit-scrollbar-track {
+  background:transparent;
+}
+.redesigned-app .insights-modal .activity-content::-webkit-scrollbar-thumb,
+.redesigned-app .insights-modal .stats-rebuilt-dashboard::-webkit-scrollbar-thumb,
+.redesigned-app .stats-personal-popup .stats-popup-scroll::-webkit-scrollbar-thumb {
+  border-radius:99px;
+  background:rgba(143,157,178,.26);
+}
+.redesigned-app .insights-modal .activity-content::-webkit-scrollbar-thumb:hover,
+.redesigned-app .insights-modal .stats-rebuilt-dashboard::-webkit-scrollbar-thumb:hover,
+.redesigned-app .stats-personal-popup .stats-popup-scroll::-webkit-scrollbar-thumb:hover {
+  background:rgba(160,174,195,.38);
+}
+
