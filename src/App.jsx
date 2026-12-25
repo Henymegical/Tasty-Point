@@ -6529,7 +6529,7 @@ useEffect(() => {
     /type=recovery/i.test(window.location.hash)
   );
   if (booting) return <div className="loading-screen redesigned-app">
-    <div className="loading-mark brand-mark"><FriesMark small /></div>
+    <div className="loading-mark brand-mark"><img className="loading-text-logo" src="/text.webp?v=1" alt="" width="40" height="40" decoding="async" fetchPriority="high" /></div>
     <div className="loading-copy">
       <b>МАКА ЗА СТРОЧЕСТВО</b>
       <span>ЗАГРУЗКА КАРТЫ</span>

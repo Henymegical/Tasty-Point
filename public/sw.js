@@ -1,9 +1,9 @@
-const CACHE_NAME = 'our-macs-shell-v27';
+const CACHE_NAME = 'our-macs-shell-v28';
 const MAP_CACHE_NAME = 'our-macs-map-tiles-v1';
 const IMAGE_CACHE_NAME = 'our-macs-place-images-v1';
 const MAX_MAP_CACHE_ITEMS = 480;
 const MAX_IMAGE_CACHE_ITEMS = 60;
-const APP_SHELL = ['/', '/index.html', '/icon.png?v=20', '/icon.png?v=20', '/manifest.webmanifest'];
+const APP_SHELL = ['/', '/index.html', '/icon.png?v=20', '/text.webp?v=1', '/manifest.webmanifest'];
 
 async function putWithLimit(cacheName, request, response, maxItems) {
   const cache = await caches.open(cacheName);
