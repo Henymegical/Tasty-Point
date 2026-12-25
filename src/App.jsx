@@ -2864,6 +2864,10 @@ function App() {
 
   useEffect(() => {
     if (isDemo || !currentUser?.id || !collection?.id) return;
+    // Do not copy a previous account's in-memory map into another account's
+    // offline snapshot while auth/group state is still switching.
+    if (session?.user?.id !== currentUser.id
+      || !members.some(member => member.user_id === currentUser.id)) return;
     const snapshot = {
       collection,
       availableGroups,
@@ -2881,8 +2885,10 @@ function App() {
       activitySchemaReady,
       savedAt: Date.now()
     };
-    void saveMapSnapshot(currentUser.id, collection.id, snapshot).catch(() => {});
-  }, [isDemo, currentUser?.id, collection?.id, availableGroups, members, restaurants, visits, ratings, placeFavorites, placeCardImages, activityEvents, favoriteSchemaReady, placeCardImagesSchemaReady, ratingSchemaReady, saveSchemaReady, activitySchemaReady]);
+    void saveMapSnapshot(currentUser.id, collection.id, snapshot).catch(error => {
+      console.warn('[МЗС offline] Не удалось сохранить снимок карты:', error);
+    });
+  }, [isDemo, currentUser?.id, session?.user?.id, collection?.id, availableGroups, members, restaurants, visits, ratings, placeFavorites, placeCardImages, activityEvents, favoriteSchemaReady, placeCardImagesSchemaReady, ratingSchemaReady, saveSchemaReady, activitySchemaReady]);
 
   const canSeeAdminPanel = isAdmin || (!isDemo && ADMIN_PANEL_UI_USER_IDS.has(currentUser?.id));
 
@@ -5097,8 +5103,32 @@ function App() {
     const myVisit = visits.some(item => item.restaurant_id === place.id && item.user_id === activeUser.id);
     if (!myVisit) return true;
     if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
-      notify('Чтобы снять посещение и удалить фото, подключись к интернету.');
-      return false;
+      if (!currentUser?.id || !collection?.id) {
+        notify('Для офлайн-снятия посещения сначала открой группу при подключении к интернету.');
+        return false;
+      }
+      try {
+        await enqueueMapChange({
+          userId: currentUser.id,
+          collectionId: collection.id,
+          type: 'impression-remove',
+          payload: {
+            restaurantId: place.id,
+            restaurantSource: place.source,
+            restaurantSourceId: place.source_id
+          }
+        });
+        setVisits(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        setRatings(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+        setOfflineSyncStatus('pending');
+        notify('Посещение и личные впечатления будут удалены после восстановления сети. Мак останется в списке.');
+        return true;
+      } catch (error) {
+        notify(error?.message || 'Не удалось сохранить удаление посещения офлайн.');
+        return false;
+      }
     }
 
     setBusy(true);
