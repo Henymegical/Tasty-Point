@@ -15821,3 +15821,95 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   box-shadow: inset 0 1px rgba(255,255,255,.09), 0 3px 12px rgba(0,0,0,.16) !important;
   filter: brightness(1.035);
 }
+
+
+/* v84 — handwritten winter wordmark, curved garland and thread-only ornaments. */
+.redesigned-app.holiday-theme .brand-wordmark b {
+  font-family: 'Caveat', cursive !important;
+  font-size: 27px !important;
+  font-weight: 700 !important;
+  letter-spacing: .015em !important;
+  line-height: .95 !important;
+  color: #fbf1f1 !important;
+  text-shadow: 0 1px 0 rgba(0,0,0,.25), 0 0 18px rgba(224,159,171,.16) !important;
+}
+
+/* One flowing, gently sagging wire with small pearl and rose lights. */
+.redesigned-app.holiday-theme .topbar.brand-only::after {
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 18px !important;
+  opacity: .96 !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 24' preserveAspectRatio='none'%3E%3Cpath d='M0 3 C115 3 135 18 255 15 S390 1 510 4 S650 19 770 16 S915 1 1030 4 S1170 19 1290 16 S1390 2 1440 3' fill='none' stroke='%23d997a7' stroke-opacity='.82' stroke-width='1.4' stroke-linecap='round'/%3E%3Cg fill='%23f3dce2'%3E%3Ccircle cx='125' cy='7' r='2'/%3E%3Ccircle cx='390' cy='7' r='1.9'/%3E%3Ccircle cx='650' cy='13' r='2'/%3E%3Ccircle cx='915' cy='8' r='1.9'/%3E%3Ccircle cx='1170' cy='13' r='2'/%3E%3Ccircle cx='1400' cy='5' r='1.9'/%3E%3C/g%3E%3Cg fill='%23c9dff2'%3E%3Ccircle cx='255' cy='15' r='1.9'/%3E%3Ccircle cx='510' cy='4' r='1.8'/%3E%3Ccircle cx='770' cy='16' r='1.9'/%3E%3Ccircle cx='1030' cy='4' r='1.8'/%3E%3Ccircle cx='1290' cy='16' r='1.9'/%3E%3C/g%3E%3C/svg%3E") center top / 100% 100% no-repeat !important;
+  filter: drop-shadow(0 0 4px rgba(214,132,152,.24)) !important;
+  animation: none !important;
+}
+
+.redesigned-app.holiday-theme .topbar-account,
+.redesigned-app.holiday-theme .topbar-account:hover {
+  transform: translateY(-50%) scale(1) !important;
+  transition: rotate .24s ease, filter .18s ease !important;
+}
+
+.redesigned-app.holiday-theme .topbar-account:hover {
+  animation: mzs-winter-account-hover .58s cubic-bezier(.2,.75,.25,1) 1 both !important;
+  filter: none !important;
+}
+
+/* The hover gives the bauble one decisive swing, then leaves it at a slight angle. */
+@keyframes mzs-winter-account-hover {
+  0% { rotate: 0deg; }
+  38% { rotate: 14deg; }
+  70% { rotate: 8deg; }
+  100% { rotate: 11deg; }
+}
+
+/* The suspension is a single strand in exactly the same profile color as the rim. */
+.redesigned-app.holiday-theme .topbar-account::before {
+  top: var(--winter-account-pivot) !important;
+  left: 50% !important;
+  width: 1px !important;
+  height: calc(0px - var(--winter-account-pivot) + 1px) !important;
+  transform: translateX(-50%) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--member-mine) !important;
+  box-shadow: none !important;
+}
+
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
+  width: 1px !important;
+  height: calc(var(--ornament-drop) + 1px) !important;
+  background: var(--ornament-color, var(--member-mine)) !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .brand-wordmark b {
+    font-size: 23px !important;
+    letter-spacing: .01em !important;
+  }
+  .redesigned-app.holiday-theme .topbar.brand-only::after {
+    height: 16px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .redesigned-app.holiday-theme .topbar-account:hover {
+    animation: none !important;
+    rotate: 0deg !important;
+  }
+}
+
+/* No account-avatar enlargement on hover in either theme. */
+.redesigned-app .topbar-account,
+.redesigned-app .topbar-account:hover {
+  transition: transform .16s ease, background-color .16s ease, border-color .16s ease, color .16s ease !important;
+}
+.redesigned-app .topbar-account:hover {
+  transform: translateY(-50%) scale(1) !important;
+  filter: none !important;
+}
