@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AttributionControl, Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Compass, Heart, Flame, Shuffle, History, X } from 'lucide-react';
+import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Compass, Flame, Shuffle, History, X } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 setWorkerUrl(workerUrl);
@@ -242,7 +242,7 @@ export default function MapView({
   restaurants, visibleRestaurants, visits, ratings, members, favorites = [], currentUserId, collectionId,
   selectedId, onSelect,
   pickMode, onPick, onAddPlace, adminMode = false, onExitAdminMap,
-  isOffline = false, pendingSyncCount = 0, offlineSyncStatus = 'online',
+  isOffline = false, pendingSyncCount = 0, offlineSyncStatus = 'online', onSyncNow,
   currentUserColor = '#B8A09F', groupColor = '#B8A09F'
 }) {
   const containerRef = useRef(null);
@@ -801,12 +801,19 @@ export default function MapView({
     );
   }, []);
 
+  const historyGroupStart = historyScope === 'group' && members.length
+    ? Math.max(...members.map(member => Date.parse(member.joined_at || '')).filter(Number.isFinite))
+    : null;
+  const historyGroupStartDate = Number.isFinite(historyGroupStart)
+    ? new Date(historyGroupStart).toISOString().slice(0, 10)
+    : null;
   const historyRecords = useMemo(() => {
     return (visits || []).filter(visit => (historyScope === 'group' || visit.user_id === currentUserId)
       && (visit.user_id === currentUserId || members.some(member => member.user_id === visit.user_id))
+      && (historyScope !== 'group' || !historyGroupStartDate || visit.visited_on >= historyGroupStartDate)
       && visit.visited_on && Number.isFinite(Date.parse(visit.visited_on + 'T12:00:00')))
       .sort((a, b) => a.visited_on.localeCompare(b.visited_on));
-  }, [visits, historyScope, currentUserId, members]);
+  }, [visits, historyScope, currentUserId, members, historyGroupStartDate]);
 
   const historyMin = historyRecords.length
     ? Math.floor(Date.parse(historyRecords[0].visited_on + 'T12:00:00') / 86400000) : 0;
@@ -828,6 +835,9 @@ export default function MapView({
       const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
       if (randomMode === 'group-unvisited') return placeVisits.length === 0;
       if (randomMode === 'mine-visited') return placeVisits.some(visit => visit.user_id === currentUserId);
+      if (randomMode === 'both-visited') return Boolean(friendId)
+        && placeVisits.some(visit => visit.user_id === currentUserId)
+        && placeVisits.some(visit => visit.user_id === friendId);
       if (randomMode === 'friend-unvisited') return Boolean(friendId) && !placeVisits.some(visit => visit.user_id === friendId);
       return false;
     });
@@ -890,7 +900,7 @@ export default function MapView({
           0.38, 'rgba(137,169,177,0.48)', 0.62, 'rgba(184,160,159,0.68)',
           0.82, 'rgba(240,189,98,0.82)', 1, 'rgba(230,93,80,0.92)']
       }
-    });
+    }, map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id);
     return undefined;
   }, [mapReady, showHeatmap, restaurants, visits, ratings, members]);
 
@@ -925,7 +935,7 @@ export default function MapView({
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: { 'line-color': historyScope === 'mine' ? currentUserColor : groupColor,
         'line-width': 2.25, 'line-opacity': 0.66, 'line-dasharray': [1.2, 1.6] }
-    });
+    }, map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id);
     else map.setPaintProperty(layerId, 'line-color', historyScope === 'mine' ? currentUserColor : groupColor);
     return undefined;
   }, [mapReady, showHistory, historyRecords, activeHistoryDay, restaurants, historyScope, currentUserColor, groupColor]);
@@ -1163,7 +1173,7 @@ export default function MapView({
         </div>
         <div className="mzs-map-history-scopes">
           <button type="button" className={historyScope === "mine" ? "active" : ""} onClick={() => { setHistoryScope("mine"); setHistoryValue(null); }}>Моя</button>
-          <button type="button" className={historyScope === "group" ? "active" : ""} onClick={() => { setHistoryScope("group"); setHistoryValue(null); }}>Группы</button>
+          <button type="button" className={historyScope === "group" ? "active" : ""} onClick={() => { setHistoryScope("group"); setHistoryValue(null); }}>Группа</button>
         </div>
         {historyRecords.length ? <>
           <div className="mzs-map-history-dates"><span>{historyDisplayDate(historyMin)}</span><b>{historyDisplayDate(activeHistoryDay)}</b><span>{historyDisplayDate(historyMax)}</span></div>
@@ -1184,6 +1194,9 @@ export default function MapView({
         <label><input type="radio" name="mzs-random-mode" checked={randomMode === "mine-visited"} onChange={() => { setRandomMode("mine-visited"); setRandomNotice(""); }}/>
           <span><b>Я уже посещал</b><small>Из твоих посещённых маков</small></span>
         </label>
+        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "both-visited"} onChange={() => { setRandomMode("both-visited"); setRandomNotice(""); }}/>
+          <span><b>Посещали оба</b><small>Места, где были ты и друг</small></span>
+        </label>
         <label><input type="radio" name="mzs-random-mode" checked={randomMode === "friend-unvisited"} onChange={() => { setRandomMode("friend-unvisited"); setRandomNotice(""); }}/>
           <span><b>Друг ещё не посещал</b><small>Места без отметки второго участника</small></span>
         </label>
@@ -1198,6 +1211,8 @@ export default function MapView({
       {(isOffline || pendingSyncCount > 0 || offlineSyncStatus === "syncing") && <div className="mzs-map-offline-status" role="status">
         <span className="mzs-map-offline-dot"/>
         {offlineSyncStatus === "syncing" ? "Синхронизация…" : pendingSyncCount ? "Ожидают отправки: " + pendingSyncCount : "Офлайн · сохранённая карта"}
+        {pendingSyncCount > 0 && <button type="button" className="mzs-map-offline-retry"
+          onClick={onSyncNow} disabled={offlineSyncStatus === "syncing"}>Повторить</button>}
       </div>}
     </>}
     {adminMode && <button type="button" className="map-fullscreen-button map-admin-exit-button"
