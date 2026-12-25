@@ -76,10 +76,10 @@ export async function handlePlaces(request) {
   }
 
   const bbox = [south, west, north, east].join(",");
-  const query = "[out:json][timeout:10];\\n(" +
-    "nwr[\\"name\\"~\\"вкусно.*точка|vkusno.*tochka\\",i](" + bbox + ");" +
-    "nwr[\\"brand\\"~\\"вкусно.*точка|vkusno.*tochka\\",i](" + bbox + ");" +
-    "nwr[\\"operator\\"~\\"вкусно.*точка|vkusno.*tochka\\",i](" + bbox + ");" +
+  const query = "[out:json][timeout:10];\n(" +
+    "nwr[\"name\"~\"вкусно.*точка|vkusno.*tochka\",i](" + bbox + ");" +
+    "nwr[\"brand\"~\"вкусно.*точка|vkusno.*tochka\",i](" + bbox + ");" +
+    "nwr[\"operator\"~\"вкусно.*точка|vkusno.*tochka\",i](" + bbox + ");" +
   ");out center tags 100;";
 
   let elements;
