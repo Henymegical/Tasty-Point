@@ -1,11 +1,13 @@
 import { jsonResponse, methodNotAllowed } from "../lib/http.js";
 
-// VK Maps is the current endpoint documented by the OpenStreetMap Wiki.
+// VK Maps Overpass is still listed by the OpenStreetMap Wiki at maps.mail.ru.
 // Private.coffee is a second public instance that explicitly allows use in apps.
+// Allow time for both the server queue and the query itself; public Overpass
+// instances can be slow even when they eventually return a valid response.
 const OVERPASS_ENDPOINTS = [
   {
     name: "VK Maps",
-    url: "https://maps.vk.com/osm/tools/overpass/api/interpreter"
+    url: "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
   },
   {
     name: "Private.coffee",
@@ -32,7 +34,7 @@ async function queryOverpass(query) {
           "User-Agent": "MZS-MakaMap/1.0 (+https://mzs.strochcorp.workers.dev/)"
         },
         body: new URLSearchParams({ data: query }),
-        signal: AbortSignal.timeout(11000)
+        signal: AbortSignal.timeout(45000)
       });
 
       if (!response.ok) {
@@ -76,7 +78,7 @@ export async function handlePlaces(request) {
   }
 
   const bbox = [south, west, north, east].join(",");
-  const query = "[out:json][timeout:10];\n(" +
+  const query = "[out:json][timeout:25];\n(" +
     "nwr[\"name\"~\"вкусно.*точка|vkusno.*tochka\",i](" + bbox + ");" +
     "nwr[\"brand\"~\"вкусно.*точка|vkusno.*tochka\",i](" + bbox + ");" +
     "nwr[\"operator\"~\"вкусно.*точка|vkusno.*tochka\",i](" + bbox + ");" +
