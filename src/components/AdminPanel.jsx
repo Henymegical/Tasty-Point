@@ -429,8 +429,8 @@ export default function AdminPanel({ onClose }) {
       </nav>
 
       <div className="mzs-admin-content">
-        {loading && <div className="mzs-admin-state"><RefreshCw size={20} className="mzs-admin-spinning" /><b>Собираем общую статистику</b><span>Запрашиваем данные пользователей, мест и хранилища.</span></div>}
-        {!loading && error && <div className="mzs-admin-state mzs-admin-error"><b>Не удалось открыть админ-панель</b><span>{error}</span><button type="button" onClick={() => load()}>Повторить</button></div>}
+        {loading && tab !== 'tests' && <div className="mzs-admin-state"><RefreshCw size={20} className="mzs-admin-spinning" /><b>Собираем общую статистику</b><span>Запрашиваем данные пользователей, мест и хранилища.</span></div>}
+        {!loading && error && tab !== 'tests' && <div className="mzs-admin-state mzs-admin-error"><b>Не удалось открыть админ-панель</b><span>{error}</span><button type="button" onClick={() => load()}>Повторить</button></div>}
 
         {tab === 'tests' && <div className="mzs-admin-tests-page">
           <div className="mzs-admin-section-title">
