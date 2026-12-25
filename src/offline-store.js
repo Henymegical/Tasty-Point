@@ -289,6 +289,9 @@ async function runQueuedChange(client, item) {
     // Delete only the current user's own photo and personal records.
     const imageResult = await client.from('place_card_images')
       .select('storage_path').eq('restaurant_id', restaurantId).eq('user_id', userId).maybeSingle();
+    if (imageResult.error && !/place_card_images|schema cache|does not exist|relation/i.test(imageResult.error.message || '')) {
+      throw imageResult.error;
+    }
     if (!imageResult.error && imageResult.data?.storage_path) {
       const { error: storageError } = await client.storage.from('place-card-images').remove([imageResult.data.storage_path]);
       if (storageError) throw storageError;
