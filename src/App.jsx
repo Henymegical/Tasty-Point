@@ -3800,7 +3800,7 @@ function App() {
     const updatedAt = new Date().toISOString();
     if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
       if (!collection?.id) {
-        notify('Сначала открой группу онлайн');
+        notify('Открой группу, пока есть интернет');
         return false;
       }
       try {
@@ -4753,7 +4753,7 @@ function App() {
       }
 
       if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
-        if (!currentUser?.id || !collection?.id) throw new Error('Сначала открой группу онлайн, чтобы включить офлайн-сохранение.');
+        if (!currentUser?.id || !collection?.id) throw new Error('Открой группу, пока есть интернет, чтобы включить офлайн-сохранение.');
         const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
         const id = crypto.randomUUID();
         const now = new Date().toISOString();
@@ -5287,7 +5287,7 @@ function App() {
   const handleSyncNow = useCallback(async () => {
     if (isDemo || !currentUser?.id) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      notify(pendingSyncCount > 0 ? 'Нет сети · изменения в очереди' : 'Нет подключения к интернету');
+      notify('Нет сети · повтори позже');
       return;
     }
     if (syncRunningRef.current) return;
