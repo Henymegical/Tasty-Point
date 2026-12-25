@@ -32,6 +32,30 @@ self.addEventListener('activate', event => {
   );
 });
 
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'CACHE_APP_ASSETS' || !Array.isArray(event.data.urls)) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const safeUrls = event.data.urls.filter(value => {
+      try {
+        const url = new URL(value, self.location.origin);
+        return url.origin === self.location.origin && url.pathname.startsWith('/assets/');
+      } catch {
+        return false;
+      }
+    });
+    await Promise.all(safeUrls.map(async value => {
+      const request = new Request(value, { credentials: 'same-origin' });
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response);
+      } catch {
+        // Keep the last successfully cached app bundle.
+      }
+    }));
+  })());
+});
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -82,6 +106,7 @@ self.addEventListener('fetch', event => {
   }
 
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then(response => {
       const copy = response.clone();
