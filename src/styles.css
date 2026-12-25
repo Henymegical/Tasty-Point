@@ -11876,3 +11876,190 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div >
   font:inherit;
   place-items:stretch;
 }
+
+/* Offline status and toasts — compact glass surface shared with the visit timeline. */
+.redesigned-app .mzs-map-offline-status {
+  position:absolute;
+  z-index:790 !important;
+  top:auto !important;
+  right:17px !important;
+  bottom:17px !important;
+  left:auto !important;
+  box-sizing:border-box;
+  width:max-content;
+  max-width:min(330px,calc(100% - 28px));
+  min-height:36px;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:7px 10px;
+  border:1px solid rgba(218,228,242,.16);
+  border-radius:11px;
+  color:#d5dbe4;
+  background:rgba(13,17,25,.90);
+  box-shadow:0 9px 26px rgba(0,0,0,.30);
+  -webkit-backdrop-filter:blur(15px);
+  backdrop-filter:blur(15px);
+  font-size:10px;
+  font-weight:650;
+  line-height:1.2;
+}
+.redesigned-app .mzs-map-offline-icon {
+  display:grid;
+  place-items:center;
+  width:19px;
+  height:19px;
+  flex:0 0 19px;
+  color:#d7aaa1;
+}
+.redesigned-app .mzs-map-offline-status.is-syncing .mzs-map-offline-icon {
+  color:#c9b9a0;
+}
+.redesigned-app .mzs-map-offline-status.has-pending .mzs-map-offline-icon {
+  color:#e2a095;
+}
+.redesigned-app .mzs-map-offline-label {
+  min-width:0;
+  white-space:nowrap;
+}
+.redesigned-app .mzs-map-offline-retry {
+  min-height:25px;
+  margin-left:3px;
+  padding:0 8px;
+  border:1px solid rgba(184,160,159,.24);
+  border-radius:7px;
+  color:#e7d4d0;
+  background:rgba(184,160,159,.10);
+  font-size:9px;
+  font-weight:700;
+  line-height:1;
+}
+.redesigned-app .mzs-map-offline-retry:hover {
+  border-color:rgba(184,160,159,.38);
+  background:rgba(184,160,159,.17);
+}
+
+.redesigned-app .toast {
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  width:max-content;
+  max-width:min(420px,calc(100vw - 28px));
+  min-height:38px;
+  padding:9px 13px;
+  border:1px solid rgba(218,228,242,.16);
+  border-radius:11px;
+  color:#e8edf3;
+  background:rgba(13,17,25,.92);
+  box-shadow:0 9px 26px rgba(0,0,0,.30);
+  -webkit-backdrop-filter:blur(15px);
+  backdrop-filter:blur(15px);
+  font-size:11px;
+  font-weight:600;
+  line-height:1.35;
+  text-align:left;
+  white-space:normal;
+}
+.redesigned-app .toast > svg {
+  display:block;
+  width:19px;
+  height:19px;
+  flex:0 0 19px;
+}
+.redesigned-app .toast > span {
+  min-width:0;
+}
+.redesigned-app .toast.toast-offline {
+  max-width:min(340px,calc(100vw - 28px));
+  border-color:rgba(218,228,242,.17);
+}
+.redesigned-app .toast.toast-offline > svg {
+  color:#e2a095;
+}
+
+@media (max-width:760px) {
+  .redesigned-app .mzs-map-offline-status {
+    top:67px !important;
+    right:10px !important;
+    bottom:auto !important;
+    left:auto !important;
+    max-width:calc(100% - 20px);
+    min-height:35px;
+    padding:7px 9px;
+    font-size:10px;
+  }
+  .redesigned-app .mzs-map-offline-retry {
+    min-height:24px;
+    padding:0 7px;
+    font-size:9px;
+  }
+  .redesigned-app .toast {
+    bottom:calc(var(--mobile-bottom-nav-height,68px) + env(safe-area-inset-bottom,0px) + 8px);
+    max-width:calc(100vw - 28px);
+    min-height:36px;
+    padding:8px 11px;
+    gap:8px;
+    font-size:11px;
+  }
+}
+
+/* Personal-statistics portal: use the same "show more" control as group statistics. */
+.stats-personal-backdrop .stats-favorite-expand {
+  justify-self:center;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:34px;
+  margin-top:2px;
+  padding:0 12px;
+  border:1px solid rgba(230,135,121,.20);
+  border-radius:9px;
+  color:#e7b0a7;
+  background:rgba(230,93,80,.055);
+  font-family:inherit;
+  font-size:11px;
+  font-weight:750;
+  line-height:1;
+  cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,color .16s ease;
+}
+.stats-personal-backdrop .stats-favorite-expand:hover {
+  border-color:rgba(230,135,121,.38);
+  color:#ffd0c7;
+  background:rgba(230,93,80,.12);
+}
+.stats-personal-backdrop .stats-favorite-expand svg {
+  width:14px;
+  height:14px;
+  flex:0 0 14px;
+  transition:transform .18s ease;
+}
+.stats-personal-backdrop .stats-favorite-expand svg.is-expanded {
+  transform:rotate(180deg);
+}
+
+/* Give the last five-star row more breathing room above the total divider. */
+.stats-personal-popup .stats-rating-distribution-card .stats-rating-bars {
+  padding-bottom:16px !important;
+}
+.stats-personal-popup .stats-rating-distribution-card .stats-chart-foot {
+  margin-top:14px !important;
+  padding-top:11px !important;
+}
+.stats-personal-popup .stats-chart-foot strong,
+.stats-personal-popup .stats-distribution-total strong {
+  color:#f08f86 !important;
+}
+.redesigned-app .stats-aggregate-rating-card .stats-aggregate-distribution {
+  padding-bottom:14px;
+}
+.redesigned-app .stats-aggregate-rating-card .stats-distribution-total {
+  margin-top:12px;
+  padding-top:11px;
+}
+.redesigned-app .stats-aggregate-rating-card .stats-distribution-total strong {
+  color:#f08f86;
+}
