@@ -4401,6 +4401,7 @@ function App() {
     }
     setBusy(true);
     let photoSaved = true;
+    let offlineQueued = false;
     try {
       const source = form.source || (form.osm_id ? 'osm' : 'manual');
       const sourceId = String(form.source_id || (form.osm_id ? `${form.osm_type || 'node'}:${form.osm_id}` : lat != null && lng != null ? `coord:${lat.toFixed(5)}:${lng.toFixed(5)}` : crypto.randomUUID()));
@@ -4441,7 +4442,48 @@ function App() {
         return;
       }
 
-      if (isDemo) {
+      if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
+        if (!currentUser?.id || !collection?.id) throw new Error('Для офлайн-сохранения сначала открой свою группу при подключении к интернету.');
+        const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
+        const id = crypto.randomUUID();
+        const now = new Date().toISOString();
+        const customName = form.customName?.trim() || 'Мак';
+        const localPlace = { id, ...payload, custom_name: customName, created_at: now, offline_pending: true };
+        await enqueueMapChange({
+          userId: currentUser.id,
+          collectionId: collection.id,
+          type: 'place-add',
+          payload: {
+            restaurant: payload,
+            customName,
+            groupIds,
+            markVisited,
+            visitedOn: form.visitedOn || today(),
+            visitCount,
+            note: personalNote,
+            scores: markVisited && hasCompleteRating ? impressionScores : null,
+            updatedAt: now,
+            photoBlob: form.photoBlob || null
+          }
+        });
+        setRestaurants(old => [localPlace, ...old]);
+        if (markVisited) {
+          setVisits(old => [{
+            id: crypto.randomUUID(), restaurant_id: id, user_id: currentUser.id,
+            visited_on: form.visitedOn || today(), visit_count: visitCount, note: personalNote, created_at: now
+          }, ...old]);
+        }
+        if (markVisited && hasCompleteRating) {
+          setRatings(old => [{
+            id: crypto.randomUUID(), restaurant_id: id, user_id: currentUser.id,
+            ...impressionScores, updated_at: now
+          }, ...old]);
+        }
+        setSelectedId(id);
+        setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+        setOfflineSyncStatus('pending');
+        offlineQueued = true;
+      } else if (isDemo) {
           const id = crypto.randomUUID();
           const place = { id, ...payload, custom_name: form.customName?.trim() || 'Мак', created_at: new Date().toISOString() };
           const nextRestaurants = [place, ...restaurants];
@@ -4532,7 +4574,10 @@ function App() {
         }
       }
       setShowAdd(false); setPendingPlace(EMPTY_PLACE);
-      notify(photoSaved ? (markVisited ? 'Место добавлено во все твои группы' : 'Мак добавлен в список во все твои группы') : 'Мак добавлен, но фото не сохранилось. Его можно добавить из карточки мака.');
+      notify(offlineQueued
+        ? 'Сохранено офлайн · отправим изменения и фото при подключении'
+        : photoSaved ? (markVisited ? 'Место добавлено во все твои группы' : 'Мак добавлен в список во все твои группы')
+          : 'Мак добавлен, но фото не сохранилось. Его можно добавить из карточки мака.');
     } catch (err) {
       const message = err.message || 'Не удалось сохранить место';
       notify(/visit_count|schema cache|column .* does not exist/i.test(message)
@@ -4540,7 +4585,7 @@ function App() {
         : message);
     }
     finally { setBusy(false); }
-  }, [isDemo, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, savePlaceCardImage, logActivity, notify]);
+  }, [isDemo, isOnline, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, savePlaceCardImage, logActivity, notify]);
 
   const saveImpression = useCallback(async (place, impression) => {
     if (!activeUser?.id) return false;
