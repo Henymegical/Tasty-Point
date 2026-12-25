@@ -31,6 +31,37 @@ function base64UrlToUint8Array(value) {
   return Uint8Array.from(raw, character => character.charCodeAt(0));
 }
 
+function hasDifferentApplicationServerKey(subscription, expectedKey) {
+  const currentKey = subscription?.options?.applicationServerKey;
+  // Some browsers do not expose the key. In that case, keep the existing
+  // subscription rather than unexpectedly removing a working one.
+  if (!currentKey) return false;
+  const currentBytes = new Uint8Array(currentKey);
+  return currentBytes.length !== expectedKey.length ||
+    currentBytes.some((byte, index) => byte !== expectedKey[index]);
+}
+
+async function ensurePushSubscription(registration, publicKey) {
+  const applicationServerKey = base64UrlToUint8Array(publicKey);
+  let subscription = await registration.pushManager.getSubscription();
+
+  if (subscription && hasDifferentApplicationServerKey(subscription, applicationServerKey)) {
+    const removed = await subscription.unsubscribe();
+    if (!removed && await registration.pushManager.getSubscription()) {
+      throw new Error('Не удалось обновить старую push-подписку. Попробуй отключить и снова включить уведомления.');
+    }
+    subscription = null;
+  }
+
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey
+    });
+  }
+  return subscription;
+}
+
 function readableError(value) {
   if (typeof value === 'string') return value.trim();
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
@@ -3175,13 +3206,7 @@ function App() {
       step = 'создание push-подписки в браузере';
       let subscription;
       try {
-        subscription = await registration.pushManager.getSubscription();
-        if (!subscription) {
-          subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: base64UrlToUint8Array(keyPayload.publicKey)
-          });
-        }
+        subscription = await ensurePushSubscription(registration, keyPayload.publicKey);
       } catch (error) {
         console.error('[МЗС push] Браузер не создал push-подписку', {
           origin: window.location.origin, name: error?.name, message: error?.message
@@ -3220,11 +3245,18 @@ function App() {
     let alive = true;
     (async () => {
       const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.getSubscription();
-      if (!subscription) return;
+      const keyResponse = await fetch('/api/push/public-key', { cache: 'no-store' });
+      const keyPayload = await keyResponse.json().catch(() => ({}));
+      if (!keyResponse.ok || !keyPayload.publicKey) {
+        throw new Error(keyPayload.error || 'Не удалось получить публичный ключ Web Push.');
+      }
+      const subscription = await ensurePushSubscription(registration, keyPayload.publicKey);
       await persistPushSubscription(subscription, notificationPreferences);
       if (alive) setNotificationPushReady(true);
-    })().catch(() => { if (alive) setNotificationPushReady(false); });
+    })().catch(error => {
+      console.error('[МЗС push] Не удалось синхронизировать подписку с текущим VAPID-ключом:', error);
+      if (alive) setNotificationPushReady(false);
+    });
     return () => { alive = false; };
   }, [notificationPermission, isDemo, currentUser?.id, persistPushSubscription, notificationPreferences]);
 
