@@ -5230,6 +5230,10 @@ function App() {
     if ((lat == null) !== (lng == null) || (lat != null && (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180))) {
       notify('Проверь координаты: широта от −90 до 90, долгота от −180 до 180'); return;
     }
+    if (!isDemo && markVisited && isOnline && !visitDaySchemaReady) {
+      notify('Для записи дат каждого посещения выполни supabase/migrate-v30.sql в SQL Editor Supabase.');
+      return;
+    }
     setBusy(true);
     let photoSaved = true;
     let offlineQueued = false;
@@ -5603,6 +5607,11 @@ function App() {
       visit_day_delta: visitCountDelta
     };
 
+    if (!isDemo && isOnline && !visitDaySchemaReady
+      && (visitCountDelta > 0 || firstVisitDateEdited)) {
+      notify('Для календарной истории выполни supabase/migrate-v30.sql в SQL Editor Supabase.');
+      return false;
+    }
     setBusy(true);
     let queuedOffline = false;
     try {
