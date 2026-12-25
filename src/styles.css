@@ -11717,6 +11717,8 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div >
   margin-bottom:8px;
 }
 .redesigned-app .stats-rebuilt-dashboard .stats-top-place-row-action {
+  appearance:none;
+  -webkit-appearance:none;
   box-sizing:border-box;
   width:100%;
   margin:0;
