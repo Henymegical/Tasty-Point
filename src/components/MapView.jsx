@@ -985,7 +985,7 @@ export default function MapView({
       paint: {
         'circle-radius': ['min', 512, ['*', ['get', 'radiusScale'],
           ['interpolate', ['linear'], ['zoom'],
-            2, 0.05, 6, 0.2, 8, 0.85, 10, 3.4, 12, 13.5, 14, 54, 16, 216, 17, 432, 18, 512, 20, 512]],
+            2, 0.05, 6, 0.2, 8, 0.85, 10, 3.4, 12, 13.5, 14, 54, 16, 216, 17, 432, 18, 512, 20, 512]]],
         'circle-color': ['interpolate', ['linear'], ['get', 'weight'],
           0.45, '#7098a8', 0.70, '#a5aaa5', 0.86, '#b8a09f', 1, '#e65d50'],
         'circle-opacity': ['interpolate', ['linear'], ['get', 'weight'],
