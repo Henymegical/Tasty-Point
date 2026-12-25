@@ -904,18 +904,19 @@ function RatingFilterDropdown({ value, onChange, disabled = false, disabledLabel
   function measurePosition() {
     const trigger = triggerRef.current;
     if (!trigger || typeof window === 'undefined') return;
-    const rect = trigger.getBoundingClientRect();
+    const triggerRect = trigger.getBoundingClientRect();
+    const rowRect = trigger.closest('.rating-filter-row')?.getBoundingClientRect() || triggerRect;
     const menuHeight = Math.min(280, Math.max(120, window.innerHeight - 24));
     const desiredHeight = Math.min(menuHeight, RATING_FILTER_OPTIONS.length * 38 + 14);
-    const spaceBelow = window.innerHeight - rect.bottom - 12;
-    const spaceAbove = rect.top - 12;
+    const spaceBelow = window.innerHeight - rowRect.bottom - 12;
+    const spaceAbove = rowRect.top - 12;
     const openUp = spaceBelow < desiredHeight && spaceAbove > spaceBelow;
-    const width = Math.min(248, window.innerWidth - 24);
+    const width = Math.min(Math.max(220, rowRect.width), 280, window.innerWidth - 24);
     setPosition({
-      left: Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12)),
+      left: Math.max(12, Math.min(rowRect.right - width, window.innerWidth - width - 12)),
       top: openUp
-        ? Math.max(12, rect.top - desiredHeight - 7)
-        : Math.min(rect.bottom + 7, window.innerHeight - desiredHeight - 12),
+        ? Math.max(12, rowRect.top - desiredHeight - 7)
+        : Math.min(rowRect.bottom + 7, window.innerHeight - desiredHeight - 12),
       width
     });
   }
