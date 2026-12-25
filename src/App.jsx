@@ -43,9 +43,17 @@ function hasDifferentApplicationServerKey(subscription, expectedKey) {
 
 async function ensurePushSubscription(registration, publicKey) {
   const applicationServerKey = base64UrlToUint8Array(publicKey);
+  const storageKey = 'mzs-push-public-key-v1';
+  let knownPublicKey = '';
+  try { knownPublicKey = localStorage.getItem(storageKey) || ''; } catch {}
   let subscription = await registration.pushManager.getSubscription();
+  const browserKeyIsUnavailable = Boolean(subscription && !subscription.options?.applicationServerKey);
+  const storedKeyChanged = Boolean(knownPublicKey && knownPublicKey !== publicKey);
+  const browserKeyChanged = Boolean(subscription && hasDifferentApplicationServerKey(subscription, applicationServerKey));
 
-  if (subscription && hasDifferentApplicationServerKey(subscription, applicationServerKey)) {
+  let previousEndpoint = '';
+  if (subscription && (storedKeyChanged || browserKeyChanged || (!knownPublicKey && browserKeyIsUnavailable))) {
+    previousEndpoint = subscription.endpoint || '';
     const removed = await subscription.unsubscribe();
     if (!removed && await registration.pushManager.getSubscription()) {
       throw new Error('Не удалось обновить старую push-подписку. Попробуй отключить и снова включить уведомления.');
@@ -59,7 +67,8 @@ async function ensurePushSubscription(registration, publicKey) {
       applicationServerKey
     });
   }
-  return subscription;
+  try { localStorage.setItem(storageKey, publicKey); } catch {}
+  return { subscription, previousEndpoint };
 }
 
 function readableError(value) {
@@ -2995,7 +3004,7 @@ function App() {
     } catch { notify('Не удалось включить полноэкранный режим карты'); }
   }, [notify]);
 
-  const persistPushSubscription = useCallback(async (subscription, preferences = notificationPreferences) => {
+  const persistPushSubscription = useCallback(async (subscription, preferences = notificationPreferences, previousEndpoint = '') => {
     let sessionData;
     try {
       const result = await supabase.auth.getSession();
@@ -3016,6 +3025,7 @@ function App() {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
         body: JSON.stringify({
           subscription: subscription.toJSON(),
+          previousEndpoint,
           active: document.visibilityState === 'visible' && document.hasFocus(),
           preferences: {
             messagesEnabled: Boolean(preferences.messages),
@@ -3204,9 +3214,9 @@ function App() {
       }
 
       step = 'создание push-подписки в браузере';
-      let subscription;
+      let subscriptionResult;
       try {
-        subscription = await ensurePushSubscription(registration, keyPayload.publicKey);
+        subscriptionResult = await ensurePushSubscription(registration, keyPayload.publicKey);
       } catch (error) {
         console.error('[МЗС push] Браузер не создал push-подписку', {
           origin: window.location.origin, name: error?.name, message: error?.message
@@ -3224,7 +3234,7 @@ function App() {
       }
 
       step = 'сохранение push-подписки на сервере МЗС';
-      await persistPushSubscription(subscription, notificationPreferences);
+      await persistPushSubscription(subscriptionResult.subscription, notificationPreferences, subscriptionResult.previousEndpoint);
       setNotificationPushReady(true);
       notify('Push-уведомления подключены на этом устройстве');
     } catch (error) {
@@ -3250,8 +3260,8 @@ function App() {
       if (!keyResponse.ok || !keyPayload.publicKey) {
         throw new Error(keyPayload.error || 'Не удалось получить публичный ключ Web Push.');
       }
-      const subscription = await ensurePushSubscription(registration, keyPayload.publicKey);
-      await persistPushSubscription(subscription, notificationPreferences);
+      const subscriptionResult = await ensurePushSubscription(registration, keyPayload.publicKey);
+      await persistPushSubscription(subscriptionResult.subscription, notificationPreferences, subscriptionResult.previousEndpoint);
       if (alive) setNotificationPushReady(true);
     })().catch(error => {
       console.error('[МЗС push] Не удалось синхронизировать подписку с текущим VAPID-ключом:', error);
