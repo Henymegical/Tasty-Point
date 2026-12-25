@@ -12330,3 +12330,58 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   display: none;
   height: 0;
 }
+
+
+/* Chat timeline must never scroll sideways when a message has a long unbroken string.
+   Give the message text a shrinkable flex column and wrap at any character boundary. */
+.redesigned-app .chat-modal .chat-message-viewport {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: hidden !important;
+  box-sizing: border-box !important;
+}
+.redesigned-app .chat-modal .chat-message-viewport > .chat-message-list {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-x: none !important;
+}
+.redesigned-app .chat-modal .chat-message-row,
+.redesigned-app .chat-modal .chat-message-row.own,
+.redesigned-app .chat-modal .chat-message-row.incoming {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  overflow-x: clip;
+}
+.redesigned-app .chat-modal .chat-message-avatar-button {
+  flex: 0 0 36px !important;
+  min-width: 36px !important;
+}
+.redesigned-app .chat-modal .chat-message-stack {
+  flex: 1 1 0% !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+}
+.redesigned-app .chat-modal .chat-message-bubble {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.redesigned-app .chat-modal .chat-message-bubble p,
+.redesigned-app .chat-modal .chat-reply-quote span,
+.redesigned-app .chat-modal .chat-message-heading {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+.redesigned-app .chat-modal .chat-message-bubble p {
+  white-space: pre-wrap !important;
+}
