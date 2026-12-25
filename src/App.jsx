@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, Beaker, Bell, CalendarDays, Check,
+  Activity, ArrowDownRight, ArrowLeft, ArrowRight, BadgeCheck, Bell, CalendarDays, Check,
   CheckCheck, ChevronDown, ChevronRight, CircleHelp, Coffee, Compass, Copy, ExternalLink, Star,
   CloudOff, CloudUpload,
   Filter, Flame, Heart, Info, ImagePlus, Layers3, LogIn, LogOut, Map as MapIcon, MapPin, Menu,
@@ -1108,7 +1108,7 @@ function AuthScreen() {
   return <div className="auth-screen">
     <div className="auth-art">
       <div className="auth-glow" />
-      <div className="auth-logo"><FriesMark /><span>Мака за строчество</span></div>
+      <div className="auth-logo"><img className="auth-text-logo" src="/text.png?v=1" alt="" width="42" height="42" decoding="async" fetchPriority="high" /><span>Мака за строчество</span></div>
       <div className="auth-copy">
         <h1>Сколько маков<br /><em>вы уже собрали?</em></h1>
         <p>Одна карта для вас двоих. Сохраняйте любимые места и впечатления о поездках.</p>
@@ -1118,7 +1118,7 @@ function AuthScreen() {
     </div>
     <div className="auth-form-side">
       <div className="auth-form-wrap">
-        <div className="mobile-auth-logo"><FriesMark /><b>Мака за строчество</b></div>
+        <div className="mobile-auth-logo"><img className="auth-text-logo" src="/text.png?v=1" alt="" width="31" height="31" decoding="async" fetchPriority="high" /><b>Мака за строчество</b></div>
         <div className="form-kicker">ВАШ ЛИЧНЫЙ АРХИВ ПОЕЗДОК</div>
         <h2>{isSignup ? 'Создать аккаунт' : 'С возвращением'}</h2>
         <p className="muted">{isSignup ? 'Создай аккаунт, открой свою первую группу и пригласи одного человека.' : 'Войдите, чтобы продолжить отмечать ваши места.'}</p>
@@ -1355,80 +1355,6 @@ function Modal({ title, subtitle, onClose, children, wide = false, className = '
       {fixedHeader ? <div className="modal-scroll-body">{children}</div> : children}
     </div>
   </div>;
-}
-
-function TestToolsModal({ onClose }) {
-  const [running, setRunning] = useState(false);
-  const [result, setResult] = useState(null);
-  const [requestError, setRequestError] = useState('');
-
-  const runCatalogueTest = async () => {
-    setRunning(true);
-    setResult(null);
-    setRequestError('');
-    try {
-      if (!supabase) throw new Error('Подключение к аккаунту недоступно.');
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const token = sessionData?.session?.access_token;
-      if (!token) throw new Error('Сессия не найдена. Перезайди в аккаунт.');
-      const response = await fetch('/api/catalog/diagnostics', {
-        headers: { Authorization: 'Bearer ' + token },
-        cache: 'no-store'
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Не удалось запустить проверку.');
-      setResult(payload);
-    } catch (error) {
-      setRequestError(error?.message || 'Не удалось выполнить проверку.');
-    } finally {
-      setRunning(false);
-    }
-  };
-
-  const metrics = result ? [
-    ['HTTP', result.httpStatus == null ? 'нет ответа' : String(result.httpStatus)],
-    ['Время ответа', Number.isFinite(result.elapsedMs) ? result.elapsedMs + ' мс' : '—'],
-    ['Тип данных', result.contentType || '—'],
-    ['Записей найдено', result.recordsFound ?? '—'],
-    ['С координатами', result.recordsWithCoordinates ?? '—']
-  ] : [];
-
-  return <Modal title="Тест-кнопка" subtitle="Служебные проверки МЗС" onClose={onClose} className="test-tools-modal">
-    <div className="test-tools-content">
-      <section className="test-tools-card">
-        <div className="test-tools-card-heading">
-          <span className="test-tools-icon"><Beaker size={18}/></span>
-          <div>
-            <b>Официальный каталог «Вкусно — и точка»</b>
-            <p>Проверка отправляет тот же запрос, который использует приложение, напрямую из Cloudflare Worker. Кеш и OpenStreetMap не участвуют.</p>
-          </div>
-        </div>
-        <button type="button" className="button secondary compact test-tools-run" onClick={runCatalogueTest} disabled={running}>
-          {running ? <><LoaderCircle size={15} className="spin"/> Проверяю каталог…</> : <><Beaker size={15}/> Проверить каталог</>}
-        </button>
-      </section>
-
-      {requestError && <div className="test-tools-request-error"><Info size={16}/><span>{requestError}</span></div>}
-
-      {result && <section className={cx('test-tools-result', result.ok ? 'is-success' : 'is-failure')}>
-        <div className="test-tools-result-heading">
-          <span className="test-tools-result-indicator"/>
-          <b>{result.ok ? 'Каталог отвечает, координаты найдены' : 'Официальный каталог не прошёл проверку'}</b>
-        </div>
-        <div className="test-tools-metrics">
-          {metrics.map(([label, value]) => <div key={label}><small>{label}</small><b>{value}</b></div>)}
-        </div>
-        {result.topLevelKeys?.length > 0 && <div className="test-tools-detail"><small>Поля верхнего уровня</small><span>{result.topLevelKeys.join(', ')}</span></div>}
-        {result.sampleRecordKeys?.length > 0 && <div className="test-tools-detail"><small>Поля записи ресторана</small><span>{result.sampleRecordKeys.join(', ')}</span></div>}
-        {result.error && <div className="test-tools-diagnostic-error">{result.error}</div>}
-        {result.responsePreview && <div className="test-tools-detail"><small>Фрагмент ответа сервера</small><code>{result.responsePreview}</code></div>}
-        {result.checkedAt && <div className="test-tools-checked-at">Проверено: {new Date(result.checkedAt).toLocaleString('ru-RU')}</div>}
-      </section>}
-
-      <p className="test-tools-footnote">Здесь будем собирать и другие проверки. Сами тесты ничего не меняют в карте и пользовательских данных.</p>
-    </div>
-  </Modal>;
 }
 
 function VisitCountControl({ value = 1, onChange }) {
@@ -3314,7 +3240,6 @@ function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
-  const [showTestTools, setShowTestTools] = useState(false);
   const [sidebarHoverOpen, setSidebarHoverOpen] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(true);
   const [mapToolsSlot, setMapToolsSlot] = useState(null);
@@ -6673,8 +6598,6 @@ useEffect(() => {
         onClick={() => { setInsightsTab('activity'); setShowInsights(true); }}><Activity size={18}/></button>
       <button className="nav-rail-action" type="button" title="Статистика" aria-label="Статистика"
         onClick={() => { setInsightsTab('stats'); setShowInsights(true); }}><TrendingUp size={18}/></button>
-      {canSeeAdminPanel && <button className="nav-rail-action nav-rail-tests" type="button" title="Тест-кнопка" aria-label="Тест-кнопка"
-        onClick={() => setShowTestTools(true)}><Beaker size={18}/></button>}
       {canSeeAdminPanel && <button className="nav-rail-action nav-rail-admin" type="button" title="Админ-панель" aria-label="Админ-панель"
         onClick={() => setShowAdminPanel(true)}><ShieldCheck size={18}/></button>}
       <div className="nav-rail-spacer"/>
@@ -6830,7 +6753,6 @@ useEffect(() => {
       groupsCount={availableGroups.length || 1}
       onLoadAllGroupInsights={loadAllGroupInsights} onOpenPlace={openInsightPlace} onOpenProfile={openUserProfile}
       onClose={() => setShowInsights(false)} />}
-    {showTestTools && canSeeAdminPanel && <TestToolsModal onClose={() => setShowTestTools(false)} />}
     {showAdminPanel && canSeeAdminPanel && <AdminPanel onClose={() => setShowAdminPanel(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember}
       avatarSchemaReady={avatarSchemaReady} coverSchemaReady={coverSchemaReady} colorSchemaReady={colorSchemaReady}
