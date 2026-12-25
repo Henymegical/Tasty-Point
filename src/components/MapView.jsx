@@ -942,30 +942,53 @@ export default function MapView({
       if (place.lat == null || place.lng == null || place.lat === '' || place.lng === '') return false;
       const lat = Number(place.lat);
       const lng = Number(place.lng);
-      return Number.isFinite(lat) && Math.abs(lat) <= 90 &&
+      return (!historyPlaceIds || historyPlaceIds.has(place.id)) && Number.isFinite(lat) && Math.abs(lat) <= 90 &&
         Number.isFinite(lng) && Math.abs(lng) <= 180;
     });
-    located.forEach(place => {
-      const status = statusForPlace(place, visits, currentUserId, adminMode);
-      const marker = makePlaceMarker(place, status, selectedId === place.id,
-        id => onSelectRef.current(id), members, visits, ratings || [], currentUserId, previewPopupRef);
+    const addMarker = marker => {
       const element = marker.getElement();
-      // Keep MapLibre's own marker root visible; leave its position/top/left/transform untouched.
       element.style.display = 'block';
       element.style.visibility = 'visible';
       element.style.opacity = '1';
       element.style.pointerEvents = 'auto';
-      element.style.zIndex = selectedId === place.id ? '20' : '5';
       marker.addTo(map);
       placeMarkersRef.current.push(marker);
-    });
+    };
+    const clusteringActive = !adminMode && !pickMode && zoom < 11.2 && located.length > 8;
+    if (clusteringActive) {
+      const grid = new Map();
+      const individual = [];
+      located.forEach(place => {
+        if (place.id === selectedId) { individual.push(place); return; }
+        const pixel = map.project([Number(place.lng), Number(place.lat)]);
+        const key = Math.floor(pixel.x / 62) + ':' + Math.floor(pixel.y / 62);
+        if (!grid.has(key)) grid.set(key, []);
+        grid.get(key).push(place);
+      });
+      grid.forEach(clusterPlaces => {
+        if (clusterPlaces.length > 1) {
+          addMarker(makeClusterMarker(map, clusterPlaces, members, visits, id => onSelectRef.current(id)));
+        } else individual.push(clusterPlaces[0]);
+      });
+      individual.forEach(place => {
+        const status = statusForPlace(place, visits, currentUserId, adminMode);
+        addMarker(makePlaceMarker(place, status, selectedId === place.id,
+          id => onSelectRef.current(id), members, visits, ratings || [], favorites || [], currentUserId, previewPopupRef));
+      });
+    } else {
+      located.forEach(place => {
+        const status = statusForPlace(place, visits, currentUserId, adminMode);
+        addMarker(makePlaceMarker(place, status, selectedId === place.id,
+          id => onSelectRef.current(id), members, visits, ratings || [], favorites || [], currentUserId, previewPopupRef));
+      });
+    }
     return () => {
       previewPopupRef.current?.remove();
       previewPopupRef.current = null;
       placeMarkersRef.current.forEach(marker => marker.remove());
       placeMarkersRef.current = [];
     };
-  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, members, currentUserId, selectedId, adminMode]);
+  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, favorites, members, currentUserId, selectedId, adminMode, zoom, bounds, historyPlaceIds, pickMode]);
 
   useEffect(() => {
     const map = mapRef.current;
