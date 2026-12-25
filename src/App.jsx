@@ -3016,7 +3016,9 @@ function StatsParticipants({members,visits,ratings,favorites=[],currentUserId,sh
         return <div className="stats-participant-card" key={member.user_id}>
           <button type="button" className="stats-participant-main" onClick={()=>onSelect(member.user_id)}
             aria-label={'Открыть статистику: ' + (isMe?'Ты':(member.display_name||'Участник'))}>
-            <ProfileAvatar member={member} className="stats-avatar-image" role={isMe?'mine':'friend'} fallback="?"/>
+            <span className="stats-participant-avatar">
+              <ProfileAvatar member={member} className="stats-avatar-image" role={isMe?'mine':'friend'} fallback="?"/>
+            </span>
             <span className="stats-participant-info"><b>{isMe?'Ты':(member.display_name||'Участник')}</b>
               <small><AnimatedNumber value={visitCount}/> посещено · <AnimatedNumber value={ownRatings.length}/> оценок · <AnimatedNumber value={favoriteCount}/> в избранном</small>
               {showingAll&&<em>{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</em>}
