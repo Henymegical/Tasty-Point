@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity, CalendarDays, Database, HardDrive, Map as MapIcon, MessageCircle,
+  Activity, Beaker, CalendarDays, Database, HardDrive, Info, LoaderCircle, Map as MapIcon, MessageCircle,
   RefreshCw, ShieldCheck, Star, Store, Users, X, Layers3, Clock3
 } from 'lucide-react';
 import MapView from './MapView.jsx';
@@ -260,6 +260,9 @@ function ratingAverage(rating) {
 
 export default function AdminPanel({ onClose }) {
   const [tab, setTab] = useState('overview');
+  const [catalogTestRunning, setCatalogTestRunning] = useState(false);
+  const [catalogTestResult, setCatalogTestResult] = useState(null);
+  const [catalogTestError, setCatalogTestError] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -291,6 +294,29 @@ export default function AdminPanel({ onClose }) {
     } finally {
       setLoading(false);
       setRefreshing(false);
+    }
+  }, []);
+
+  const runCatalogTest = useCallback(async () => {
+    setCatalogTestRunning(true);
+    setCatalogTestResult(null);
+    setCatalogTestError('');
+    try {
+      const { data: authData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = authData?.session?.access_token;
+      if (!token) throw new Error('Сессия закончилась. Войди в аккаунт заново.');
+      const response = await fetch('/api/catalog/diagnostics', {
+        headers: { Authorization: 'Bearer ' + token },
+        cache: 'no-store'
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Не удалось запустить проверку каталога.');
+      setCatalogTestResult(payload);
+    } catch (testError) {
+      setCatalogTestError(testError?.message || 'Не удалось выполнить проверку.');
+    } finally {
+      setCatalogTestRunning(false);
     }
   }, []);
 
@@ -399,11 +425,48 @@ export default function AdminPanel({ onClose }) {
         <button type="button" className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}><MapIcon size={15} /> Карта</button>
         <button type="button" className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}><Users size={15} /> Люди <span>{number(users.length)}</span></button>
         <button type="button" className={tab === 'groups' ? 'active' : ''} onClick={() => setTab('groups')}><Layers3 size={15} /> Группы</button>
+        <button type="button" className={tab === 'tests' ? 'active' : ''} onClick={() => setTab('tests')}><Beaker size={15} /> Тест-кнопка</button>
       </nav>
 
       <div className="mzs-admin-content">
         {loading && <div className="mzs-admin-state"><RefreshCw size={20} className="mzs-admin-spinning" /><b>Собираем общую статистику</b><span>Запрашиваем данные пользователей, мест и хранилища.</span></div>}
         {!loading && error && <div className="mzs-admin-state mzs-admin-error"><b>Не удалось открыть админ-панель</b><span>{error}</span><button type="button" onClick={() => load()}>Повторить</button></div>}
+
+        {tab === 'tests' && <div className="mzs-admin-tests-page">
+          <div className="mzs-admin-section-title">
+            <div><h2>Тест-кнопка</h2><p>Служебные проверки приложения. Тесты не меняют карту и пользовательские данные.</p></div>
+          </div>
+          <section className="mzs-admin-card mzs-admin-test-card">
+            <div className="mzs-admin-card-head">
+              <span className="mzs-admin-test-icon"><Beaker size={17}/></span>
+              <div><h3>Официальный каталог «Вкусно — и точка»</h3><small>Прямой запрос из Cloudflare Worker, без кеша и OpenStreetMap.</small></div>
+            </div>
+            <button type="button" className="mzs-admin-test-run" onClick={runCatalogTest} disabled={catalogTestRunning}>
+              {catalogTestRunning ? <><LoaderCircle size={15} className="mzs-admin-spinning"/> Проверяем каталог…</> : <><Beaker size={15}/> Проверить каталог</>}
+            </button>
+            {catalogTestError && <div className="mzs-admin-test-error"><Info size={15}/><span>{catalogTestError}</span></div>}
+            {catalogTestResult && <>
+              <div className={`mzs-admin-test-result ${catalogTestResult.ok ? 'success' : 'failure'}`}>
+                <span className="mzs-admin-test-result-dot"/>
+                <b>{catalogTestResult.ok ? 'Каталог отвечает, координаты найдены' : 'Официальный каталог не прошёл проверку'}</b>
+              </div>
+              <div className="mzs-admin-test-metrics">
+                <div><small>HTTP</small><b>{catalogTestResult.httpStatus ?? 'Нет ответа'}</b></div>
+                <div><small>Время ответа</small><b>{Number.isFinite(catalogTestResult.elapsedMs) ? catalogTestResult.elapsedMs + ' мс' : '—'}</b></div>
+                <div><small>Тип данных</small><b>{catalogTestResult.contentType || '—'}</b></div>
+                <div><small>Размер ответа</small><b>{bytes(catalogTestResult.bodyBytes)}</b></div>
+                <div><small>Записей найдено</small><b>{catalogTestResult.recordsFound ?? '—'}</b></div>
+                <div><small>С координатами</small><b>{catalogTestResult.recordsWithCoordinates ?? '—'}</b></div>
+              </div>
+              {catalogTestResult.topLevelKeys?.length > 0 && <div className="mzs-admin-test-detail"><small>Поля верхнего уровня</small><span>{catalogTestResult.topLevelKeys.join(', ')}</span></div>}
+              {catalogTestResult.sampleRecordKeys?.length > 0 && <div className="mzs-admin-test-detail"><small>Поля записи ресторана</small><span>{catalogTestResult.sampleRecordKeys.join(', ')}</span></div>}
+              {catalogTestResult.error && <div className="mzs-admin-test-error"><Info size={15}/><span>{catalogTestResult.error}</span></div>}
+              {catalogTestResult.responsePreview && <div className="mzs-admin-test-detail"><small>Фрагмент ответа сервера</small><code>{catalogTestResult.responsePreview}</code></div>}
+              <div className="mzs-admin-test-timestamp">Проверено: {dateTime(catalogTestResult.checkedAt)}</div>
+            </>}
+          </section>
+          <p className="mzs-admin-test-note">Раздел оставлен для следующих диагностик МЗС. Запросы выполняются сервером и не раскрывают ключи доступа.</p>
+        </div>}
 
         {!loading && !error && data && tab === 'overview' && <>
           <div className="mzs-admin-section-title">
