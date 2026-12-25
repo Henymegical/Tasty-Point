@@ -1,9 +1,9 @@
-const CACHE_NAME = 'our-macs-shell-v26';
+const CACHE_NAME = 'our-macs-shell-v27';
 const MAP_CACHE_NAME = 'our-macs-map-tiles-v1';
 const IMAGE_CACHE_NAME = 'our-macs-place-images-v1';
 const MAX_MAP_CACHE_ITEMS = 480;
 const MAX_IMAGE_CACHE_ITEMS = 60;
-const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=2', '/icon.png?v=19', '/manifest.webmanifest'];
+const APP_SHELL = ['/', '/index.html', '/icon.png?v=20', '/icon.png?v=20', '/manifest.webmanifest'];
 
 async function putWithLimit(cacheName, request, response, maxItems) {
   const cache = await caches.open(cacheName);
@@ -214,8 +214,8 @@ self.addEventListener('push', event => {
     const title = payload.title || 'Новое сообщение · МЗС';
     const options = {
       body: payload.body || 'Открой МЗС, чтобы посмотреть сообщение.',
-      icon: '/mzs-logo.png?v=2',
-      badge: '/mzs-logo.png?v=2',
+      icon: '/icon.png?v=20',
+      badge: '/icon.png?v=20',
       tag,
       timestamp: incomingVersion,
       data: {
