@@ -4943,6 +4943,7 @@ function App() {
       if (isDemo) {
         setVisits(old => old.filter(v => !(v.restaurant_id === deletePlace.id && v.user_id === activeUser.id)));
         setRatings(old => old.filter(rating => !(rating.restaurant_id === deletePlace.id && rating.user_id === activeUser.id)));
+        setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === activeUser.id)));
         const friendStillHasIt = visits.some(v => v.restaurant_id === deletePlace.id && v.user_id !== activeUser.id);
         const friendRatedIt = ratings.some(rating => rating.restaurant_id === deletePlace.id && rating.user_id !== activeUser.id);
         if (!friendStillHasIt && !friendRatedIt) setRestaurants(old => old.filter(r => r.id !== deletePlace.id));
@@ -4990,6 +4991,15 @@ function App() {
           .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
         if (ratingError) throw ratingError;
 
+        if (favoriteSchemaReady) {
+          const { error: favoriteError } = await supabase.from('place_favorites').delete()
+            .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
+          if (favoriteError && /place_favorites|schema cache|does not exist|relation/i.test(favoriteError.message || '')) {
+            setFavoriteSchemaReady(false);
+          } else if (favoriteError) throw favoriteError;
+        }
+        setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+
         // A friend's save keeps the group link alive; the last unsave removes it.
         const { error: saveError } = await supabase.from('collection_place_saves').delete()
           .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
@@ -5001,7 +5011,7 @@ function App() {
       setDeletePlace(null); notify('Мак убран из твоей коллекции');
     } catch (err) { notify(err.message || 'Не удалось удалить место'); }
     finally { setBusy(false); }
-  }, [deletePlace, isDemo, isOnline, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
+  }, [deletePlace, isDemo, isOnline, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, favoriteSchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
 
   const handleSyncNow = useCallback(async () => {
     if (isDemo || !currentUser?.id) return;
