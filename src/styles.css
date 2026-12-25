@@ -10110,3 +10110,19 @@ body { color-scheme: dark; background: #0b0d12; }
     width:22px; height:22px; flex-basis:22px; font-size:12px;
   }
 }
+
+
+.redesigned-app .mzs-map-cluster-marker.has-favorite {
+  outline:2px solid var(--favorite-ring-color,#B8A09F);
+  outline-offset:3px;
+}
+.redesigned-app .mzs-cluster-favorite-hearts {
+  top:-11px;
+  right:-11px;
+}
+.redesigned-app .mzs-cluster-favorite-hearts .mzs-map-favorite-heart {
+  width:21px;
+  height:21px;
+  flex-basis:21px;
+  font-size:11px;
+}
