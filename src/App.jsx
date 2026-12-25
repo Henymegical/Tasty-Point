@@ -2588,6 +2588,7 @@ function App() {
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [offlineSyncStatus, setOfflineSyncStatus] = useState('online');
   const syncRunningRef = useRef(false);
+  const wasOfflineRef = useRef(false);
   const [pickMode, setPickMode] = useState(false);
   const [pickReturnToForm, setPickReturnToForm] = useState(false);
   const [pendingPlace, setPendingPlace] = useState(EMPTY_PLACE);
@@ -2609,7 +2610,7 @@ function App() {
 
   useEffect(() => {
     const handleOnline = () => { setIsOnline(true); setOfflineSyncStatus('pending'); };
-    const handleOffline = () => { setIsOnline(false); setOfflineSyncStatus('offline'); };
+    const handleOffline = () => { wasOfflineRef.current = true; setIsOnline(false); setOfflineSyncStatus('offline'); };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     return () => {
@@ -3264,6 +3265,7 @@ function App() {
       setSession(prev => prev?.user?.id === user.id ? prev : { user });
       setBooting(false);
       localStorage.setItem('our-macs-current-collection', cached.collection.id);
+      wasOfflineRef.current = true;
       setIsOnline(false);
       setOfflineSyncStatus('offline');
       try { setPendingSyncCount(await getPendingMapChangeCount(user.id)); } catch {}
@@ -3287,21 +3289,33 @@ function App() {
         const count = await getPendingMapChangeCount(currentUser.id);
         if (!alive) return;
         setPendingSyncCount(count);
-        if (!isOnline || !count) {
-          setOfflineSyncStatus(!isOnline ? 'offline' : 'online');
+        if (!isOnline) {
+          setOfflineSyncStatus('offline');
           return;
         }
         if (syncRunningRef.current) return;
+        const needsReconnectRefresh = wasOfflineRef.current;
+        if (!count) {
+          setOfflineSyncStatus('online');
+          if (needsReconnectRefresh) {
+            wasOfflineRef.current = false;
+            syncRunningRef.current = true;
+            try { await refreshGroup(); }
+            finally { syncRunningRef.current = false; }
+          }
+          return;
+        }
         syncRunningRef.current = true;
         setOfflineSyncStatus('syncing');
         const result = await flushPendingMapChanges(supabase, currentUser.id);
         if (!alive) return;
         setPendingSyncCount(result.remaining);
         setOfflineSyncStatus(result.remaining ? 'pending' : 'online');
-        if (result.synced > 0) {
+        if (result.synced > 0 || needsReconnectRefresh) {
           const selectedOfflinePlace = restaurants.find(place => place.id === selectedId && place.offline_pending);
+          if (!result.error) wasOfflineRef.current = false;
           await refreshGroup();
-          if (selectedOfflinePlace?.source && selectedOfflinePlace?.source_id) {
+          if (result.synced > 0 && selectedOfflinePlace?.source && selectedOfflinePlace?.source_id) {
             const { data: resolvedPlace } = await supabase.from('restaurant_catalog').select('id')
               .eq('source', selectedOfflinePlace.source).eq('source_id', selectedOfflinePlace.source_id).maybeSingle();
             if (resolvedPlace?.id) setSelectedId(resolvedPlace.id);
@@ -5002,9 +5016,10 @@ function App() {
       const queuedPlace = restaurants.find(place => place.id === selectedId && place.offline_pending);
       const result = await flushPendingMapChanges(supabase, currentUser.id);
       setPendingSyncCount(result.remaining);
-      if (result.synced > 0) {
+      if (result.synced > 0 || result.remaining === 0) {
         await refreshGroup();
-        if (queuedPlace?.source && queuedPlace?.source_id) {
+        wasOfflineRef.current = false;
+        if (result.synced > 0 && queuedPlace?.source && queuedPlace?.source_id) {
           const { data: resolvedPlace } = await supabase.from('restaurant_catalog').select('id')
             .eq('source', queuedPlace.source).eq('source_id', queuedPlace.source_id).maybeSingle();
           if (resolvedPlace?.id) setSelectedId(resolvedPlace.id);
