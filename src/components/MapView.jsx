@@ -130,22 +130,31 @@ function makePlaceMarker(map, place, status, active, onSelect, members, visits, 
   }
   element.appendChild(content);
 
-  const placeFavorites = (favorites || []).filter(item => item.restaurant_id === place.id);
+  const placeFavorites = (favorites || [])
+    .filter(item => item.restaurant_id === place.id)
+    .sort((a, b) => Number(b.user_id === currentUserId) - Number(a.user_id === currentUserId));
   if (placeFavorites.length) {
+    const favoriteMembers = placeFavorites.slice(0, 2)
+      .map(favorite => members.find(item => item.user_id === favorite.user_id))
+      .filter(Boolean);
+    const primaryFavorite = favoriteMembers[0];
+    element.classList.add('has-favorite');
+    element.style.setProperty('--favorite-ring-color', primaryFavorite?.color_hex || '#B8A09F');
+
     const favoriteLayer = document.createElement('span');
     favoriteLayer.className = 'mzs-map-favorite-hearts';
-    placeFavorites.slice(0, 2).forEach(favorite => {
-      const member = members.find(item => item.user_id === favorite.user_id);
-      const heart = document.createElement('span');
-      heart.className = 'mzs-map-favorite-heart';
-      heart.textContent = '♥';
-      heart.style.color = member?.color_hex || '#B8A09F';
-      heart.title = (member?.display_name || 'Участник') + ' добавил в избранное';
-      favoriteLayer.appendChild(heart);
+    favoriteMembers.forEach(member => {
+      const heartBadge = document.createElement('span');
+      heartBadge.className = 'mzs-map-favorite-heart';
+      heartBadge.textContent = '♥';
+      heartBadge.style.setProperty('--favorite-color', member.color_hex || '#B8A09F');
+      heartBadge.title = (member.display_name || 'Участник') + ' добавил в избранное';
+      favoriteLayer.appendChild(heartBadge);
     });
     markerRoot.appendChild(favoriteLayer);
+    const favoriteNames = favoriteMembers.map(member => member.display_name || 'Участник').join(' и ');
     const previousLabel = element.getAttribute('aria-label') || 'Мак';
-    element.setAttribute('aria-label', previousLabel + ', в избранном у ' + placeFavorites.length + ' участников');
+    element.setAttribute('aria-label', previousLabel + ', в избранном у ' + favoriteNames);
   }
 
   const lngLat = [Number(place.lng), Number(place.lat)];
