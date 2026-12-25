@@ -16473,13 +16473,11 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   filter: none !important;
 }
 @media (hover: hover) and (pointer: fine) {
-  .redesigned-app.holiday-theme .pair-panel .pair-bauble-hover-zone:hover > .pair-person-avatar.profile-avatar.mine,
-  .redesigned-app.holiday-theme .pair-panel .pair-bauble-hover-zone:has(> .pair-person-avatar.mine:hover) > .pair-person-avatar.profile-avatar.mine {
+  .redesigned-app.holiday-theme .pair-panel .pair-bauble-hover-zone:hover > .pair-person-avatar.profile-avatar.mine {
     transform: rotate(-12deg) !important;
     rotate: none !important;
   }
-  .redesigned-app.holiday-theme .pair-panel .pair-bauble-hover-zone:hover > .pair-person-avatar.profile-avatar.friend,
-  .redesigned-app.holiday-theme .pair-panel .pair-bauble-hover-zone:has(> .pair-person-avatar.friend:hover) > .pair-person-avatar.profile-avatar.friend {
+  .redesigned-app.holiday-theme .pair-panel .pair-bauble-hover-zone:hover > .pair-person-avatar.profile-avatar.friend {
     transform: rotate(12deg) !important;
     rotate: none !important;
   }
