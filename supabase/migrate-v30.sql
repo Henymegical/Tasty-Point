@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS public.place_visit_days (
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   visited_on date NOT NULL,
   visit_count integer NOT NULL DEFAULT 1 CHECK (visit_count BETWEEN 1 AND 999),
+  legacy_seed boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT place_visit_days_unique UNIQUE (restaurant_id, user_id, visited_on)
@@ -101,6 +102,7 @@ BEGIN
   ON CONFLICT (restaurant_id, user_id, visited_on)
   DO UPDATE SET
     visit_count = LEAST(999, public.place_visit_days.visit_count + EXCLUDED.visit_count),
+    legacy_seed = false,
     updated_at = clock_timestamp();
 END;
 $function$;
@@ -171,9 +173,78 @@ $function$;
 REVOKE ALL ON FUNCTION public.mzs_move_place_visit_day(uuid, uuid, date, date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.mzs_move_place_visit_day(uuid, uuid, date, date) TO authenticated;
 
+
+CREATE OR REPLACE FUNCTION public.mzs_remove_place_visit_days(
+  p_operation_id uuid,
+  p_restaurant_id uuid,
+  p_count_delta integer DEFAULT 1
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_inserted integer;
+  v_remaining integer;
+  v_day record;
+  v_take integer;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+  IF p_operation_id IS NULL OR p_restaurant_id IS NULL THEN
+    RAISE EXCEPTION 'Visit operation and place are required';
+  END IF;
+  IF p_count_delta IS NULL OR p_count_delta < 1 OR p_count_delta > 999 THEN
+    RAISE EXCEPTION 'Visit decrement must be between 1 and 999';
+  END IF;
+  IF NOT public.is_restaurant_in_my_groups(p_restaurant_id) THEN
+    RAISE EXCEPTION 'Place is not available in your groups';
+  END IF;
+
+  INSERT INTO public.place_visit_day_operations (
+    operation_id, restaurant_id, user_id, visited_on, visit_count_delta
+  )
+  VALUES (p_operation_id, p_restaurant_id, v_user_id, current_date, p_count_delta)
+  ON CONFLICT (operation_id) DO NOTHING;
+
+  GET DIAGNOSTICS v_inserted = ROW_COUNT;
+  IF v_inserted = 0 THEN
+    RETURN;
+  END IF;
+
+  v_remaining := p_count_delta;
+  FOR v_day IN
+    SELECT id, visit_count
+    FROM public.place_visit_days
+    WHERE restaurant_id = p_restaurant_id
+      AND user_id = v_user_id
+      AND legacy_seed = false
+    ORDER BY visited_on DESC
+    FOR UPDATE
+  LOOP
+    EXIT WHEN v_remaining <= 0;
+    v_take := LEAST(v_remaining, v_day.visit_count);
+    IF v_take >= v_day.visit_count THEN
+      DELETE FROM public.place_visit_days WHERE id = v_day.id;
+    ELSE
+      UPDATE public.place_visit_days
+      SET visit_count = visit_count - v_take, updated_at = clock_timestamp()
+      WHERE id = v_day.id;
+    END IF;
+    v_remaining := v_remaining - v_take;
+  END LOOP;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.mzs_remove_place_visit_days(uuid, uuid, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.mzs_remove_place_visit_days(uuid, uuid, integer) TO authenticated;
+
 -- Backfill only the first visit date that the old schema actually knows.
-INSERT INTO public.place_visit_days (restaurant_id, user_id, visited_on, visit_count)
-SELECT restaurant_id, user_id, visited_on, 1
+INSERT INTO public.place_visit_days (restaurant_id, user_id, visited_on, visit_count, legacy_seed)
+SELECT restaurant_id, user_id, visited_on, 1, true
 FROM public.place_visits
 ON CONFLICT (restaurant_id, user_id, visited_on) DO NOTHING;
 
