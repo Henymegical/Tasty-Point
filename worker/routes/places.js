@@ -87,19 +87,19 @@ function normalizeOfficialRestaurant(record) {
       ].filter(Boolean).join(", ");
   const city = nestedName(record.city ?? record.city_name ?? record.cityName ?? record.locality);
   const region = nestedName(record.region ?? record.region_name ?? record.regionName ?? record.area);
-  const id = String(record.id ?? record.restaurant_id ?? record.restaurantId ?? record.object_id ?? "").trim();
+  const id = String(record.id ?? record._id ?? record.restaurant_id ?? record.restaurantId ?? record.object_id ?? "").trim();
   const sourceId = id || "coord:" + lat.toFixed(6) + ":" + lng.toFixed(6);
 
   return {
     source: "vkusnoitochka",
     source_id: sourceId,
-    official_id: id || null,
     name: String(record.name || record.title || record.restaurantName || "Вкусно — и точка"),
     address,
     city,
     region,
     lat,
-    lng
+    lng,
+    metadata: { official_catalog_id: id || null }
   };
 }
 
