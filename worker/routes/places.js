@@ -29,10 +29,15 @@ function coordinatePair(record) {
     record.coordinates,
     record.coordinate,
     record.location,
+    record.location?.coordinates,
     record.geo,
+    record.geo?.coordinates,
     record.geo_point,
     record.point,
+    record.point?.coordinates,
     record.position,
+    record.address?.coordinates,
+    record.address?.location,
     record.geometry?.coordinates
   ];
   for (const value of candidates) {
@@ -62,7 +67,7 @@ function findRestaurantRecords(payload, depth = 0) {
     return [];
   }
   if (typeof payload !== "object") return [];
-  for (const key of ["items", "restaurants", "results", "result", "data", "features", "locations"]) {
+  for (const key of ["items", "restaurants", "results", "result", "data", "features", "locations", "list", "records", "rows"]) {
     if (payload[key] !== undefined) {
       const found = findRestaurantRecords(payload[key], depth + 1);
       if (found.length) return found;
@@ -85,8 +90,10 @@ function normalizeOfficialRestaurant(record) {
         addressValue?.street || addressValue?.streetName || addressValue?.street_name,
         addressValue?.house || addressValue?.houseNumber || addressValue?.house_number || addressValue?.building
       ].filter(Boolean).join(", ");
-  const city = nestedName(record.city ?? record.city_name ?? record.cityName ?? record.locality);
-  const region = nestedName(record.region ?? record.region_name ?? record.regionName ?? record.area);
+  const city = nestedName(record.city ?? record.city_name ?? record.cityName ?? record.locality
+    ?? addressValue?.city ?? addressValue?.locality);
+  const region = nestedName(record.region ?? record.region_name ?? record.regionName ?? record.area
+    ?? addressValue?.region ?? addressValue?.regionName);
   const id = String(record.id ?? record._id ?? record.restaurant_id ?? record.restaurantId ?? record.object_id ?? "").trim();
   const sourceId = id || "coord:" + lat.toFixed(6) + ":" + lng.toFixed(6);
 
