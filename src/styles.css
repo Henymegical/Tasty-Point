@@ -13293,6 +13293,7 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 /* Mini profile: a cohesive, dark glass panel instead of the legacy generic modal. */
 .chat-mini-profile-backdrop {
   z-index:1600;
+  align-items:center !important;
   padding:16px !important;
   background:rgba(4,8,14,.70) !important;
   -webkit-backdrop-filter:blur(16px) saturate(135%) !important;
@@ -13302,7 +13303,8 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   box-sizing:border-box;
   width:min(440px,calc(100vw - 28px)) !important;
   max-height:min(86dvh,720px) !important;
-  overflow:hidden !important;
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
   padding:0 !important;
   border:1px solid rgba(204,219,240,.15) !important;
   border-radius:21px !important;
