@@ -2499,7 +2499,6 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
 function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,visits,ratings,favorites=[],members=[],onOpenPlace}) {
   const visitedCount=new Set(visits.map(row=>row.restaurant_id).filter(Boolean)).size;
   const totalVisitCount=visits.reduce((sum,row)=>sum+getVisitCount(row),0);
-  const ratedCount=new Set(ratings.map(row=>row.restaurant_id).filter(Boolean)).size;
   const average=getGroupRatingSummary(ratings).average;
   const months=Array.from({length:6},(_,index)=>{
     const date=new Date();date.setDate(1);date.setMonth(date.getMonth()-(5-index));
@@ -2509,6 +2508,7 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
   const maxMonth=Math.max(1,...byMonth);
   const distribution=[1,2,3,4,5].map(score=>ratings.filter(row=>{const value=getRatingAverage(row);return value!==null&&Math.round(value)===score;}).length);
   const totalRatedReviews=distribution.reduce((sum,count)=>sum+count,0);
+  const ratedReviewWord = totalRatedReviews % 10 === 1 && totalRatedReviews % 100 !== 11 ? 'оценке' : 'оценкам';
   const byPlace=new Map();
   ratings.forEach(row=>{const value=getRatingAverage(row);if(!row.restaurant_id||value===null)return;if(!byPlace.has(row.restaurant_id))byPlace.set(row.restaurant_id,[]);byPlace.get(row.restaurant_id).push(value);});
   const topPlaces=[...byPlace.entries()].map(([id,values])=>({place:restaurants.find(row=>row.id===id),average:values.reduce((sum,x)=>sum+x,0)/values.length,votes:values.length}))
@@ -2540,7 +2540,7 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
       <div className="stats-aggregate-kpi">
         <small>Средняя оценка</small>
         <strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}</strong>
-        <span>{totalRatedReviews ? 'по ' + totalRatedReviews + ' ' + (totalRatedReviews === 1 ? 'оценке' : totalRatedReviews < 5 ? 'оценкам' : 'оценкам') : 'пока нет оценок'}</span>
+        <span>{totalRatedReviews ? 'по ' + totalRatedReviews + ' ' + ratedReviewWord : 'пока нет оценок'}</span>
       </div>
     </div>
     <div className="stats-aggregate-chart-grid">
