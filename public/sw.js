@@ -26,7 +26,7 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys
-        .filter(key => ![CACHE_NAME, MAP_CACHE_NAME, IMAGE_CACHE_NAME].includes(key))
+        .filter(key => key.startsWith('our-macs-shell-') && key !== CACHE_NAME)
         .map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
