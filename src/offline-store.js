@@ -1,0 +1,322 @@
+const DB_NAME = 'mzs-offline-v1';
+const DB_VERSION = 1;
+const SNAPSHOTS = 'mapSnapshots';
+const OUTBOX = 'outbox';
+
+let databasePromise;
+
+function openDatabase() {
+  if (typeof indexedDB === 'undefined') {
+    return Promise.reject(new Error('Локальное хранилище недоступно в этом браузере.'));
+  }
+  if (databasePromise) return databasePromise;
+
+  databasePromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(SNAPSHOTS)) {
+        const snapshots = database.createObjectStore(SNAPSHOTS, { keyPath: 'key' });
+        snapshots.createIndex('byUser', 'userId', { unique: false });
+      }
+      if (!database.objectStoreNames.contains(OUTBOX)) {
+        const outbox = database.createObjectStore(OUTBOX, { keyPath: 'id' });
+        outbox.createIndex('byUser', 'userId', { unique: false });
+        outbox.createIndex('byCreatedAt', 'createdAt', { unique: false });
+      }
+    };
+    request.onsuccess = () => {
+      const database = request.result;
+      database.onversionchange = () => {
+        database.close();
+        databasePromise = null;
+      };
+      resolve(database);
+    };
+    request.onerror = () => {
+      databasePromise = null;
+      reject(request.error || new Error('Не удалось открыть локальное хранилище.'));
+    };
+    request.onblocked = () => {
+      databasePromise = null;
+      reject(new Error('Локальное хранилище занято другой вкладкой. Закрой старую вкладку МЗС и попробуй снова.'));
+    };
+  });
+  return databasePromise;
+}
+
+function requestValue(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Ошибка локального хранилища.'));
+  });
+}
+
+function transactionDone(transaction) {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error || new Error('Транзакция локального хранилища отменена.'));
+    transaction.onerror = () => reject(transaction.error || new Error('Ошибка локальной транзакции.'));
+  });
+}
+
+async function withStore(storeName, mode, action) {
+  const database = await openDatabase();
+  const transaction = database.transaction(storeName, mode);
+  const store = transaction.objectStore(storeName);
+  let result;
+  try {
+    result = await action(store, transaction);
+    await transactionDone(transaction);
+    return result;
+  } finally {
+    // Keep the connection reusable; version changes close it explicitly.
+  }
+}
+
+function snapshotKey(userId, collectionId) {
+  return String(userId) + ':' + String(collectionId);
+}
+
+export async function saveMapSnapshot(userId, collectionId, data) {
+  if (!userId || !collectionId || !data) return false;
+  const record = {
+    key: snapshotKey(userId, collectionId),
+    userId: String(userId),
+    collectionId: String(collectionId),
+    savedAt: Date.now(),
+    data
+  };
+  await withStore(SNAPSHOTS, 'readwrite', store => requestValue(store.put(record)));
+  return true;
+}
+
+export async function readMapSnapshot(userId, collectionId = null) {
+  if (!userId) return null;
+  return withStore(SNAPSHOTS, 'readonly', async store => {
+    if (collectionId) {
+      const exact = await requestValue(store.get(snapshotKey(userId, collectionId)));
+      if (exact) return exact;
+    }
+    const records = await requestValue(store.index('byUser').getAll(String(userId)));
+    return (records || []).sort((a, b) => Number(b.savedAt) - Number(a.savedAt))[0] || null;
+  });
+}
+
+export async function enqueueMapChange({ userId, collectionId, type, payload }) {
+  if (!userId || !collectionId || !type || !payload) {
+    throw new Error('Не удалось подготовить локальное изменение для синхронизации.');
+  }
+  const record = {
+    id: crypto.randomUUID(),
+    userId: String(userId),
+    collectionId: String(collectionId),
+    type,
+    payload,
+    createdAt: Date.now(),
+    attempts: 0,
+    lastError: ''
+  };
+  await withStore(OUTBOX, 'readwrite', store => requestValue(store.add(record)));
+  return record;
+}
+
+export async function getPendingMapChanges(userId) {
+  if (!userId) return [];
+  return withStore(OUTBOX, 'readonly', async store => {
+    const records = await requestValue(store.index('byUser').getAll(String(userId)));
+    return (records || []).sort((a, b) => Number(a.createdAt) - Number(b.createdAt));
+  });
+}
+
+export async function getPendingMapChangeCount(userId) {
+  return (await getPendingMapChanges(userId)).length;
+}
+
+async function runDelete(client, table, filters) {
+  let query = client.from(table).delete();
+  for (const [column, value] of Object.entries(filters || {})) {
+    query = query.eq(column, value);
+  }
+  const { error } = await query;
+  if (error) throw error;
+}
+
+async function runQueuedChange(client, item) {
+  const payload = item.payload || {};
+  const userId = item.userId;
+
+  if (item.type === 'place-add') {
+    const { data: place, error: placeError } = await client
+      .from('restaurant_catalog')
+      .upsert(payload.restaurant, { onConflict: 'source,source_id' })
+      .select('id').single();
+    if (placeError) throw placeError;
+    const restaurantId = place.id;
+
+    await runDelete(client, 'place_exclusions', {
+      user_id: userId,
+      restaurant_id: restaurantId
+    });
+
+    const links = (payload.groupIds || [item.collectionId]).map(collectionId => ({
+      collection_id: collectionId,
+      restaurant_id: restaurantId,
+      added_by: userId,
+      custom_name: collectionId === item.collectionId ? (payload.customName || 'Мак') : 'Мак'
+    }));
+    const { error: linkError } = await client.from('collection_places')
+      .upsert(links, { onConflict: 'collection_id,restaurant_id', ignoreDuplicates: true });
+    if (linkError) throw linkError;
+
+    const saves = (payload.groupIds || [item.collectionId]).map(collectionId => ({
+      collection_id: collectionId,
+      restaurant_id: restaurantId,
+      user_id: userId
+    }));
+    const { error: saveError } = await client.from('collection_place_saves')
+      .upsert(saves, { onConflict: 'collection_id,restaurant_id,user_id', ignoreDuplicates: true });
+    if (saveError) throw saveError;
+
+    if (payload.markVisited) {
+      const { error: visitError } = await client.from('place_visits').upsert({
+        restaurant_id: restaurantId,
+        user_id: userId,
+        visited_on: payload.visitedOn,
+        visit_count: payload.visitCount,
+        note: payload.note || ''
+      }, { onConflict: 'restaurant_id,user_id' });
+      if (visitError) throw visitError;
+    }
+    if (payload.markVisited && payload.scores) {
+      const { error: ratingError } = await client.from('place_ratings').upsert({
+        restaurant_id: restaurantId,
+        user_id: userId,
+        ...payload.scores,
+        updated_at: payload.updatedAt || new Date().toISOString()
+      }, { onConflict: 'restaurant_id,user_id' });
+      if (ratingError) throw ratingError;
+    }
+    return;
+  }
+
+  if (item.type === 'impression-save') {
+    const { error: visitError } = await client.from('place_visits').upsert({
+      restaurant_id: payload.restaurantId,
+      user_id: userId,
+      visited_on: payload.visitedOn,
+      visit_count: payload.visitCount,
+      note: payload.note || ''
+    }, { onConflict: 'restaurant_id,user_id' });
+    if (visitError) throw visitError;
+
+    if (payload.scores) {
+      const { error } = await client.from('place_ratings').upsert({
+        restaurant_id: payload.restaurantId,
+        user_id: userId,
+        ...payload.scores,
+        updated_at: payload.updatedAt || new Date().toISOString()
+      }, { onConflict: 'restaurant_id,user_id' });
+      if (error) throw error;
+    } else if (payload.clearRating) {
+      await runDelete(client, 'place_ratings', {
+        restaurant_id: payload.restaurantId,
+        user_id: userId
+      });
+    }
+
+    const saves = (payload.groupIds || [item.collectionId]).map(collectionId => ({
+      collection_id: collectionId,
+      restaurant_id: payload.restaurantId,
+      user_id: userId
+    }));
+    const { error: saveError } = await client.from('collection_place_saves')
+      .upsert(saves, { onConflict: 'collection_id,restaurant_id,user_id', ignoreDuplicates: true });
+    if (saveError) throw saveError;
+    return;
+  }
+
+  if (item.type === 'favorite-toggle') {
+    if (payload.favorite) {
+      const { error } = await client.from('place_favorites').upsert({
+        restaurant_id: payload.restaurantId,
+        user_id: userId
+      }, { onConflict: 'restaurant_id,user_id', ignoreDuplicates: true });
+      if (error) throw error;
+    } else {
+      await runDelete(client, 'place_favorites', {
+        restaurant_id: payload.restaurantId,
+        user_id: userId
+      });
+    }
+    return;
+  }
+
+  if (item.type === 'place-unsave') {
+    // Delete only the current user's own photo and personal records.
+    const imageResult = await client.from('place_card_images')
+      .select('storage_path').eq('restaurant_id', payload.restaurantId).eq('user_id', userId).maybeSingle();
+    if (!imageResult.error && imageResult.data?.storage_path) {
+      const { error: storageError } = await client.storage.from('place-card-images').remove([imageResult.data.storage_path]);
+      if (storageError) throw storageError;
+      await runDelete(client, 'place_card_images', { restaurant_id: payload.restaurantId, user_id: userId });
+    }
+    await runDelete(client, 'place_visits', { restaurant_id: payload.restaurantId, user_id: userId });
+    await runDelete(client, 'place_ratings', { restaurant_id: payload.restaurantId, user_id: userId });
+    await runDelete(client, 'place_favorites', { restaurant_id: payload.restaurantId, user_id: userId });
+    await runDelete(client, 'collection_place_saves', { restaurant_id: payload.restaurantId, user_id: userId });
+    return;
+  }
+
+  if (item.type === 'place-rename') {
+    const { error } = await client.from('collection_places')
+      .update({ custom_name: payload.customName })
+      .eq('collection_id', item.collectionId)
+      .eq('restaurant_id', payload.restaurantId);
+    if (error) throw error;
+    return;
+  }
+
+  throw new Error('Неизвестный тип локального изменения: ' + item.type);
+}
+
+export async function flushPendingMapChanges(client, userId) {
+  if (!client || !userId || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    return { synced: 0, remaining: await getPendingMapChangeCount(userId), error: null };
+  }
+  const pending = await getPendingMapChanges(userId);
+  let synced = 0;
+  let error = null;
+  for (const item of pending) {
+    try {
+      await runQueuedChange(client, item);
+      await withStore(OUTBOX, 'readwrite', store => requestValue(store.delete(item.id)));
+      synced += 1;
+    } catch (syncError) {
+      error = syncError;
+      await withStore(OUTBOX, 'readwrite', async store => {
+        const latest = await requestValue(store.get(item.id));
+        if (latest) {
+          latest.attempts = (latest.attempts || 0) + 1;
+          latest.lastError = String(syncError?.message || syncError || 'Sync failed').slice(0, 500);
+          await requestValue(store.put(latest));
+        }
+      });
+      // Keep later changes in order. A dependent item may require this one.
+      break;
+    }
+  }
+  return { synced, remaining: await getPendingMapChangeCount(userId), error };
+}
+
+export async function clearUserOfflineData(userId) {
+  if (!userId) return;
+  const snapshots = await withStore(SNAPSHOTS, 'readonly', store => requestValue(store.index('byUser').getAll(String(userId))));
+  const pending = await getPendingMapChanges(userId);
+  await withStore(SNAPSHOTS, 'readwrite', async store => {
+    for (const item of snapshots || []) await requestValue(store.delete(item.key));
+  });
+  await withStore(OUTBOX, 'readwrite', async store => {
+    for (const item of pending || []) await requestValue(store.delete(item.id));
+  });
+}
