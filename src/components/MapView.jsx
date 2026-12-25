@@ -85,7 +85,7 @@ function ratingAverageForPlace(place, ratings) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
-function makePlaceMarker(map, place, status, active, onSelect, members, visits, ratings, favorites, currentUserId, previewPopupRef) {
+function makePlaceMarker(map, place, status, active, onSelect, members, visits, ratings, favorites, currentUserId, groupColor, previewPopupRef) {
   // MapLibre controls the outer node's absolute positioning and transform.
   // Keep the visible pin as a child so app CSS cannot override MapLibre's marker root.
   const markerRoot = document.createElement('div');
@@ -140,7 +140,7 @@ function makePlaceMarker(map, place, status, active, onSelect, members, visits, 
       .filter(Boolean);
     const primaryFavorite = favoriteMembers[0];
     element.classList.add('has-favorite');
-    element.style.setProperty('--favorite-ring-color', primaryFavorite?.color_hex || '#B8A09F');
+    element.style.setProperty('--favorite-ring-color', favoriteMembers.length > 1 ? (groupColor || '#B8A09F') : (primaryFavorite?.color_hex || '#B8A09F'));
 
     const favoriteLayer = document.createElement('span');
     favoriteLayer.className = 'mzs-map-favorite-hearts';
@@ -207,7 +207,7 @@ function makePlaceMarker(map, place, status, active, onSelect, members, visits, 
   return new MapLibreMarker({ element: markerRoot, anchor: 'center' }).setLngLat(lngLat);
 }
 
-function makeClusterMarker(map, places, members, visits, favorites, currentUserId, onSelect) {
+function makeClusterMarker(map, places, members, visits, favorites, currentUserId, groupColor, onSelect) {
   const markerRoot = document.createElement('div');
   markerRoot.className = 'mzs-map-marker-root mzs-map-cluster-root';
   const button = document.createElement('button');
@@ -241,7 +241,7 @@ function makeClusterMarker(map, places, members, visits, favorites, currentUserI
   button.append(avatarStrip, count);
   if (favoriteMembers.length) {
     button.classList.add('has-favorite');
-    button.style.setProperty('--favorite-ring-color', favoriteMembers[0]?.color_hex || '#B8A09F');
+    button.style.setProperty('--favorite-ring-color', favoriteMembers.length > 1 ? (groupColor || '#B8A09F') : (favoriteMembers[0]?.color_hex || '#B8A09F'));
     const favoriteLayer = document.createElement('span');
     favoriteLayer.className = 'mzs-map-favorite-hearts mzs-cluster-favorite-hearts';
     favoriteMembers.forEach(member => {
@@ -1125,19 +1125,19 @@ export default function MapView({
       });
       grid.forEach(clusterPlaces => {
         if (clusterPlaces.length > 1) {
-          addMarker(makeClusterMarker(map, clusterPlaces, members, visits, favorites || [], currentUserId, id => onSelectRef.current(id)));
+          addMarker(makeClusterMarker(map, clusterPlaces, members, visits, favorites || [], currentUserId, groupColor, id => onSelectRef.current(id)));
         } else individual.push(clusterPlaces[0]);
       });
       individual.forEach(place => {
         const status = statusForPlace(place, visits, currentUserId, adminMode);
         addMarker(makePlaceMarker(map, place, status, selectedId === place.id,
-          id => onSelectRef.current(id), members, visits, ratings || [], favorites || [], currentUserId, previewPopupRef));
+          id => onSelectRef.current(id), members, visits, ratings || [], favorites || [], currentUserId, groupColor, previewPopupRef));
       });
     } else {
       located.forEach(place => {
         const status = statusForPlace(place, visits, currentUserId, adminMode);
         addMarker(makePlaceMarker(map, place, status, selectedId === place.id,
-          id => onSelectRef.current(id), members, visits, ratings || [], favorites || [], currentUserId, previewPopupRef));
+          id => onSelectRef.current(id), members, visits, ratings || [], favorites || [], currentUserId, groupColor, previewPopupRef));
       });
     }
     return () => {
@@ -1146,7 +1146,7 @@ export default function MapView({
       placeMarkersRef.current.forEach(marker => marker.remove());
       placeMarkersRef.current = [];
     };
-  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, favorites, members, currentUserId, selectedId, adminMode, zoom, bounds, historyPlaceIds, pickMode, showHeatmap]);
+  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, favorites, members, currentUserId, groupColor, selectedId, adminMode, zoom, bounds, historyPlaceIds, pickMode, showHeatmap]);
 
   useEffect(() => {
     const map = mapRef.current;
