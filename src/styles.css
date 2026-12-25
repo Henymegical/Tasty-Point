@@ -12171,3 +12171,54 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   .stats-rating-distribution-card .stats-chart-foot > .stats-total-ratings-value .mzs-animated-number {
   color:#f08f86 !important;
 }
+
+
+/* Keep the chat composer on one row on narrow screens. A legacy flex-wrap
+   rule was pushing the location button onto a second line. */
+@media (max-width: 560px) {
+  .redesigned-app .chat-composer {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 40px 42px !important;
+    grid-template-rows: minmax(42px, auto) !important;
+    align-items: end !important;
+    flex-direction: initial !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+  }
+  .redesigned-app .chat-composer textarea {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    flex: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 42px !important;
+    max-height: 90px !important;
+    resize: none !important;
+    overflow-x: hidden !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+  .redesigned-app .chat-composer textarea::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  .redesigned-app .chat-composer .chat-share-place-button {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    align-self: end !important;
+    flex: none !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 42px !important;
+  }
+  .redesigned-app .chat-composer > .button {
+    grid-column: 3 !important;
+    grid-row: 1 !important;
+    align-self: end !important;
+    flex: none !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+  }
+}
