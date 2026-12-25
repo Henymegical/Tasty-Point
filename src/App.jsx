@@ -5217,23 +5217,31 @@ function App() {
     const userId = activeUser?.id;
     if (!userId || !place?.id) return false;
     if (!isDemo && !favoriteSchemaReady) {
-      notify('Чтобы использовать избранное, выполни supabase/migrate-v28.sql в Supabase SQL Editor.');
+      notify('Чтобы использовать избранное, выполни supabase/migrate-v28.sql в SQL Editor Supabase.');
       return false;
     }
 
-    const wasFavorite = placeFavorites.some(item =>
-      item.restaurant_id === place.id && item.user_id === userId);
+    const previousFavorite = placeFavorites.find(item =>
+      item.restaurant_id === place.id && item.user_id === userId) || null;
+    const wasFavorite = Boolean(previousFavorite);
     const nextFavorite = !wasFavorite;
-    const favoriteRow = {
-      restaurant_id: place.id,
-      user_id: userId,
-      created_at: new Date().toISOString()
-    };
-    setPlaceFavorites(old => nextFavorite
-      ? [...old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), favoriteRow]
-      : old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)));
+    const favoriteRow = { restaurant_id: place.id, user_id: userId, created_at: new Date().toISOString() };
+    const nextFavorites = nextFavorite
+      ? [...placeFavorites.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), favoriteRow]
+      : placeFavorites.filter(item => !(item.restaurant_id === place.id && item.user_id === userId));
+    const groupIds = [...new Set([collection?.id, ...(availableGroups || []).map(group => group.id)].filter(Boolean))];
 
-    if (isDemo) return true;
+    setPlaceFavorites(nextFavorites);
+    setAllGroupInsights(null);
+
+    if (isDemo) {
+      const nextDemoState = { ...demoState, placeFavorites: nextFavorites };
+      setDemoState(nextDemoState);
+      saveDemoState(nextDemoState);
+      await logActivity(groupIds, nextFavorite ? 'favorite_added' : 'favorite_removed', place, { favorite: nextFavorite });
+      return true;
+    }
+
     try {
       if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
         await enqueueMapChange({
@@ -5244,7 +5252,10 @@ function App() {
             restaurantId: place.id,
             restaurantSource: place.source,
             restaurantSourceId: place.source_id,
-            favorite: nextFavorite
+            favorite: nextFavorite,
+            groupIds,
+            placeName: place.custom_name || place.name || 'Мак',
+            locationSnapshot: formatLocationLine(place)
           }
         });
         setPendingSyncCount(await getPendingMapChangeCount(userId));
@@ -5261,10 +5272,11 @@ function App() {
           .eq('restaurant_id', place.id).eq('user_id', userId);
         if (error) throw error;
       }
+      await logActivity(groupIds, nextFavorite ? 'favorite_added' : 'favorite_removed', place, { favorite: nextFavorite });
       return true;
     } catch (error) {
       setPlaceFavorites(old => wasFavorite
-        ? [...old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), favoriteRow]
+        ? [...old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), previousFavorite]
         : old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)));
       if (/place_favorites|schema cache|does not exist/i.test(error?.message || '')) {
         setFavoriteSchemaReady(false);
@@ -5272,7 +5284,8 @@ function App() {
       } else notify(error?.message || 'Не удалось изменить избранное');
       return false;
     }
-  }, [activeUser?.id, isDemo, favoriteSchemaReady, placeFavorites, isOnline, collection?.id, notify]);
+  }, [activeUser?.id, isDemo, favoriteSchemaReady, placeFavorites, isOnline, collection?.id,
+    availableGroups, demoState, logActivity, notify]);
 
   const handleCopyInvite = useCallback(async () => {
     try { await navigator.clipboard.writeText(collection?.invite_code || ''); notify('Код приглашения скопирован'); }
