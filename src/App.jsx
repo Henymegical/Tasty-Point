@@ -1207,7 +1207,7 @@ function PasswordRecoveryScreen({ hasSession }) {
 
 function FriesMark({ small = false }) {
   return <div className={cx('fries-mark mzs-mark', small && 'small')} aria-label="МЗС">
-    <img src="/icon.png?v=18" alt="" draggable="false" />
+    <img src="/mzs-logo.png?v=2" alt="" draggable="false" />
   </div>;
 }
 
@@ -5115,8 +5115,8 @@ function App() {
           ).reduce((latest, value) => Math.max(latest, value), 0);
           const options = {
             body,
-            icon: '/icon.png?v=18',
-            badge: '/icon.png?v=18',
+            icon: '/mzs-logo.png?v=2',
+            badge: '/mzs-logo.png?v=2',
             tag: notificationTag,
             timestamp: latestMessageAt || Date.now(),
             data: {
@@ -6529,9 +6529,8 @@ useEffect(() => {
     /type=recovery/i.test(window.location.hash)
   );
   if (booting) return <div className="loading-screen redesigned-app">
-    <div className="loading-mark brand-mark"><FriesMark small /></div>
+    <img className="loading-wordmark" src="/text.png?v=1" alt="МЗС" draggable="false" />
     <div className="loading-copy">
-      <b>МАКА ЗА СТРОЧЕСТВО</b>
       <span>ЗАГРУЗКА КАРТЫ</span>
     </div>
     <div className="loading-progress" aria-label="Загрузка"><i/></div>
