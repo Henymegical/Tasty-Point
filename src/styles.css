@@ -16032,40 +16032,6 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   box-shadow: none !important;
 }
 
-/* Both participant baubles use the same attachment geometry and smoothly lean on hover. */
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
-  transform-origin: 50% calc(0px - var(--ornament-drop)) !important;
-  rotate: 0deg !important;
-  animation: none !important;
-  transition: rotate .52s cubic-bezier(.2,.72,.22,1) !important;
-}
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
-  top: calc(0px - var(--ornament-drop)) !important;
-  left: 50% !important;
-  width: 1.2px !important;
-  height: var(--ornament-drop) !important;
-  transform: translateX(-50%) !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: var(--ornament-color, var(--member-mine)) !important;
-  box-shadow: none !important;
-}
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.profile-avatar-clickable:hover,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.profile-avatar-clickable:focus-visible {
-  transform: none !important;
-  filter: none !important;
-}
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:hover,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:focus-visible {
-  rotate: -11deg !important;
-}
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:hover,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:focus-visible {
-  rotate: 11deg !important;
-}
-
 /* Mobile wordmark stays left-aligned and has extra vertical room for Caveat descenders. */
 @media (max-width: 760px) {
   .redesigned-app.holiday-theme .topbar.brand-only,
@@ -16233,60 +16199,6 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   z-index: 4;
 }
 
-/* Participant cords start at the inside edge of the panel, not above its frame. */
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
-  --ornament-drop: 16px;
-  transform-origin: 50% calc(0px - var(--ornament-drop)) !important;
-  transform: rotate(0deg) !important;
-  transition: transform .62s cubic-bezier(.22,.72,.2,1) !important;
-}
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
-  content: "" !important;
-  top: calc(0px - var(--ornament-drop)) !important;
-  left: 50% !important;
-  width: 1.2px !important;
-  height: var(--ornament-drop) !important;
-  transform: translateX(-50%) !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: var(--ornament-color, var(--member-mine)) !important;
-  box-shadow: none !important;
-  z-index: 4;
-}
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.profile-avatar-clickable:hover,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.profile-avatar-clickable:focus-visible {
-  filter: none !important;
-}
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:hover,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:focus-visible {
-  transform: rotate(-11deg) !important;
-}
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:hover,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:focus-visible {
-  transform: rotate(11deg) !important;
-}
-
-@media (max-width: 760px) {
-  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account,
-  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover {
-    top: 13px !important;
-    right: 11px !important;
-    width: 33px !important;
-    height: 33px !important;
-    min-width: 33px !important;
-    transform-origin: 50% -5px !important;
-  }
-  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
-    --ornament-drop: 10px;
-  }
-}
-@media (max-width: 560px) {
-  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
-    --ornament-drop: 9.5px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .redesigned-app.holiday-theme .winter-garland-light,
   .redesigned-app.holiday-theme .winter-garland-light::before {
