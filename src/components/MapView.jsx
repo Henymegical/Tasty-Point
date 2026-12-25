@@ -1297,9 +1297,10 @@ export default function MapView({
       {!pickMode && !adminMode && mapReady && toolsContainer && createPortal(
         <div className="mzs-map-tools-inline" aria-label="Инструменты карты">
           <div className="map-feature-toolbar">
-            <button type="button" className={"map-feature-button" + (showHeatmap ? " active" : "")}
-              onClick={() => { setShowHeatmap(value => !value); setRandomNotice(''); }}
-              aria-pressed={showHeatmap} title="Тепловая карта" aria-label="Тепловая карта"><Flame size={16}/></button>
+            <button type="button" className="map-feature-button map-feature-button-disabled"
+              disabled aria-disabled="true" aria-pressed="false"
+              title="Тепловая карта временно отключена — вернёмся к ней позже"
+              aria-label="Тепловая карта, временно отключена"><Flame size={16}/></button>
             <button type="button" className={"map-feature-button" + (showHistory ? " active" : "")}
               onClick={() => { setShowHistory(value => !value); setHistoryValue(null); setRandomNotice(''); }}
               aria-pressed={showHistory} title="История посещений" aria-label="История посещений"><History size={16}/></button>

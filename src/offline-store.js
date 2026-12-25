@@ -167,6 +167,93 @@ async function runDeleteIfTableExists(client, table, filters) {
   }
 }
 
+async function recordPlaceVisitDay(client, operationId, restaurantId, visitedOn, countDelta) {
+  const delta = Math.max(0, Math.min(999, Math.floor(Number(countDelta) || 0)));
+  if (!delta) return;
+  const { error } = await client.rpc('mzs_record_place_visit_day', {
+    p_operation_id: operationId,
+    p_restaurant_id: restaurantId,
+    p_visited_on: visitedOn,
+    p_visit_count_delta: delta
+  });
+  if (error) throw error;
+}
+
+async function removePlaceVisitDays(client, operationId, restaurantId, countDelta) {
+  const delta = Math.max(0, Math.min(999, Math.floor(Number(countDelta) || 0)));
+  if (!delta) return;
+  const { error } = await client.rpc('mzs_remove_place_visit_days', {
+    p_operation_id: operationId,
+    p_restaurant_id: restaurantId,
+    p_count_delta: delta
+  });
+  if (error) throw error;
+}
+
+async function movePlaceVisitDay(client, operationId, restaurantId, fromDate, toDate) {
+  if (!fromDate || !toDate || fromDate === toDate) return;
+  const { error } = await client.rpc('mzs_move_place_visit_day', {
+    p_operation_id: operationId,
+    p_restaurant_id: restaurantId,
+    p_from_date: fromDate,
+    p_to_date: toDate
+  });
+  if (error) throw error;
+}
+
+function locationFromPlace(place) {
+  return [place?.address, place?.city, place?.region].filter(value => String(value || '').trim()).join(', ');
+}
+
+async function recordQueuedActivities(client, item, restaurantId, events) {
+  if (!Array.isArray(events) || !events.length) return;
+  const payload = item.payload || {};
+  const groupIds = [...new Set((payload.groupIds || [item.collectionId]).filter(Boolean))];
+  if (!groupIds.length) return;
+
+  let placeName = payload.placeName || payload.customName || payload.restaurant?.name || 'Мак';
+  let locationSnapshot = payload.locationSnapshot || locationFromPlace(payload.restaurant);
+  if ((!placeName || placeName === 'Мак') || !locationSnapshot) {
+    const { data: place, error: placeError } = await client.from('restaurant_catalog')
+      .select('name,address,city,region').eq('id', restaurantId).maybeSingle();
+    if (placeError) throw placeError;
+    placeName = payload.placeName || payload.customName || place?.name || placeName;
+    locationSnapshot = payload.locationSnapshot || locationFromPlace(place) || locationSnapshot;
+  }
+
+  const rows = groupIds.flatMap(collectionId => events.map(event => ({
+    operation_id: item.id,
+    collection_id: collectionId,
+    actor_id: item.userId,
+    event_type: event.eventType,
+    restaurant_id: restaurantId,
+    place_name: placeName || 'Мак',
+    location_snapshot: locationSnapshot || '',
+    details: event.details || {}
+  })));
+  const { data, error } = await client.from('collection_activity')
+    .upsert(rows, { onConflict: 'operation_id,collection_id,event_type', ignoreDuplicates: true })
+    .select('id');
+  if (error) throw error;
+
+  const activityIds = (data || []).map(row => row.id).filter(Boolean);
+  if (activityIds.length) {
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (accessToken) {
+        await fetch('/api/push/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+          body: JSON.stringify({ kind: 'activity', activityIds })
+        });
+      }
+    } catch {
+      // The activity rows are already stored; push delivery is best-effort.
+    }
+  }
+}
+
 async function upsertFirstVisit(client, visit, { allowDateChange = false } = {}) {
   const { data: existing, error: lookupError } = await client.from('place_visits')
     .select('visited_on')
@@ -234,6 +321,8 @@ async function runQueuedChange(client, item) {
         visit_count: payload.visitCount,
         note: payload.note || ''
       });
+      await recordPlaceVisitDay(client, item.id, restaurantId,
+        payload.visitedOn, payload.visitCount || 1);
     }
     if (payload.markVisited && payload.scores) {
       const { error: ratingError } = await client.from('place_ratings').upsert({
@@ -262,6 +351,20 @@ async function runQueuedChange(client, item) {
       });
       if (photoUploadError) throw photoUploadError;
     }
+    const addEvents = [{
+      eventType: 'place_added',
+      details: payload.addActivityDetails || {
+        visited: Boolean(payload.markVisited),
+        suggested: !payload.markVisited,
+        rated: Boolean(payload.markVisited && payload.scores),
+        visited_on: payload.markVisited ? payload.visitedOn : null,
+        visit_count: payload.markVisited ? Number(payload.visitCount || 1) : 0
+      }
+    }];
+    if (payload.markVisited && (payload.note || payload.scores)) {
+      addEvents.push({ eventType: 'impression_saved', details: payload.impressionActivityDetails || {} });
+    }
+    await recordQueuedActivities(client, item, restaurantId, addEvents);
     return;
   }
 
@@ -282,7 +385,15 @@ async function runQueuedChange(client, item) {
     }
     await runDeleteIfTableExists(client, 'place_card_images', filters);
     await runDeleteIfTableExists(client, 'place_ratings', filters);
+    await runDeleteIfTableExists(client, 'place_visit_days', filters);
     await runDelete(client, 'place_visits', filters);
+    await recordQueuedActivities(client, item, restaurantId, [{
+      eventType: 'impression_saved',
+      details: payload.activityDetails || {
+        visited: false, visit_removed: true, rating_cleared: true,
+        photo_cleared: true, note: '', visit_count: 0
+      }
+    }]);
     return;
   }
 
@@ -319,6 +430,23 @@ async function runQueuedChange(client, item) {
     const { error: saveError } = await client.from('collection_place_saves')
       .upsert(saves, { onConflict: 'collection_id,restaurant_id,user_id', ignoreDuplicates: true });
     if (saveError) throw saveError;
+    if (payload.firstVisitDateEdited && payload.previousFirstVisitDate) {
+      await movePlaceVisitDay(client, payload.visitDateMoveOperationId || crypto.randomUUID(),
+        restaurantId, payload.previousFirstVisitDate, payload.visitedOn);
+    }
+    if (Number(payload.visitCountDelta) > 0) {
+      await recordPlaceVisitDay(client, payload.visitDayOperationId || item.id, restaurantId,
+        payload.visitEventDate || new Date().toISOString().slice(0, 10), payload.visitCountDelta);
+    } else if (Number(payload.visitCountDelta) < 0) {
+      await removePlaceVisitDays(client, payload.visitDayOperationId || item.id, restaurantId,
+        Math.abs(payload.visitCountDelta));
+    }
+    await recordQueuedActivities(client, item, restaurantId, [{
+      eventType: 'impression_saved',
+      details: payload.activityDetails || {
+        visited_on: payload.visitedOn, visit_count: payload.visitCount
+      }
+    }]);
     return;
   }
 
@@ -376,36 +504,10 @@ async function runQueuedChange(client, item) {
       });
     }
 
-    // Write activity only after the queued favorite change reaches Supabase.
-    const groupIds = [...new Set((payload.groupIds || [item.collectionId]).filter(Boolean))];
-    if (groupIds.length) {
-      try {
-        const rows = groupIds.map(collectionId => ({
-          collection_id: collectionId,
-          actor_id: userId,
-          event_type: payload.favorite ? 'favorite_added' : 'favorite_removed',
-          restaurant_id: restaurantId,
-          place_name: payload.placeName || 'Мак',
-          location_snapshot: payload.locationSnapshot || '',
-          details: { favorite: Boolean(payload.favorite) }
-        }));
-        const { data: activityRows, error: activityError } = await client.from('collection_activity')
-          .insert(rows).select('id');
-        if (!activityError && activityRows?.length) {
-          const { data: sessionData } = await client.auth.getSession();
-          const accessToken = sessionData?.session?.access_token;
-          if (accessToken) {
-            await fetch('/api/push/send', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
-              body: JSON.stringify({ kind: 'activity', activityIds: activityRows.map(row => row.id).filter(Boolean) })
-            }).catch(() => {});
-          }
-        }
-      } catch {
-        // Do not block favorite sync if the optional activity feed is unavailable.
-      }
-    }
+    await recordQueuedActivities(client, item, restaurantId, [{
+      eventType: payload.favorite ? 'favorite_added' : 'favorite_removed',
+      details: { favorite: Boolean(payload.favorite) }
+    }]);
     return;
   }
 
@@ -423,9 +525,13 @@ async function runQueuedChange(client, item) {
       await runDelete(client, 'place_card_images', { restaurant_id: restaurantId, user_id: userId });
     }
     await runDelete(client, 'place_visits', { restaurant_id: restaurantId, user_id: userId });
+    await runDeleteIfTableExists(client, 'place_visit_days', { restaurant_id: restaurantId, user_id: userId });
     await runDelete(client, 'place_ratings', { restaurant_id: restaurantId, user_id: userId });
     await runDeleteIfTableExists(client, 'place_favorites', { restaurant_id: restaurantId, user_id: userId });
     await runDelete(client, 'collection_place_saves', { restaurant_id: restaurantId, user_id: userId });
+    await recordQueuedActivities(client, item, restaurantId, [{
+      eventType: 'place_removed', details: { personal: true }
+    }]);
     return;
   }
 
@@ -436,6 +542,15 @@ async function runQueuedChange(client, item) {
       .eq('collection_id', item.collectionId)
       .eq('restaurant_id', restaurantId);
     if (error) throw error;
+    await recordQueuedActivities(client, item, restaurantId, [{
+      eventType: 'place_updated',
+      details: {
+        name_changed: true,
+        old_name: payload.oldCustomName || 'Мак',
+        new_name: payload.customName || 'Мак',
+        location_changed: false
+      }
+    }]);
     return;
   }
 

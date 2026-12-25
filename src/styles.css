@@ -12406,3 +12406,52 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   border-bottom:1px solid rgba(213,226,246,.13) !important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.055) !important;
 }
+
+
+/* Keep the heatmap tool visible as a future feature, but visibly unavailable. */
+.redesigned-app .map-feature-toolbar .map-feature-button:disabled,
+.redesigned-app .map-feature-toolbar .map-feature-button-disabled {
+  color: #77818f !important;
+  background: rgba(117,129,146,.075) !important;
+  border-color: rgba(150,161,178,.11) !important;
+  box-shadow: none !important;
+  opacity: .62 !important;
+  cursor: not-allowed !important;
+  filter: saturate(.35) !important;
+}
+.redesigned-app .map-feature-toolbar .map-feature-button:disabled:hover,
+.redesigned-app .map-feature-toolbar .map-feature-button-disabled:hover {
+  color: #77818f !important;
+  background: rgba(117,129,146,.075) !important;
+  border-color: rgba(150,161,178,.11) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+
+.redesigned-app .visit-count-history-hint {
+  color: #8792a1;
+  font-size: 9px;
+  line-height: 1.35;
+  margin-top: -3px;
+}
+
+
+.redesigned-app .toast-undo {
+  flex: 0 0 auto;
+  align-self: center;
+  border: 1px solid rgba(235,151,143,.34);
+  border-radius: 8px;
+  padding: 6px 9px;
+  color: #f0a39b;
+  background: rgba(190,105,99,.12);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.redesigned-app .toast-undo:hover {
+  background: rgba(190,105,99,.22);
+  border-color: rgba(235,151,143,.54);
+}
