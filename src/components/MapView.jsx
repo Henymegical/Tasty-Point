@@ -273,6 +273,14 @@ export default function MapView({
   const [currentLocation, setCurrentLocation] = useState(null);
   const [searchMessage, setSearchMessage] = useState('');
   const [flyCenter, setFlyCenter] = useState(null);
+  const [showHeatmap, setShowHeatmap] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyScope, setHistoryScope] = useState('mine');
+  const [historyValue, setHistoryValue] = useState(null);
+  const [showRandomPicker, setShowRandomPicker] = useState(false);
+  const [randomMode, setRandomMode] = useState('group-unvisited');
+  const [randomNotice, setRandomNotice] = useState('');
+
   useEffect(() => {
     pickModeRef.current = pickMode;
     onPickRef.current = onPick;
