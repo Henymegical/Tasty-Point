@@ -4738,7 +4738,12 @@ body { color-scheme: dark; background: #0b0d12; }
   grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
   gap: 7px;
   max-height: 132px;
-  overflow: auto;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-x: none;
   padding: 1px 2px 4px;
   scrollbar-width: thin;
 }
@@ -12304,4 +12309,24 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     min-width: 40px !important;
     max-width: 40px !important;
   }
+}
+
+
+/* Direct-message people roster scrolls vertically only; horizontal scrolling
+   has no purpose here and can appear when a card is a fraction wider. */
+.redesigned-app .chat-modal .chat-target-list.chat-people-list {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-x: none;
+}
+.redesigned-app .chat-modal .chat-people-list > button {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+.redesigned-app .chat-modal .chat-people-list::-webkit-scrollbar:horizontal {
+  display: none;
+  height: 0;
 }
