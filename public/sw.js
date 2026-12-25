@@ -1,18 +1,87 @@
-const CACHE_NAME = 'our-macs-shell-v15';
-const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=15', '/manifest.webmanifest'];
+const CACHE_NAME = 'our-macs-shell-v16';
+const MAP_CACHE_NAME = 'our-macs-map-tiles-v1';
+const IMAGE_CACHE_NAME = 'our-macs-place-images-v1';
+const MAX_MAP_CACHE_ITEMS = 480;
+const MAX_IMAGE_CACHE_ITEMS = 60;
+const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=16', '/manifest.webmanifest'];
+
+async function putWithLimit(cacheName, request, response, maxItems) {
+  const cache = await caches.open(cacheName);
+  await cache.put(request, response);
+  const keys = await cache.keys();
+  if (keys.length > maxItems) {
+    await Promise.all(keys.slice(0, keys.length - maxItems).map(key => cache.delete(key)));
+  }
+}
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(APP_SHELL))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys
+        .filter(key => ![CACHE_NAME, MAP_CACHE_NAME, IMAGE_CACHE_NAME].includes(key))
+        .map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', event => {
   const request = event.request;
+  if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  // Cache only the OpenFreeMap resources that MapLibre needs for the map.
+  // Previously viewed regions remain available without downloading the world.
+  if (url.hostname === 'tiles.openfreemap.org') {
+    event.respondWith((async () => {
+      const cache = await caches.open(MAP_CACHE_NAME);
+      const cached = await cache.match(request);
+      const update = fetch(request).then(async response => {
+        if (response && (response.ok || response.type === 'opaque')) {
+          await putWithLimit(MAP_CACHE_NAME, request, response.clone(), MAX_MAP_CACHE_ITEMS);
+        }
+        return response;
+      }).catch(() => cached || new Response('', { status: 504, statusText: 'Offline map tile unavailable' }));
+      if (cached) {
+        event.waitUntil(update.then(() => undefined));
+        return cached;
+      }
+      return update;
+    })());
+    return;
+  }
+
+  // Signed storage URLs are cached only when they are actual image requests.
+  // API/auth calls are deliberately never cached.
+  if (url.hostname.endsWith('.supabase.co')
+    && url.pathname.includes('/storage/v1/object/')
+    && request.destination === 'image') {
+    event.respondWith((async () => {
+      const cache = await caches.open(IMAGE_CACHE_NAME);
+      const cached = await cache.match(request);
+      const update = fetch(request).then(async response => {
+        if (response?.ok || response?.type === 'opaque') {
+          await putWithLimit(IMAGE_CACHE_NAME, request, response.clone(), MAX_IMAGE_CACHE_ITEMS);
+        }
+        return response;
+      }).catch(() => cached || new Response('', { status: 504, statusText: 'Offline image unavailable' }));
+      if (cached) {
+        event.waitUntil(update.then(() => undefined));
+        return cached;
+      }
+      return update;
+    })());
+    return;
+  }
+
+  if (url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then(response => {
       const copy = response.clone();
@@ -29,7 +98,6 @@ self.addEventListener('fetch', event => {
     return response;
   })));
 });
-
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
@@ -77,8 +145,8 @@ self.addEventListener('push', event => {
     const title = payload.title || 'Новое сообщение · МЗС';
     const options = {
       body: payload.body || 'Открой МЗС, чтобы посмотреть сообщение.',
-      icon: '/mzs-logo.png?v=15',
-      badge: '/mzs-logo.png?v=15',
+      icon: '/mzs-logo.png?v=16',
+      badge: '/mzs-logo.png?v=16',
       tag,
       timestamp: incomingVersion,
       data: {
