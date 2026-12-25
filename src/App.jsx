@@ -2622,10 +2622,15 @@ function App() {
       placeFavorites,
       placeCardImages,
       activityEvents,
+      favoriteSchemaReady,
+      placeCardImagesSchemaReady,
+      ratingSchemaReady,
+      saveSchemaReady,
+      activitySchemaReady,
       savedAt: Date.now()
     };
     void saveMapSnapshot(currentUser.id, collection.id, snapshot).catch(() => {});
-  }, [isDemo, currentUser?.id, collection?.id, availableGroups, members, restaurants, visits, ratings, placeFavorites, placeCardImages, activityEvents]);
+  }, [isDemo, currentUser?.id, collection?.id, availableGroups, members, restaurants, visits, ratings, placeFavorites, placeCardImages, activityEvents, favoriteSchemaReady, placeCardImagesSchemaReady, ratingSchemaReady, saveSchemaReady, activitySchemaReady]);
 
   const canSeeAdminPanel = isAdmin || (!isDemo && ADMIN_PANEL_UI_USER_IDS.has(currentUser?.id));
 
@@ -2930,7 +2935,7 @@ function App() {
     setCurrentUser({ id: 'demo-me', email: 'demo@our-macs.local' }); setIsDemo(true); setNeedsGroup(false); setBooting(false);
   }, []);
 
-  const loadGroup = useCallback(async (user, preferredCollectionId = null) => {
+  const loadGroupFromServer = useCallback(async (user, preferredCollectionId = null) => {
     if (!supabase || !user) return;
     const pendingRaw = localStorage.getItem(AVATAR_PENDING_KEY);
     if (pendingRaw) {
@@ -3191,6 +3196,59 @@ function App() {
     setBooting(false);
     localStorage.setItem('our-macs-current-collection', collectionId);
   }, []);
+
+  const loadGroup = useCallback(async (user, preferredCollectionId = null) => {
+    if (!user?.id) return;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error('Сеть недоступна');
+      }
+      await loadGroupFromServer(user, preferredCollectionId);
+      setIsOnline(true);
+      setOfflineSyncStatus('online');
+    } catch (loadError) {
+      let snapshot = null;
+      try {
+        const requestedGroup = preferredCollectionId || localStorage.getItem('our-macs-current-collection');
+        snapshot = await readMapSnapshot(user.id, requestedGroup);
+      } catch {
+        // IndexedDB may be unavailable or disabled; preserve the original network error below.
+      }
+      if (!snapshot?.data?.collection?.id) throw loadError;
+
+      const cached = snapshot.data;
+      const cachedGroups = cached.availableGroups || [cached.collection];
+      setAvailableGroups(cachedGroups);
+      setCollection(cached.collection);
+      setGroupColors(Object.fromEntries(cachedGroups.map(group => [
+        group.id,
+        getGroupColor(group.id, group.id === cached.collection.id
+          ? (cached.members || []).map(member => member.color_hex || getMemberColor(member.user_id))
+          : [])
+      ])));
+      setMembers(cached.members || []);
+      setProfileDirectoryMembers(cached.members || []);
+      setRestaurants(cached.restaurants || []);
+      setVisits(cached.visits || []);
+      setRatings(cached.ratings || []);
+      setPlaceFavorites(cached.placeFavorites || []);
+      setPlaceCardImages(cached.placeCardImages || []);
+      setActivityEvents(cached.activityEvents || []);
+      setFavoriteSchemaReady(cached.favoriteSchemaReady !== false);
+      setPlaceCardImagesSchemaReady(cached.placeCardImagesSchemaReady !== false);
+      setRatingSchemaReady(cached.ratingSchemaReady !== false);
+      setSaveSchemaReady(cached.saveSchemaReady !== false);
+      setActivitySchemaReady(cached.activitySchemaReady !== false);
+      setNeedsGroup(false);
+      setCurrentUser(user);
+      setSession(prev => prev?.user?.id === user.id ? prev : { user });
+      setBooting(false);
+      localStorage.setItem('our-macs-current-collection', cached.collection.id);
+      setIsOnline(false);
+      setOfflineSyncStatus('offline');
+      try { setPendingSyncCount(await getPendingMapChangeCount(user.id)); } catch {}
+    }
+  }, [loadGroupFromServer]);
 
   const refreshGroup = useCallback(async () => {
     if (isDemo) return;
