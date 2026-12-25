@@ -28,6 +28,8 @@ const today = () => {
 };
 // This only controls visibility of the admin entry; every API still enforces the server-side allowlist.
 const ADMIN_PANEL_UI_USER_IDS = new Set(['c0ee6761-5087-463f-a737-f99075a181e1']);
+// Public release stays in the 0.1 line; the last digit tracks small maintenance updates.
+const APP_DISPLAY_VERSION = '0.1.1';
 
 function base64UrlToUint8Array(value) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -3228,6 +3230,7 @@ function InsightsModal({initialTab,initialScope='group',initialStatsUserId=null,
 
 function App() {
   const [booting, setBooting] = useState(true);
+  const [holidayThemeEnabled, setHolidayThemeEnabled] = useState(false);
   const [session, setSession] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
   const [isDemo, setIsDemo] = useState(!isSupabaseConfigured);
@@ -3417,6 +3420,56 @@ function App() {
   }, [isDemo, currentUser?.id, session?.user?.id, collection?.id, availableGroups, members, restaurants, visits, visitDays, visitDaySchemaReady, ratings, placeFavorites, placeCardImages, activityEvents, favoriteSchemaReady, placeCardImagesSchemaReady, ratingSchemaReady, saveSchemaReady, activitySchemaReady]);
 
   const canSeeAdminPanel = isAdmin || (!isDemo && ADMIN_PANEL_UI_USER_IDS.has(currentUser?.id));
+
+  // The holiday theme is a public global setting. Admin changes arrive through Realtime;
+  // focus refresh also recovers cleanly after a tab has been suspended.
+  useEffect(() => {
+    let alive = true;
+    const refreshHolidayTheme = async () => {
+      try {
+        const response = await fetch('/api/global-theme', { cache: 'no-store' });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (alive && typeof payload?.holidayThemeEnabled === 'boolean') {
+          setHolidayThemeEnabled(payload.holidayThemeEnabled);
+        }
+      } catch {
+        // Keep the last known setting when temporarily offline.
+      }
+    };
+
+    void refreshHolidayTheme();
+    const onFocus = () => { void refreshHolidayTheme(); };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshHolidayTheme();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    let channel = null;
+    if (!isDemo && supabase && currentUser?.id) {
+      channel = supabase.channel('mzs-global-app-settings')
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'global_app_settings',
+          filter: 'setting_key=eq.global'
+        }, payload => {
+          const row = payload?.new || payload?.old;
+          if (alive && typeof row?.holiday_theme_enabled === 'boolean') {
+            setHolidayThemeEnabled(row.holiday_theme_enabled);
+          }
+        })
+        .subscribe();
+    }
+
+    return () => {
+      alive = false;
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [isDemo, currentUser?.id]);
 
   const presenceGroupIds = [...new Set([...(availableGroups || []).map(group => group.id), collection?.id].filter(Boolean))];
   const presenceGroupKey = presenceGroupIds.sort().join('|');
@@ -6535,6 +6588,7 @@ useEffect(() => {
       <span>ЗАГРУЗКА КАРТЫ</span>
     </div>
     <div className="loading-progress" aria-label="Загрузка"><i/></div>
+    <div className="loading-version" aria-label="Версия 0.1.1">0.1.1</div>
   </div>;
   if (passwordRecoveryRoute) return <PasswordRecoveryScreen hasSession={Boolean(session?.user)} />;
   if (isSupabaseConfigured && !session?.user && !isDemo) return <AuthScreen />;
@@ -6558,7 +6612,7 @@ useEffect(() => {
       || [...(profileDirectoryMembers || []), ...(members || [])].find(member => member.user_id === directPersonalStatsUserId)
     : null;
 
-  return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open', selectedPlace && !pickMode && 'place-card-open')}
+  return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open', selectedPlace && !pickMode && 'place-card-open', holidayThemeEnabled && 'holiday-theme')}
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
       <div className="brand-wordmark"><b>Мака за строчество</b></div>
@@ -6753,7 +6807,10 @@ useEffect(() => {
       groupsCount={availableGroups.length || 1}
       onLoadAllGroupInsights={loadAllGroupInsights} onOpenPlace={openInsightPlace} onOpenProfile={openUserProfile}
       onClose={() => setShowInsights(false)} />}
-    {showAdminPanel && canSeeAdminPanel && <AdminPanel onClose={() => setShowAdminPanel(false)} />}
+    {showAdminPanel && canSeeAdminPanel && <AdminPanel
+      holidayThemeEnabled={holidayThemeEnabled}
+      onHolidayThemeChange={setHolidayThemeEnabled}
+      onClose={() => setShowAdminPanel(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember}
       avatarSchemaReady={avatarSchemaReady} coverSchemaReady={coverSchemaReady} colorSchemaReady={colorSchemaReady}
       profileCustomizationSchemaReady={profileCustomizationSchemaReady} isDemo={isDemo}
