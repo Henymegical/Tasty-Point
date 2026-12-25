@@ -1937,6 +1937,18 @@ function GroupChatModal({
     ? (targetUserId ? 'dm-' + [currentUserId, targetUserId].sort().join('-') : '')
     : 'group-' + (collection?.id || '');
 
+  // Grow the composer naturally for multiline drafts. Once it reaches the
+  // limit, keep scrolling available but hide the browser's scrollbar chrome.
+  useEffect(() => {
+    const textarea = document.querySelector('.chat-composer textarea');
+    if (!textarea) return;
+    const maxHeight = 112;
+    textarea.style.height = '42px';
+    const nextHeight = Math.min(textarea.scrollHeight, maxHeight);
+    textarea.style.height = Math.max(42, nextHeight) + 'px';
+    textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }, [draft, conversationKey]);
+
   useEffect(() => {
     const node = messageListRef.current;
     if (!node) return;
@@ -4150,7 +4162,9 @@ function App() {
       const table = direct ? 'direct_messages' : 'group_messages';
       const deletedAt = new Date().toISOString();
       let query = supabase.from(table).update({
-        body: '',
+        // Keep the body constraint (1–2000 non-whitespace chars) valid while
+        // replacing the original text and marking the message as deleted.
+        body: 'Сообщение удалено',
         deleted_at: deletedAt,
         shared_place_id: null,
         shared_place_name: null,
