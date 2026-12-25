@@ -4642,8 +4642,51 @@ function App() {
     };
 
     setBusy(true);
+    let queuedOffline = false;
     try {
-      if (isDemo) {
+      if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
+        if (!currentUser?.id || !collection?.id) throw new Error('Для офлайн-сохранения сначала открой группу при подключении к интернету.');
+        const groupIds = availableGroups.map(group => group.id);
+        const updatedAt = new Date().toISOString();
+        await enqueueMapChange({
+          userId: currentUser.id,
+          collectionId: collection.id,
+          type: 'impression-save',
+          payload: {
+            restaurantId: place.id,
+            restaurantSource: place.source,
+            restaurantSourceId: place.source_id,
+            groupIds,
+            visitedOn: impression.visitedOn,
+            visitCount,
+            note,
+            scores: hasCompleteRating ? scores : null,
+            clearRating: Boolean(impression.clearRating),
+            updatedAt
+          }
+        });
+        setVisits(oldVisits => {
+          const existing = oldVisits.find(item => item.restaurant_id === place.id && item.user_id === currentUser.id);
+          const next = {
+            id: existing?.id || crypto.randomUUID(), restaurant_id: place.id, user_id: currentUser.id,
+            visited_on: impression.visitedOn, visit_count: visitCount, note,
+            created_at: existing?.created_at || updatedAt
+          };
+          return [next, ...oldVisits.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id))];
+        });
+        if (hasCompleteRating) {
+          setRatings(oldRatings => {
+            const existing = oldRatings.find(item => item.restaurant_id === place.id && item.user_id === currentUser.id);
+            return [{ id: existing?.id || crypto.randomUUID(), restaurant_id: place.id, user_id: currentUser.id, ...scores, updated_at: updatedAt },
+              ...oldRatings.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id))];
+          });
+        } else if (impression.clearRating) {
+          setRatings(oldRatings => oldRatings.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        }
+        setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+        setOfflineSyncStatus('pending');
+        queuedOffline = true;
+      } else if (isDemo) {
         const updatedAt = new Date().toISOString();
         setVisits(old => {
           const existing = old.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id);
@@ -4699,7 +4742,7 @@ function App() {
         await refreshGroup();
         await logActivity(availableGroups.map(group => group.id), 'impression_saved', place, activityDetails);
       }
-      notify('Впечатления сохранены');
+      notify(queuedOffline ? 'Впечатления сохранены офлайн · синхронизируем при подключении' : 'Впечатления сохранены');
       return true;
     } catch (error) {
       const message = error.message || 'Не удалось сохранить впечатления';
@@ -4710,7 +4753,7 @@ function App() {
     } finally {
       setBusy(false);
     }
-  }, [activeUser, isDemo, currentUser, visits, ratings, ratingSchemaReady, saveSchemaReady, availableGroups, refreshGroup, logActivity, notify]);
+  }, [activeUser, isDemo, isOnline, currentUser, collection, visits, ratings, ratingSchemaReady, saveSchemaReady, availableGroups, refreshGroup, logActivity, notify]);
 
 
   const renamePlace = useCallback(async (place, values) => {
