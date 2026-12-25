@@ -19,7 +19,13 @@ import {
   saveDemoState, supabase
 } from './lib.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return year + '-' + month + '-' + day;
+};
 const PROFILE_STATUS_EMOJIS = ['💬', '🙂', '🔥', '☕', '🎧', '🌙', '✈️', '🍔', '🫠', '❤️'];
 // This only controls visibility of the admin entry; every API still enforces the server-side allowlist.
 const ADMIN_PANEL_UI_USER_IDS = new Set(['c0ee6761-5087-463f-a737-f99075a181e1']);
