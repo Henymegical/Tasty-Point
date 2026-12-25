@@ -5245,9 +5245,12 @@ useEffect(() => {
       <section className="workspace">
         <div className={cx('map-view', selectedPlace && !pickMode && 'has-selected-place')} style={{ '--detail-ui-height': `${detailPanelHeight}px` }}>
           {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}
-          <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings} members={members}
+          <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings}
+            members={members} favorites={placeFavorites}
             currentUserId={activeUser?.id} collectionId={collection?.id} selectedId={selectedId} onSelect={selectPlace}
-            pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)} />
+            pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)}
+            isOffline={!isOnline} pendingSyncCount={pendingSyncCount} offlineSyncStatus={offlineSyncStatus}
+            currentUserColor={currentUserColor} groupColor={collectionColor} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
