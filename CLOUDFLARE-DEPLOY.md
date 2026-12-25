@@ -47,12 +47,34 @@ Preview нужен для проверки сборки и интерфейса.
 
 ### Новая VAPID-пара
 
-Старый приватный VAPID-ключ из Vercel недоступен, поэтому нужно создать новую пару:
-1. Сгенерировать P-256 VAPID key pair в консоли браузера через Web Crypto.
-2. Сохранить только `privateKey` как Cloudflare Secret `VAPID_PRIVATE_KEY`.
-3. Заменить `VAPID_PUBLIC_KEY` в верхнем `vars` и `previews.vars` в `wrangler.jsonc` на соответствующий `publicKey`.
-4. После деплоя приложение сравнит старую браузерную подписку с новым публичным ключом и создаст новую при несовпадении. Устройство должно хотя бы один раз открыть приложение онлайн.
-5. При автоматическом обновлении подписки Worker удалит из Supabase старую запись устройства по паре «аккаунт + прежний endpoint», затем сохранит новую подписку. Остальные устройства пользователя не затрагиваются.
+Старый приватный VAPID-ключ из Vercel недоступен, поэтому нужно создать новую пару. Открой сайт МЗС по HTTPS, нажми `F12`, перейди во вкладку Console. Если Chrome предупредит о вставке кода, сначала введи `allow pasting`, затем вставь этот код:
+
+```js
+(async () => {
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"]
+  );
+  const [publicRaw, privateJwk] = await Promise.all([
+    crypto.subtle.exportKey("raw", pair.publicKey),
+    crypto.subtle.exportKey("jwk", pair.privateKey)
+  ]);
+  const toBase64Url = value => btoa(
+    String.fromCharCode(...new Uint8Array(value))
+  ).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  console.log({
+    publicKey: toBase64Url(publicRaw),
+    privateKey: privateJwk.d
+  });
+})();
+```
+
+Дальше:
+1. Скопировать `privateKey` и сохранить его только в Cloudflare как Secret `VAPID_PRIVATE_KEY`.
+2. Передать разработчику только `publicKey` — он не секрет. Заменить им `VAPID_PUBLIC_KEY` в верхнем `vars` и `previews.vars` в `wrangler.jsonc`.
+3. После деплоя приложение сравнит старую браузерную подписку с новым публичным ключом и создаст новую при несовпадении. Устройство должно хотя бы один раз открыть приложение онлайн.
+4. При автоматическом обновлении подписки Worker удалит из Supabase старую запись устройства по паре «аккаунт + прежний endpoint», затем сохранит новую подписку. Остальные устройства пользователя не затрагиваются.
 
 **Не отправляй privateKey в чат и не добавляй его в GitHub.** Публичный ключ не является секретом.
 
