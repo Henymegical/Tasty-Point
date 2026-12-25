@@ -1942,7 +1942,7 @@ function GroupChatModal({
   useEffect(() => {
     const textarea = document.querySelector('.chat-composer textarea');
     if (!textarea) return;
-    const maxHeight = 112;
+    const maxHeight = 90;
     textarea.style.height = '42px';
     const nextHeight = Math.min(textarea.scrollHeight, maxHeight);
     textarea.style.height = Math.max(42, nextHeight) + 'px';
