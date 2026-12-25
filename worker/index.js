@@ -49,7 +49,7 @@ async function dispatchApi(request, env) {
     const url = new URL(request.url);
     url.searchParams.set("origin", url.origin);
     const coordinator = env.REVERSE_COORDINATOR.get(env.REVERSE_COORDINATOR.idFromName("global-nominatim-rate-limit"));
-    return coordinator.fetch(new Request("https://reverse.internal" + url.pathname + url.search, request));
+    return coordinator.fetch(new Request("https://reverse.internal" + url.pathname + url.search, { method: request.method, headers: request.headers }));
   }
   return jsonResponse(404, { error: "API route not found." });
 }

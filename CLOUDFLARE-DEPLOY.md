@@ -4,7 +4,7 @@ Cloudflare Worker обслуживает и статические файлы с
 
 ## Cloudflare Worker
 
-Worker должен называться `mzs-map`, использовать production-ветку `main` и корень репозитория.
+Worker должен называться `mzs` (это имя текущего Cloudflare Workers build в GitHub), использовать production-ветку `main` и корень репозитория.
 
 **Build settings:**
 - Build command: `npm run build`
