@@ -340,10 +340,10 @@ export async function handlePushSend(request, env) {
         conversationId: body.conversationId || ''
       });
     }
-    if (!notificationVariants.length) return jsonResponse(200, { sent: 0, failed: 0 });
+    if (!notificationVariants.length) return jsonResponse(200, { sent: 0, failed: 0, reason: "no_notification_recipients" });
 
     const eligibleIds = [...new Set(notificationVariants.flatMap(variant => variant.recipientIds))];
-    if (!eligibleIds.length) return jsonResponse(200, { sent: 0, failed: 0 });
+    if (!eligibleIds.length) return jsonResponse(200, { sent: 0, failed: 0, reason: "no_eligible_users" });
     const preferenceColumn = kind === 'activity' ? 'activity_enabled' : 'messages_enabled';
     const subscriptionsUrl = 'push_subscriptions?select=id,user_id,endpoint,subscription&user_id=in.(' +
       eligibleIds.join(',') + ')';
@@ -362,7 +362,7 @@ export async function handlePushSend(request, env) {
       // activity remains opt-in and is skipped until that preference exists.
       subscriptions = kind === 'activity' ? [] : await asRows(await adminRequest(env, subscriptionsUrl));
     }
-    if (!subscriptions.length) return jsonResponse(200, { sent: 0, failed: 0 });
+    if (!subscriptions.length) return jsonResponse(200, { sent: 0, failed: 0, reason: "no_saved_subscriptions" });
 
     const now = Date.now();
     const activeWindowMs = 75000;
@@ -373,7 +373,7 @@ export async function handlePushSend(request, env) {
     });
     const skippedActive = subscriptions.length - sendableSubscriptions.length;
     if (!sendableSubscriptions.length) {
-      return jsonResponse(200, { sent: 0, failed: 0, skippedActive });
+      return jsonResponse(200, { sent: 0, failed: 0, skippedActive, reason: "all_devices_recently_active" });
     }
 
     const vapid = {
@@ -383,6 +383,7 @@ export async function handlePushSend(request, env) {
     };
     let sent = 0;
     let failed = 0;
+    const failureReasons = {};
     const deliveries = sendableSubscriptions.flatMap(row =>
       notificationVariants.filter(variant => variant.recipientIds.includes(row.user_id))
         .map(variant => ({ row, variant }))
@@ -414,6 +415,9 @@ export async function handlePushSend(request, env) {
       } catch (error) {
         failed += 1;
         const statusCode = Number(error?.statusCode || error?.status || 0);
+        const reason = statusCode ? "http_" + statusCode
+          : String(error?.name || "push_error").replace(/[^a-z0-9_-]/gi, "").slice(0, 48) || "push_error";
+        failureReasons[reason] = (failureReasons[reason] || 0) + 1;
         if (statusCode === 404 || statusCode === 410) {
           await adminRequest(env, 'push_subscriptions?endpoint=eq.' + encodeURIComponent(row.endpoint), {
             method: 'DELETE'
@@ -423,7 +427,7 @@ export async function handlePushSend(request, env) {
         }
       }
     }));
-    return jsonResponse(200, { sent, failed, skippedActive });
+    return jsonResponse(200, { sent, failed, skippedActive, failureReasons });
   } catch (error) {
     console.error('Push send error:', error);
     return jsonResponse(502, { error: 'Не удалось отправить push-уведомления.' });
