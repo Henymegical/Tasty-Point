@@ -889,13 +889,15 @@ export default function MapView({
     const visibleVisitedIds = new Set(historyRecords.filter(visit =>
       Math.floor(Date.parse(visit.visited_on + 'T12:00:00') / 86400000) <= activeHistoryDay
     ).map(visit => visit.restaurant_id));
-    if (activeFilter === 'unvisited') {
-      // Never-visited gray recommendations stay visible throughout replay;
-      // friend-visited places appear only after their visit date is reached.
+    if (activeFilter === 'all' || activeFilter === 'unvisited') {
+      // Never-visited places are gray recommendations in both the full map
+      // history and the "Не был" filter. They are points only, never route stops.
+      const groupMemberIds = new Set([currentUserId, ...members.map(member => member.user_id)].filter(Boolean));
+      const visitedByGroupIds = new Set((visits || [])
+        .filter(visit => groupMemberIds.has(visit.user_id))
+        .map(visit => visit.restaurant_id));
       categoryRestaurants.forEach(place => {
-        const hasAnyGroupVisit = (visits || []).some(visit => visit.restaurant_id === place.id &&
-          members.some(member => member.user_id === visit.user_id));
-        if (!hasAnyGroupVisit) visibleVisitedIds.add(place.id);
+        if (!visitedByGroupIds.has(place.id)) visibleVisitedIds.add(place.id);
       });
     }
     return visibleVisitedIds;
