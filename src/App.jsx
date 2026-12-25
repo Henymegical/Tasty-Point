@@ -5363,7 +5363,7 @@ useEffect(() => {
           <button className={filter === 'mine' ? 'active mine-filter' : ''} onClick={() => setFilter(filter === 'mine' ? 'all' : 'mine')}><i className="filter-dot mine" style={{ backgroundColor: currentUserColor }} />Мои</button>
           <button className={filter === 'friend' ? 'active friend-filter' : ''} onClick={() => setFilter(filter === 'friend' ? 'all' : 'friend')}><i className="filter-dot friend" style={{ backgroundColor: friendUserColor }} />Друг</button>
           <button className={filter === 'both' ? 'active both-filter' : ''} onClick={() => setFilter(filter === 'both' ? 'all' : 'both')}><i className="filter-dot both" />Общие</button>
-          <button className={filter === 'unvisited' ? 'active unvisited-filter' : ''} onClick={() => setFilter(filter === 'unvisited' ? 'all' : 'unvisited')} aria-label="Не посещал" title="Не посещал"><i className="filter-dot unvisited" />Без визита</button>
+          <button className={filter === 'unvisited' ? 'active unvisited-filter' : 'unvisited-filter'} onClick={() => setFilter(filter === 'unvisited' ? 'all' : 'unvisited')} aria-label="Места, которые ты ещё не посещал" title="Места, которые ты ещё не посещал"><i className="filter-dot unvisited" />Не был</button>
         </div>
         <label className="rating-filter-row">
           <Star size={14}/>
