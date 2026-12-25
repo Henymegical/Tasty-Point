@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AttributionControl, Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Compass } from 'lucide-react';
+import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Compass, Heart, Flame, Shuffle, History, X } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 setWorkerUrl(workerUrl);
@@ -64,7 +64,7 @@ function ratingAverageForPlace(place, ratings) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
-function makePlaceMarker(place, status, active, onSelect, members, visits, ratings, currentUserId, previewPopupRef) {
+function makePlaceMarker(place, status, active, onSelect, members, visits, ratings, favorites, currentUserId, previewPopupRef) {
   // MapLibre controls the outer node's absolute positioning and transform.
   // Keep the visible pin as a child so app CSS cannot override MapLibre's marker root.
   const markerRoot = document.createElement('div');
@@ -109,6 +109,25 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
     element.setAttribute('aria-label', `${place.custom_name || 'Мак'}, оценка ${rating.toFixed(1)}`);
   }
   element.appendChild(content);
+
+  const placeFavorites = (favorites || []).filter(item => item.restaurant_id === place.id);
+  if (placeFavorites.length) {
+    const favoriteLayer = document.createElement('span');
+    favoriteLayer.className = 'mzs-map-favorite-hearts';
+    placeFavorites.slice(0, 2).forEach(favorite => {
+      const member = members.find(item => item.user_id === favorite.user_id);
+      const heart = document.createElement('span');
+      heart.className = 'mzs-map-favorite-heart';
+      heart.textContent = '♥';
+      heart.style.color = member?.color_hex || '#B8A09F';
+      heart.title = (member?.display_name || 'Участник') + ' добавил в избранное';
+      favoriteLayer.appendChild(heart);
+    });
+    markerRoot.appendChild(favoriteLayer);
+    const previousLabel = element.getAttribute('aria-label') || 'Мак';
+    element.setAttribute('aria-label', previousLabel + ', в избранном у ' + placeFavorites.length + ' участников');
+  }
+
   const lngLat = [Number(place.lng), Number(place.lat)];
   element.addEventListener('click', event => {
     event.stopPropagation();
