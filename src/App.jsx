@@ -2615,7 +2615,7 @@ function StatsParticipants({members,visits,ratings,favorites=[],currentUserId,sh
           <span className="stats-participant-info"><b>{isMe?'Ты':(member.display_name||'Участник')}</b>
             <small><AnimatedNumber value={visitCount}/> посещено · <AnimatedNumber value={ownRatings.length}/> оценок · <AnimatedNumber value={favoriteCount}/> в избранном</small>
             {showingAll&&<em>{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</em>}</span>
-          <strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}<small>/5</small></strong><ChevronRight size={15}/>
+          <strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}</strong><ChevronRight size={15}/>
         </button>;
       })}
       {!members.length&&<div className="stats-aggregate-empty">Участники ещё не добавлены.</div>}
