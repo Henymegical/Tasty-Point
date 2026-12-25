@@ -3257,6 +3257,22 @@ function App() {
 
   useEffect(() => {
     if (isDemo || !supabase || !currentUser?.id || !collection?.id) return undefined;
+    const channel = supabase.channel('mzs-place-favorites-' + collection.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'place_favorites' }, payload => {
+        const row = payload.eventType === 'DELETE' ? payload.old : payload.new;
+        if (!row?.restaurant_id || !row?.user_id) return;
+        setPlaceFavorites(old => {
+          const key = item => item.restaurant_id === row.restaurant_id && item.user_id === row.user_id;
+          if (payload.eventType === 'DELETE') return old.filter(item => !key(item));
+          return [...old.filter(item => !key(item)), row];
+        });
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [isDemo, currentUser?.id, collection?.id]);
+
+  useEffect(() => {
+    if (isDemo || !supabase || !currentUser?.id || !collection?.id) return undefined;
     const visibleIds = new Set((profileDirectoryMembers.length ? profileDirectoryMembers : members)
       .map(member => member.user_id).filter(Boolean));
     const channel = supabase.channel('mzs-profile-updates-' + currentUser.id)
