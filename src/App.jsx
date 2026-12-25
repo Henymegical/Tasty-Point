@@ -2422,16 +2422,18 @@ function GroupChatModal({
             <textarea value={draft} onChange={handleDraftChange}
               onKeyDown={handleComposerKeyDown} rows={1} maxLength={2000}
               placeholder={editingMessageId ? 'Измени сообщение…' : 'Написать сообщение…'} aria-label="Текст сообщения"/>
-            <button type="button" className={'chat-share-place-button' + (showPlacePicker ? ' active' : '')} title="Поделиться маком"
-              aria-label="Поделиться маком" disabled={!shareablePlaces.length}
-              onClick={() => setShowPlacePicker(old => !old)}><MapPin size={18}/></button>
-            <button type="submit" className="button primary"
-              disabled={!draft.trim() || busy || !ready}
-              title={editingMessageId ? 'Сохранить сообщение' : 'Отправить сообщение'}
-              aria-label={busy ? 'Сохранение сообщения' : editingMessageId ? 'Сохранить сообщение' : 'Отправить сообщение'}>
-              {busy ? <LoaderCircle size={17} className="spin"/> : editingMessageId ? <Check size={17}/> : <Send size={17}/>}
-              <span>{busy ? 'Сохранение…' : editingMessageId ? 'Сохранить' : 'Отправить'}</span>
-            </button>
+            <div className="chat-composer-actions">
+              <button type="button" className={'chat-share-place-button' + (showPlacePicker ? ' active' : '')} title="Поделиться маком"
+                aria-label="Поделиться маком" disabled={!shareablePlaces.length}
+                onClick={() => setShowPlacePicker(old => !old)}><MapPin size={18}/></button>
+              <button type="submit" className="button primary"
+                disabled={!draft.trim() || busy || !ready}
+                title={editingMessageId ? 'Сохранить сообщение' : 'Отправить сообщение'}
+                aria-label={busy ? 'Сохранение сообщения' : editingMessageId ? 'Сохранить сообщение' : 'Отправить сообщение'}>
+                {busy ? <LoaderCircle size={17} className="spin"/> : editingMessageId ? <Check size={17}/> : <Send size={17}/>}
+                <span>{busy ? 'Сохранение…' : editingMessageId ? 'Сохранить' : 'Отправить'}</span>
+              </button>
+            </div>
           </form>
         </>}
       </>}

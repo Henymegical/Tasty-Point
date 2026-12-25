@@ -12222,3 +12222,86 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     height: 42px !important;
   }
 }
+
+
+/* Chat composer v2: keep action buttons in one fixed-width block.
+   The textarea may grow, but its sibling action group never changes row or order. */
+.redesigned-app .chat-composer {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 90px !important;
+  grid-template-rows: minmax(42px, auto) !important;
+  align-items: end !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+}
+.redesigned-app .chat-composer > textarea {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  align-self: end !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 42px !important;
+  max-height: 90px !important;
+  box-sizing: border-box !important;
+  resize: none !important;
+  overflow-x: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.redesigned-app .chat-composer > textarea::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.redesigned-app .chat-composer-actions {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  align-self: end !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  justify-content: flex-end !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  width: 90px !important;
+  min-width: 90px !important;
+  height: 42px !important;
+  flex: 0 0 90px !important;
+}
+.redesigned-app .chat-composer-actions > .chat-share-place-button,
+.redesigned-app .chat-composer-actions > .button {
+  position: static !important;
+  inset: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 42px !important;
+  width: 42px !important;
+  min-width: 42px !important;
+  max-width: 42px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none;
+}
+.redesigned-app .chat-composer-actions .button span { display: none !important; }
+@media (max-width: 760px) {
+  .redesigned-app .chat-composer {
+    grid-template-columns: minmax(0, 1fr) 88px !important;
+    gap: 6px !important;
+  }
+  .redesigned-app .chat-composer-actions {
+    width: 88px !important;
+    min-width: 88px !important;
+    flex-basis: 88px !important;
+    gap: 6px !important;
+  }
+  .redesigned-app .chat-composer-actions > .chat-share-place-button {
+    flex-basis: 40px !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    max-width: 40px !important;
+  }
+}
