@@ -14727,65 +14727,18 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   }
 }
 
-/* Real, continuous snowfall sits above map tiles and markers, never intercepting taps. */
-.redesigned-app.holiday-theme .map-shell > .winter-snowfall {
-  position:absolute;
-  z-index:28;
-  inset:0;
-  overflow:hidden;
-  pointer-events:none;
-  contain:paint;
-  mix-blend-mode:screen;
-}
-.redesigned-app.holiday-theme .winter-snowfall::before,
-.redesigned-app.holiday-theme .winter-snowfall::after {
-  content:"";
-  position:absolute;
-  left:0;
-  right:0;
-  pointer-events:none;
-  background-repeat:repeat;
-  will-change:transform;
-}
-.redesigned-app.holiday-theme .winter-snowfall::before {
-  top:-380px;
-  height:calc(100% + 380px);
-  opacity:.68;
-  background-image:
-    radial-gradient(circle at 18px 26px, rgba(242,249,255,.92) 0 1.05px, transparent 1.8px),
-    radial-gradient(circle at 106px 154px, rgba(222,239,254,.78) 0 .9px, transparent 1.7px),
-    radial-gradient(circle at 241px 88px, rgba(245,250,255,.85) 0 1.2px, transparent 2px),
-    radial-gradient(circle at 318px 276px, rgba(214,233,251,.72) 0 .85px, transparent 1.6px),
-    radial-gradient(circle at 164px 337px, rgba(240,248,255,.82) 0 1px, transparent 1.8px);
-  background-size:360px 380px;
-  animation:mzs-winter-fall-near 17s linear infinite;
-}
-.redesigned-app.holiday-theme .winter-snowfall::after {
-  top:-460px;
-  height:calc(100% + 460px);
-  opacity:.43;
-  background-image:
-    radial-gradient(circle at 37px 52px, rgba(238,247,255,.88) 0 1.8px, transparent 2.8px),
-    radial-gradient(circle at 182px 178px, rgba(224,240,255,.78) 0 1.45px, transparent 2.5px),
-    radial-gradient(circle at 326px 310px, rgba(248,251,255,.82) 0 1.7px, transparent 2.8px),
-    radial-gradient(circle at 447px 104px, rgba(220,237,253,.72) 0 1.25px, transparent 2.3px);
-  background-size:520px 460px;
-  animation:mzs-winter-fall-far 26s linear infinite;
-}
-@keyframes mzs-winter-fall-near {
-  from { transform:translate3d(12px,0,0); }
-  to { transform:translate3d(-16px,380px,0); }
-}
-@keyframes mzs-winter-fall-far {
-  from { transform:translate3d(-18px,0,0); }
-  to { transform:translate3d(22px,460px,0); }
-}
-@media (prefers-reduced-motion:reduce) {
-  .redesigned-app.holiday-theme .winter-snowfall::before,
-  .redesigned-app.holiday-theme .winter-snowfall::after {
-    animation:none !important;
-    transform:translateY(45%);
-  }
+/* Geographic snowfall canvas sits above the map and never intercepts gestures. */
+.redesigned-app.holiday-theme .map-shell > canvas.winter-snowfall {
+  position: absolute;
+  z-index: 28;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  contain: paint;
+  mix-blend-mode: screen;
 }
 
 /* v79 — winter bauble finish for the three primary navigation surfaces. */
@@ -15119,4 +15072,121 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 @keyframes mzs-winter-garland-glimmer {
   from { opacity: .72; filter: drop-shadow(0 0 2px rgba(190,220,246,.22)); }
   to { opacity: .98; filter: drop-shadow(0 0 5px rgba(225,204,160,.37)); }
+}
+
+/* v80 — suspended ornaments on touch navigation; desktop rail returns to its compact square controls. */
+@media (min-width: 761px) {
+  .redesigned-app.holiday-theme .nav-rail-action {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+    border-radius: 12px !important;
+    transform-origin: center;
+    rotate: none;
+    animation: none !important;
+  }
+  .redesigned-app.holiday-theme .nav-rail-action::before { display: none; }
+  .redesigned-app.holiday-theme .nav-rail-action::after {
+    top: 5px;
+    left: 7px;
+    width: 38%;
+    height: 22%;
+    opacity: .8;
+    border-radius: 50%;
+  }
+}
+
+.redesigned-app.holiday-theme .topbar-account {
+  transform-origin: 50% -9px;
+  rotate: 0deg;
+  animation: mzs-winter-bauble-sway 5.8s ease-in-out infinite;
+}
+.redesigned-app.holiday-theme .topbar-account::before {
+  top: -10px;
+  left: 50%;
+  width: 10px;
+  height: 18px;
+  border: 0;
+  border-radius: 0;
+  transform: translateX(-50%);
+  background:
+    linear-gradient(90deg, transparent 4px, rgba(237,219,182,.94) 4px 5px, transparent 5px) center top / 9px 13px no-repeat,
+    linear-gradient(180deg, #f3dfb8, #b88e56) center bottom / 10px 6px no-repeat;
+  box-shadow: none;
+}
+
+.redesigned-app.holiday-theme .pair-panel { overflow: visible !important; }
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting) {
+  overflow: visible !important;
+  transform-origin: 50% -12px;
+  rotate: 0deg;
+  animation: mzs-winter-bauble-sway 6.4s ease-in-out infinite;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting)::before {
+  top: -16px;
+  left: 50%;
+  width: 10px;
+  height: 19px;
+  border: 0;
+  border-radius: 0;
+  transform: translateX(-50%);
+  background:
+    linear-gradient(90deg, transparent 4px, rgba(237,219,182,.94) 4px 5px, transparent 5px) center top / 9px 13px no-repeat,
+    linear-gradient(180deg, #f6e5c4, #bd965b) center bottom / 10px 6px no-repeat;
+  box-shadow: none;
+}
+.redesigned-app.holiday-theme .pair-person:nth-child(1) .pair-person-avatar {
+  animation-delay: -1.6s;
+}
+.redesigned-app.holiday-theme .pair-person:nth-child(2) .pair-person-avatar {
+  animation-delay: -3.2s;
+}
+
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .nav-rail-action {
+    transform-origin: 50% -7px;
+    rotate: 0deg;
+    animation: mzs-winter-bauble-sway 5.6s ease-in-out infinite;
+  }
+  .redesigned-app.holiday-theme .nav-rail-action:nth-of-type(2n) { animation-delay: -2.0s; }
+  .redesigned-app.holiday-theme .nav-rail-action:nth-of-type(3n) { animation-delay: -3.1s; }
+  .redesigned-app.holiday-theme .nav-rail-action::before {
+    display: block;
+    top: -10px;
+    left: 50%;
+    width: 9px;
+    height: 15px;
+    border: 0;
+    border-radius: 0;
+    transform: translateX(-50%);
+    background:
+      linear-gradient(90deg, transparent 4px, rgba(237,219,182,.94) 4px 5px, transparent 5px) center top / 9px 10px no-repeat,
+      linear-gradient(180deg, #f3dfb8, #b88e56) center bottom / 9px 6px no-repeat;
+    box-shadow: none;
+  }
+  .redesigned-app.holiday-theme .nav-rail-action::after {
+    top: 3px;
+    left: 5px;
+    width: 42%;
+    height: 26%;
+  }
+  .redesigned-app.holiday-theme .nav-rail-group-dot {
+    border: 0 !important;
+    box-shadow: 0 0 0 1.2px rgba(245,242,231,.96), 0 0 7px var(--group-color) !important;
+  }
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting) {
+    transform-origin: 50% -7px;
+  }
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar:not(.waiting)::before {
+    top: -10px;
+    width: 8px;
+    height: 13px;
+    background:
+      linear-gradient(90deg, transparent 3px, rgba(237,219,182,.94) 3px 4px, transparent 4px) center top / 8px 8px no-repeat,
+      linear-gradient(180deg, #f6e5c4, #bd965b) center bottom / 8px 5px no-repeat;
+  }
+}
+@keyframes mzs-winter-bauble-sway {
+  0%, 100% { rotate: -1.8deg; }
+  50% { rotate: 2.2deg; }
 }
