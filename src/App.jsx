@@ -2321,7 +2321,58 @@ function TasteHeatmap({ ratings = [], comparisonRatings = [], title = 'Карт�
   </section>;
 }
 
-function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visits, ratings, comparisonRatings, showingAll, onClose }) {
+function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], personalUserId = null, title = 'Избранное' }) {
+  const personalMode = personalUserId !== null && personalUserId !== undefined;
+  const scopedFavorites = personalMode ? favorites.filter(item => item.user_id === personalUserId) : favorites;
+  const placeById = new Map(restaurants.map(place => [place.id, place]));
+  const grouped = new Map();
+  scopedFavorites.forEach(favorite => {
+    if (!favorite.restaurant_id || !placeById.has(favorite.restaurant_id)) return;
+    const item = grouped.get(favorite.restaurant_id) || { place: placeById.get(favorite.restaurant_id), users: new Map(), latest: '' };
+    if (favorite.user_id) item.users.set(favorite.user_id, favorite);
+    if (String(favorite.created_at || '') > item.latest) item.latest = String(favorite.created_at || '');
+    grouped.set(favorite.restaurant_id, item);
+  });
+  const items = [...grouped.values()].sort((a, b) =>
+    personalMode ? b.latest.localeCompare(a.latest) : b.users.size - a.users.size || b.latest.localeCompare(a.latest)
+  );
+  return <section className="stats-favorite-section">
+    <div className="stats-favorite-heading">
+      <div><b>{title}</b><small>{personalMode ? 'Маки, которые сохранены в избранном' : 'Места, которые выбирают участники карты'}</small></div>
+      <strong>{items.length}<small>мест</small></strong>
+    </div>
+    {!items.length
+      ? <div className="stats-favorite-empty"><Heart size={17}/><span>{personalMode ? 'Пока нет сохранённых маков.' : 'Пока никто не добавил маки в избранное.'}</span></div>
+      : <div className="stats-favorite-list">
+        {items.slice(0, 8).map(item => {
+          const itemMembers = [...item.users.keys()].map(userId =>
+            members.find(member => member.user_id === userId) || { user_id: userId, display_name: 'Участник' }
+          );
+          const count = item.users.size;
+          const countLabel = count === 1 ? 'участник' : count >= 2 && count <= 4 ? 'участника' : 'участников';
+          return <div className="stats-favorite-row" key={item.place.id}>
+            <span className="stats-favorite-mark"><Heart size={15} fill="currentColor"/></span>
+            <div className="stats-favorite-place">
+              <b>{item.place.custom_name || item.place.name || 'Мак'}</b>
+              <small>{formatLocationLine(item.place) || 'Адрес не указан'}</small>
+            </div>
+            {personalMode
+              ? <span className="stats-favorite-saved">Сохранено</span>
+              : <div className="stats-favorite-users">
+                <span className="stats-favorite-avatars">
+                  {itemMembers.slice(0, 3).map(member => <ProfileAvatar key={member.user_id}
+                    member={member} className="stats-favorite-avatar" fallback="?"/>)}
+                </span>
+                <b>{count} {countLabel}</b>
+              </div>}
+          </div>;
+        })}
+        {items.length > 8 && <div className="stats-favorite-more">И ещё {items.length - 8} {items.length - 8 === 1 ? 'мак' : 'маков'} в избранном</div>}
+      </div>}
+  </section>;
+}
+
+function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visits, ratings, favorites = [], comparisonRatings, showingAll, onClose }) {
   useEffect(()=>{
     const handler=event=>{if(event.key==='Escape'){event.stopPropagation();onClose();}};
     window.addEventListener('keydown',handler);
@@ -2330,6 +2381,7 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
   if(!member) return null;
   const ownVisits=visits.filter(row=>row.user_id===member.user_id);
   const ownRatings=ratings.filter(row=>row.user_id===member.user_id);
+  const ownFavorites=favorites.filter(row=>row.user_id===member.user_id);
   const visited=new Set(ownVisits.map(row=>row.restaurant_id).filter(Boolean)).size;
   const rated=new Set(ownRatings.map(row=>row.restaurant_id).filter(Boolean)).size;
   const average=getGroupRatingSummary(ownRatings).average;
@@ -2367,9 +2419,21 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
             </div>
           </section>
           <div className="stats-personal-kpis">
-            <div className="stats-kpi-primary"><small>Посещено</small><strong><AnimatedNumber value={visited}/></strong><span>из <AnimatedNumber value={totalPlaces}/> маков в списке</span></div>
-            <div><small>Оценено</small><strong><AnimatedNumber value={rated}/></strong><span>маков</span></div>
-            <div><small>Средняя оценка</small><strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}<em>/ 5</em></strong><span>по личным оценкам</span></div>
+            <div className="stats-kpi-primary">
+              <div className="stats-kpi-title"><span className="stats-kpi-icon"><MapPin size={15}/></span><small>Посещено</small></div>
+              <strong><AnimatedNumber value={visited}/></strong>
+              <span className="stats-kpi-caption">из <AnimatedNumber value={totalPlaces}/> маков в списке</span>
+            </div>
+            <div>
+              <div className="stats-kpi-title"><span className="stats-kpi-icon"><Check size={15}/></span><small>Оценено</small></div>
+              <strong><AnimatedNumber value={rated}/></strong>
+              <span className="stats-kpi-caption">маков с оценкой</span>
+            </div>
+            <div>
+              <div className="stats-kpi-title"><span className="stats-kpi-icon"><Star size={15}/></span><small>Средняя оценка</small></div>
+              <strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}<em>/ 5</em></strong>
+              <span className="stats-kpi-caption">по личным оценкам</span>
+            </div>
           </div>
           <PersonalStatsCharts totalPlaces={totalPlaces} visits={ownVisits} ratings={ownRatings}/>
           <TasteHeatmap ratings={ownRatings} comparisonRatings={comparisonRatings} title="Карта вкусов" comparisonLabel="Среднее других"/>
@@ -2377,6 +2441,8 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
             <div className="stats-highlight-card"><span><MapPin size={14}/> Чаще всего посещал(а)</span><b>{topCity}</b><small>Город с наибольшим числом посещений</small></div>
             <div className="stats-highlight-card"><span><Star size={14}/> Самая высокая оценка</span><b>{best?.place?.custom_name||best?.place?.name||'Пока нет'}</b><small>{best?score(best.score)+' / 5':'Появится после первой оценки'}</small></div>
           </div>
+          <StatsFavoritePlaces favorites={ownFavorites} restaurants={restaurants} members={[member]}
+            personalUserId={member.user_id} title="Избранные маки"/>
         </div>
       </div>
     </div>,document.body
