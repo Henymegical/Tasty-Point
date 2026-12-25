@@ -31,6 +31,7 @@ async function runKeepalive(env) {
   console.log("MZS keepalive completed: 3 database requests.");
 }
 
+// This Worker is the sole application runtime; no Vercel proxy is used.
 // Push authorization diagnostics are handled in the dedicated route.
 // Responses never include browser credentials, JWTs, or secret values.
 async function dispatchApi(request, env) {
