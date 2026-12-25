@@ -14730,7 +14730,7 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 }
 
 /* Real, continuous snowfall sits above map tiles and markers, never intercepting taps. */
-.redesigned-app.holiday-theme .map-view > .winter-snowfall {
+.redesigned-app.holiday-theme .map-shell > .winter-snowfall {
   position:absolute;
   z-index:28;
   inset:0;
