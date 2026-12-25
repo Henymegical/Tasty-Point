@@ -15561,3 +15561,263 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   transform: translateY(-1px);
   filter: none;
 }
+
+
+/* v83 — цельная геометрия подвесов и новый зимний хедер. */
+
+/* The winter header uses a centered, stable wordmark and a restrained cranberry-glass surface. */
+.redesigned-app.holiday-theme .topbar.brand-only,
+.redesigned-app.holiday-theme .topbar.brand-only:hover {
+  --winter-header-height: 54px;
+  --winter-account-pivot: -9px;
+  position: absolute !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: visible !important;
+  padding: 0 66px !important;
+  background:
+    radial-gradient(64% 190% at 50% -24%, rgba(148,54,75,.30), transparent 76%),
+    radial-gradient(42% 160% at 7% 0%, rgba(111,35,54,.24), transparent 72%),
+    radial-gradient(32% 150% at 92% 0%, rgba(102,128,157,.10), transparent 76%),
+    linear-gradient(112deg,
+      rgba(48,28,41,.93) 0%,
+      rgba(35,29,43,.91) 48%,
+      rgba(17,24,39,.94) 100%) !important;
+  border-bottom: 1px solid rgba(218,143,158,.30) !important;
+  box-shadow:
+    0 9px 28px rgba(0,0,0,.26),
+    inset 0 1px 0 rgba(255,245,247,.12),
+    inset 0 -1px 0 rgba(205,112,132,.12) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.24) !important;
+  backdrop-filter: blur(24px) saturate(1.24) !important;
+}
+
+/* A fine, uninterrupted garland line; the lights are pearl and cranberry, not yellow. */
+.redesigned-app.holiday-theme .topbar.brand-only::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  pointer-events: none;
+  opacity: .76;
+  background:
+    radial-gradient(circle at 4% 5px, rgba(235,244,252,.92) 0 1.4px, transparent 2.5px),
+    radial-gradient(circle at 18% 4px, rgba(244,180,190,.94) 0 1.5px, transparent 2.6px),
+    radial-gradient(circle at 33% 6px, rgba(235,244,252,.86) 0 1.3px, transparent 2.5px),
+    radial-gradient(circle at 50% 4px, rgba(244,180,190,.92) 0 1.5px, transparent 2.6px),
+    radial-gradient(circle at 67% 6px, rgba(235,244,252,.86) 0 1.3px, transparent 2.5px),
+    radial-gradient(circle at 82% 4px, rgba(244,180,190,.92) 0 1.5px, transparent 2.6px),
+    radial-gradient(circle at 96% 5px, rgba(235,244,252,.90) 0 1.4px, transparent 2.5px),
+    linear-gradient(180deg, transparent 0 43%, rgba(220,157,171,.24) 48%, transparent 57%);
+  filter: drop-shadow(0 0 4px rgba(214,132,152,.18));
+  animation: none !important;
+}
+
+/* A clean, centered wordmark prevents the desktop header from looking offset. */
+.redesigned-app.holiday-theme .brand-wordmark {
+  position: absolute !important;
+  z-index: 1 !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: max-content !important;
+  max-width: calc(100% - 112px) !important;
+  justify-content: center !important;
+  transform: translate(-50%, -50%) !important;
+  text-align: center !important;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.redesigned-app.holiday-theme .brand-wordmark b {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: #fbf1f1 !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 15px !important;
+  font-weight: 750 !important;
+  letter-spacing: -.045em !important;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 12px rgba(199,106,126,.17);
+}
+.redesigned-app.holiday-theme .winter-brand-snow {
+  margin-left: 7px !important;
+  color: #f1cbd3 !important;
+  font-family: Georgia, serif;
+  font-size: 11px !important;
+  line-height: 1;
+  text-shadow: 0 0 9px rgba(224,159,171,.32) !important;
+}
+
+/* Keep the account ornament profile-colored on hover; only its size changes. */
+.redesigned-app.holiday-theme .topbar-account,
+.redesigned-app.holiday-theme .topbar-account:hover {
+  border-color: var(--member-mine) !important;
+  background:
+    radial-gradient(ellipse at 31% 18%, rgba(255,255,255,.34), transparent 42%),
+    linear-gradient(145deg, rgba(76,62,77,.98), rgba(43,38,57,.98) 56%, rgba(25,30,46,.99)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.29),
+    inset 0 -4px 8px rgba(3,10,18,.30),
+    0 0 0 2px color-mix(in srgb, var(--member-mine) 18%, transparent),
+    0 4px 13px rgba(0,0,0,.28) !important;
+  transform-origin: 50% var(--winter-account-pivot) !important;
+  transition: transform .16s ease, filter .16s ease !important;
+}
+.redesigned-app.holiday-theme .topbar-account {
+  transform: translateY(-50%) scale(1) !important;
+}
+.redesigned-app.holiday-theme .topbar-account:hover {
+  transform: translateY(-50%) scale(1.055) !important;
+  filter: brightness(1.035);
+}
+.redesigned-app.holiday-theme .topbar-account::before {
+  top: var(--winter-account-pivot);
+  left: 50%;
+  width: 9px;
+  height: calc(0px - var(--winter-account-pivot) + 4px);
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg,
+      transparent 43%,
+      color-mix(in srgb, var(--member-mine) 88%, white 12%) 47% 53%,
+      transparent 57%) center top / 100% 100% no-repeat,
+    radial-gradient(circle at 50% 100%,
+      transparent 0 2.1px,
+      color-mix(in srgb, var(--member-mine) 82%, white 18%) 2.2px 2.8px,
+      transparent 3px) center bottom / 8px 7px no-repeat;
+  box-shadow: none;
+}
+.redesigned-app.holiday-theme .topbar-account::after {
+  z-index: 2;
+  background: linear-gradient(145deg, rgba(255,255,255,.40), rgba(255,255,255,.035) 78%, transparent);
+}
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .topbar.brand-only,
+  .redesigned-app.holiday-theme .topbar.brand-only:hover {
+    --winter-header-height: 49px;
+    --winter-account-pivot: -6.5px;
+    padding: 0 56px !important;
+  }
+  .redesigned-app.holiday-theme .brand-wordmark {
+    max-width: calc(100% - 94px) !important;
+  }
+  .redesigned-app.holiday-theme .brand-wordmark b {
+    font-size: 14px !important;
+    letter-spacing: -.04em !important;
+  }
+  .redesigned-app.holiday-theme .winter-brand-snow {
+    margin-left: 5px !important;
+    font-size: 10px !important;
+  }
+  .redesigned-app.holiday-theme .topbar-account::before {
+    height: calc(0px - var(--winter-account-pivot) + 4px);
+  }
+}
+
+/* The pair avatars now swing from the actual top edge of the panel, not from a point inside it. */
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+  --ornament-drop: 18px;
+  position: relative;
+  z-index: 2;
+  overflow: visible !important;
+  transform-origin: 50% calc(0px - var(--ornament-drop)) !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before {
+  top: calc(0px - var(--ornament-drop)) !important;
+  left: 50%;
+  width: 9px;
+  height: calc(var(--ornament-drop) + 4px);
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg,
+      transparent 43%,
+      color-mix(in srgb, var(--ornament-color, var(--member-mine)) 88%, white 12%) 47% 53%,
+      transparent 57%) center top / 100% 100% no-repeat,
+    radial-gradient(circle at 50% 100%,
+      transparent 0 2.1px,
+      color-mix(in srgb, var(--ornament-color, var(--member-mine)) 82%, white 18%) 2.2px 2.8px,
+      transparent 3px) center bottom / 8px 7px no-repeat;
+  box-shadow: none;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine {
+  --ornament-color: var(--member-mine);
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend {
+  --ornament-color: var(--member-friend);
+}
+/* Match the more specific per-role rules from the earlier profile-color layer. */
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
+  top: calc(0px - var(--ornament-drop)) !important;
+  width: 9px !important;
+  height: calc(var(--ornament-drop) + 4px) !important;
+  background:
+    linear-gradient(90deg,
+      transparent 43%,
+      color-mix(in srgb, var(--ornament-color) 88%, white 12%) 47% 53%,
+      transparent 57%) center top / 100% 100% no-repeat,
+    radial-gradient(circle at 50% 100%,
+      transparent 0 2.1px,
+      color-mix(in srgb, var(--ornament-color) 82%, white 18%) 2.2px 2.8px,
+      transparent 3px) center bottom / 8px 7px no-repeat !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar > img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::after {
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(145deg, rgba(255,255,255,.40), rgba(255,255,255,.035) 78%, transparent);
+}
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+    --ornament-drop: 13px;
+  }
+}
+
+/* The lower glass rail's highlight fades all the way to the physical screen edges. */
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .nav-rail::after {
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg,
+      rgba(220,157,171,0) 0%,
+      rgba(220,157,171,.22) 9%,
+      rgba(235,243,251,.66) 50%,
+      rgba(220,157,171,.22) 91%,
+      rgba(220,157,171,0) 100%) !important;
+    box-shadow: 0 1px 8px rgba(204,144,160,.18) !important;
+  }
+}
+
+
+/* The account avatar gets the same quiet scale response in the standard theme too. */
+.redesigned-app .topbar-account,
+.redesigned-app .topbar-account:hover {
+  transition: transform .16s ease, filter .16s ease !important;
+}
+.redesigned-app .topbar-account:hover {
+  transform: translateY(-50%) scale(1.055) !important;
+  background: rgba(255,255,255,.075) !important;
+  border-color: rgba(222,230,244,.24) !important;
+  box-shadow: inset 0 1px rgba(255,255,255,.09), 0 3px 12px rgba(0,0,0,.16) !important;
+  filter: brightness(1.035);
+}
