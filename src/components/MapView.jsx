@@ -39,6 +39,26 @@ function statusForPlace(place, visits, currentUserId, adminMode = false) {
   return mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'planned';
 }
 
+function makWord(count) {
+  const value = Math.abs(Number(count) || 0);
+  const lastTwo = value % 100;
+  const last = value % 10;
+  if (lastTwo >= 11 && lastTwo <= 14) return 'маков';
+  if (last === 1) return 'мак';
+  if (last >= 2 && last <= 4) return 'мака';
+  return 'маков';
+}
+
+function placeWord(count) {
+  const value = Math.abs(Number(count) || 0);
+  const lastTwo = value % 100;
+  const last = value % 10;
+  if (lastTwo >= 11 && lastTwo <= 14) return 'мест';
+  if (last === 1) return 'место';
+  if (last >= 2 && last <= 4) return 'места';
+  return 'мест';
+}
+
 function markerFace(member, role) {
   const face = document.createElement('span');
   face.className = 'mzs-marker-face ' + role;
@@ -183,8 +203,8 @@ function makeClusterMarker(map, places, members, visits, onSelect) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'mzs-map-cluster-marker';
-  button.setAttribute('aria-label', 'Показать ' + places.length + ' маков');
-  button.title = places.length + ' маков';
+  button.setAttribute('aria-label', 'Показать ' + places.length + ' ' + makWord(places.length));
+  button.title = places.length + ' ' + makWord(places.length);
   const avatarStrip = document.createElement('span');
   avatarStrip.className = 'mzs-cluster-avatar-strip';
   const visitCounts = new Map();
@@ -211,14 +231,21 @@ function makeClusterMarker(map, places, members, visits, onSelect) {
     }
     const longitudes = coordinates.map(point => point[0]);
     const latitudes = coordinates.map(point => point[1]);
-    map.fitBounds([[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]],
-      { padding: 92, maxZoom: Math.min(map.getZoom() + 3.2, 13), duration: 520 });
+    const minLng = Math.min(...longitudes), maxLng = Math.max(...longitudes);
+    const minLat = Math.min(...latitudes), maxLat = Math.max(...latitudes);
+    if (maxLng - minLng < 0.0005 && maxLat - minLat < 0.0005) {
+      map.easeTo({ center: coordinates[0], zoom: Math.min(map.getZoom() + 2.2, 13), duration: 480 });
+    } else {
+      map.fitBounds([[minLng, minLat], [maxLng, maxLat]],
+        { padding: 92, maxZoom: Math.min(map.getZoom() + 3.2, 13), duration: 520 });
+    }
   });
   markerRoot.appendChild(button);
-  const center = places.reduce((acc, place) => [
-    acc[0] + Number(place.lng) / places.length,
-    acc[1] + Number(place.lat) / places.length
-  ], [0, 0]);
+  const projectedCenter = places.reduce((acc, place) => {
+    const point = map.project([Number(place.lng), Number(place.lat)]);
+    return [acc[0] + point.x / places.length, acc[1] + point.y / places.length];
+  }, [0, 0]);
+  const center = map.unproject(projectedCenter);
   return new MapLibreMarker({ element: markerRoot, anchor: 'center' }).setLngLat(center);
 }
 function makeCurrentLocationMarker(location) {
@@ -1180,7 +1207,7 @@ export default function MapView({
           <input className="mzs-map-history-range" type="range" min={historyMin} max={Math.max(historyMin + 1, historyMax)}
             step="1" value={activeHistoryDay} onChange={event => setHistoryValue(Number(event.target.value))}
             aria-label="Перемотка истории посещений"/>
-          <small>{new Set(historyRecords.filter(visit => Math.floor(Date.parse(visit.visited_on + "T12:00:00") / 86400000) <= activeHistoryDay).map(visit => visit.restaurant_id)).size} мест на карте</small>
+          <small>{(() => { const count = new Set(historyRecords.filter(visit => Math.floor(Date.parse(visit.visited_on + "T12:00:00") / 86400000) <= activeHistoryDay).map(visit => visit.restaurant_id)).size; return count + ' ' + makWord(count) + ' на карте'; })()}</small>
         </> : <p>Пока нет посещений с указанными датами.</p>}
       </div>}
       {showRandomPicker && <div className="mzs-map-random-panel">
@@ -1201,7 +1228,7 @@ export default function MapView({
           <span><b>Друг ещё не посещал</b><small>Места без отметки второго участника</small></span>
         </label>
         <div className="mzs-map-random-footer">
-          <small>{randomCandidates.length} {randomCandidates.length === 1 ? "место" : "мест"}</small>
+          <small>{randomCandidates.length} {placeWord(randomCandidates.length)}</small>
           <button type="button" className="map-feature-button active" onClick={chooseRandomPlace} disabled={!randomCandidates.length}>
             Выбрать <Shuffle size={14}/>
           </button>
