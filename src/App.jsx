@@ -4923,6 +4923,43 @@ function App() {
     finally { setBusy(false); }
   }, [deletePlace, isDemo, isOnline, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
 
+  const handleSyncNow = useCallback(async () => {
+    if (isDemo || !currentUser?.id) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      notify('Нет подключения к интернету. Изменения останутся сохранёнными на устройстве.');
+      return;
+    }
+    if (syncRunningRef.current) return;
+    syncRunningRef.current = true;
+    setOfflineSyncStatus('syncing');
+    try {
+      const queuedPlace = restaurants.find(place => place.id === selectedId && place.offline_pending);
+      const result = await flushPendingMapChanges(supabase, currentUser.id);
+      setPendingSyncCount(result.remaining);
+      if (result.synced > 0) {
+        await refreshGroup();
+        if (queuedPlace?.source && queuedPlace?.source_id) {
+          const { data: resolvedPlace } = await supabase.from('restaurant_catalog').select('id')
+            .eq('source', queuedPlace.source).eq('source_id', queuedPlace.source_id).maybeSingle();
+          if (resolvedPlace?.id) setSelectedId(resolvedPlace.id);
+        }
+      }
+      setOfflineSyncStatus(result.remaining ? 'pending' : 'online');
+      if (result.error) {
+        notify('Часть изменений пока не синхронизирована: ' + (result.error.message || 'ошибка сервера'));
+      } else {
+        notify(result.synced
+          ? 'Синхронизировано изменений: ' + result.synced
+          : 'Все изменения уже синхронизированы');
+      }
+    } catch (error) {
+      setOfflineSyncStatus('pending');
+      notify(error?.message || 'Не удалось запустить синхронизацию');
+    } finally {
+      syncRunningRef.current = false;
+    }
+  }, [isDemo, currentUser?.id, restaurants, selectedId, refreshGroup, notify]);
+
   const togglePlaceFavorite = useCallback(async place => {
     const userId = activeUser?.id;
     if (!userId || !place?.id) return false;
@@ -5258,6 +5295,7 @@ useEffect(() => {
             currentUserId={activeUser?.id} collectionId={collection?.id} selectedId={selectedId} onSelect={selectPlace}
             pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)}
             isOffline={!isOnline} pendingSyncCount={pendingSyncCount} offlineSyncStatus={offlineSyncStatus}
+            onSyncNow={handleSyncNow}
             currentUserColor={currentUserColor} groupColor={collectionColor} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
