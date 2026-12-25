@@ -1211,7 +1211,7 @@ export default function MapView({
       {(isOffline || pendingSyncCount > 0 || offlineSyncStatus === "syncing") && <div className="mzs-map-offline-status" role="status">
         <span className="mzs-map-offline-dot"/>
         {offlineSyncStatus === "syncing" ? "Синхронизация…" : pendingSyncCount ? "Ожидают отправки: " + pendingSyncCount : "Офлайн · сохранённая карта"}
-        {pendingSyncCount > 0 && <button type="button" className="mzs-map-offline-retry"
+        {(pendingSyncCount > 0 || isOffline) && <button type="button" className="mzs-map-offline-retry"
           onClick={onSyncNow} disabled={offlineSyncStatus === "syncing"}>Повторить</button>}
       </div>}
     </>}
