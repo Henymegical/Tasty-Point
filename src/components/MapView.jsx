@@ -530,6 +530,9 @@ export default function MapView({
           if (y > height + 12) {
             x = random(0, width);
             y = -10;
+          } else if (y < -12) {
+            x = random(0, width);
+            y = height + 10;
           } else if (x < -12) {
             x = width + 10;
             y = random(0, height);
