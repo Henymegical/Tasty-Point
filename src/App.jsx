@@ -5702,14 +5702,21 @@ function App() {
     }
 
     setBusy(true);
+    let queuedOffline = false;
     try {
       if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
+        const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
         await enqueueMapChange({
           userId: currentUser.id,
           collectionId: collection.id,
           type: 'place-rename',
-          payload: { restaurantId: place.id, restaurantSource: place.source, restaurantSourceId: place.source_id, customName }
+          payload: {
+            restaurantId: place.id, restaurantSource: place.source, restaurantSourceId: place.source_id,
+            customName, oldCustomName: place.custom_name || 'Мак', groupIds,
+            placeName: customName, locationSnapshot: formatLocationLine(place)
+          }
         });
+        queuedOffline = true;
         setRestaurants(old => old.map(item => item.id === place.id
           ? { ...item, custom_name: customName, offline_pending: true }
           : item));
@@ -5732,14 +5739,16 @@ function App() {
         }
         await refreshGroup();
       }
-      await logActivity([collection?.id], 'place_updated',
-        { ...place, custom_name: customName },
-        {
-          name_changed: true,
-          old_name: place.custom_name || place.name || 'Мак',
-          new_name: customName,
-          location_changed: false
-        });
+      if (!queuedOffline) {
+        await logActivity([collection?.id], 'place_updated',
+          { ...place, custom_name: customName },
+          {
+            name_changed: true,
+            old_name: place.custom_name || place.name || 'Мак',
+            new_name: customName,
+            location_changed: false
+          });
+      }
       notify(requestedLocationChange
         ? 'Название обновлено. Общий адрес и положение точки не менялись.'
         : !isOnline
@@ -5780,10 +5789,14 @@ function App() {
             payload: {
               restaurantId: deletePlace.id,
               restaurantSource: deletePlace.source,
-              restaurantSourceId: deletePlace.source_id
+              restaurantSourceId: deletePlace.source_id,
+              groupIds,
+              placeName: deletePlace.custom_name || deletePlace.name || 'Мак',
+              locationSnapshot: formatLocationLine(deletePlace)
             }
           });
           setVisits(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+          setVisitDays(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
           setRatings(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
           setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
           setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
@@ -5808,6 +5821,11 @@ function App() {
         const { error: ratingError } = await supabase.from('place_ratings').delete()
           .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
         if (ratingError) throw ratingError;
+        if (visitDaySchemaReady) {
+          const { error: visitDayError } = await supabase.from('place_visit_days').delete()
+            .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
+          if (visitDayError) throw visitDayError;
+        }
 
         if (favoriteSchemaReady) {
           const { error: favoriteError } = await supabase.from('place_favorites').delete()
