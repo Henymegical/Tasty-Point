@@ -4778,6 +4778,67 @@ function App() {
     finally { setBusy(false); }
   }, [deletePlace, isDemo, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
 
+  const togglePlaceFavorite = useCallback(async place => {
+    const userId = activeUser?.id;
+    if (!userId || !place?.id) return false;
+    if (!isDemo && !favoriteSchemaReady) {
+      notify('Чтобы использовать избранное, выполни supabase/migrate-v28.sql в Supabase SQL Editor.');
+      return false;
+    }
+
+    const wasFavorite = placeFavorites.some(item =>
+      item.restaurant_id === place.id && item.user_id === userId);
+    const nextFavorite = !wasFavorite;
+    const favoriteRow = {
+      restaurant_id: place.id,
+      user_id: userId,
+      created_at: new Date().toISOString()
+    };
+    setPlaceFavorites(old => nextFavorite
+      ? [...old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), favoriteRow]
+      : old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)));
+
+    if (isDemo) return true;
+    try {
+      if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        await enqueueMapChange({
+          userId,
+          collectionId: collection?.id,
+          type: 'favorite-toggle',
+          payload: {
+            restaurantId: place.id,
+            restaurantSource: place.source,
+            restaurantSourceId: place.source_id,
+            favorite: nextFavorite
+          }
+        });
+        setPendingSyncCount(await getPendingMapChangeCount(userId));
+        setOfflineSyncStatus('pending');
+        notify(nextFavorite ? 'Добавлено в избранное · синхронизируем при подключении' : 'Убрано из избранного · синхронизируем при подключении');
+        return true;
+      }
+      if (nextFavorite) {
+        const { error } = await supabase.from('place_favorites').upsert(favoriteRow,
+          { onConflict: 'restaurant_id,user_id', ignoreDuplicates: true });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('place_favorites').delete()
+          .eq('restaurant_id', place.id).eq('user_id', userId);
+        if (error) throw error;
+      }
+      return true;
+    } catch (error) {
+      setPlaceFavorites(old => wasFavorite
+        ? [...old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), favoriteRow]
+        : old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)));
+      if (/place_favorites|schema cache|does not exist/i.test(error?.message || '')) {
+        setFavoriteSchemaReady(false);
+        notify('Для избранного нужно выполнить supabase/migrate-v28.sql.');
+      } else notify(error?.message || 'Не удалось изменить избранное');
+      return false;
+    }
+  }, [activeUser?.id, isDemo, favoriteSchemaReady, placeFavorites, isOnline, collection?.id, notify]);
+
   const handleCopyInvite = useCallback(async () => {
     try { await navigator.clipboard.writeText(collection?.invite_code || ''); notify('Код приглашения скопирован'); }
     catch { notify(`Код: ${collection?.invite_code || '—'}`); }
