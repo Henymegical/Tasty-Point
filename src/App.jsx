@@ -6615,7 +6615,7 @@ useEffect(() => {
   return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open', selectedPlace && !pickMode && 'place-card-open', holidayThemeEnabled && 'holiday-theme')}
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
-      <div className="brand-wordmark"><b>Мака за строчество</b></div>
+      <div className="brand-wordmark"><b>Мака за строчество</b>{holidayThemeEnabled && <span className="winter-brand-snow" aria-hidden="true">❄</span>}</div>
       <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
         type="button" title="Аккаунт" aria-label="Аккаунт" onClick={() => setShowSettings(true)}>
         {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
