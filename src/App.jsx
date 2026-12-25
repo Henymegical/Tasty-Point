@@ -3288,7 +3288,15 @@ function App() {
         if (!alive) return;
         setPendingSyncCount(result.remaining);
         setOfflineSyncStatus(result.remaining ? 'pending' : 'online');
-        if (result.synced > 0) await refreshGroup();
+        if (result.synced > 0) {
+          const selectedOfflinePlace = restaurants.find(place => place.id === selectedId && place.offline_pending);
+          await refreshGroup();
+          if (selectedOfflinePlace?.source && selectedOfflinePlace?.source_id) {
+            const { data: resolvedPlace } = await supabase.from('restaurant_catalog').select('id')
+              .eq('source', selectedOfflinePlace.source).eq('source_id', selectedOfflinePlace.source_id).maybeSingle();
+            if (resolvedPlace?.id) setSelectedId(resolvedPlace.id);
+          }
+        }
       } catch {
         if (alive) setOfflineSyncStatus('pending');
       } finally {
@@ -3297,7 +3305,7 @@ function App() {
     };
     void syncPendingChanges();
     return () => { alive = false; };
-  }, [isDemo, currentUser?.id, isOnline, refreshGroup]);
+  }, [isDemo, currentUser?.id, isOnline, refreshGroup, restaurants, selectedId]);
 
   useEffect(() => {
     if (isDemo || !supabase || !currentUser?.id || !collection?.id) return undefined;
