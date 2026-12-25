@@ -12132,3 +12132,12 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div >
   color:#f0b0a6;
   transform:translateX(2px);
 }
+
+
+/* Keep the personal ratings total on the same coral accent as group statistics. */
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
+  .stats-rating-distribution-card .stats-chart-foot > .stats-total-ratings-value,
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
+  .stats-rating-distribution-card .stats-chart-foot > .stats-total-ratings-value .mzs-animated-number {
+  color:#f08f86 !important;
+}
