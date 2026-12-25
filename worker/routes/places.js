@@ -20,8 +20,7 @@ function parseNumber(value) {
 async function queryOverpass(query) {
   const failures = [];
 
-  // Use the endpoints sequentially: do not duplicate every user's query on
-  // multiple public servers when the primary is healthy.
+  // Use public OpenStreetMap Overpass instances sequentially to avoid duplicate load.
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
       const response = await fetch(endpoint.url, {
@@ -74,21 +73,11 @@ export async function handlePlaces(request) {
     return jsonResponse(400, { error: "Слишком большая или некорректная область. Приблизь карту до района или города." });
   }
 
-  try {
-    const officialPlaces = await getOfficialRestaurants(request.url);
-    const nearby = officialPlaces.filter(place => withinBounds(place, south, west, north, east));
-    return jsonResponse(200, { places: nearby, catalogue: "official", catalogueSize: officialPlaces.length }, {
-      "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600"
-    });
-  } catch (error) {
-    console.warn("Official Vkusno i Tochka catalogue unavailable; falling back to Overpass:", error?.message || error);
-  }
-
   const bbox = [south, west, north, east].join(",");
-  const query = "[out:json][timeout:25];\n(" +
-    "nwr[\"name\"~\"вкусно.*точка|vkusno.*tochka\",i](" + bbox + ");" +
-    "nwr[\"brand\"~\"вкусно.*точка|vkusno.*tochka\",i](" + bbox + ");" +
-    "nwr[\"operator\"~\"вкусно.*точка|vkusno.*tochka\",i](" + bbox + ");" +
+  const query = "[out:json][timeout:25];\\n(" +
+    "nwr[\\"name\\"~\\"вкусно.*точка|vkusno.*tochka\\",i](" + bbox + ");" +
+    "nwr[\\"brand\\"~\\"вкусно.*точка|vkusno.*tochka\\",i](" + bbox + ");" +
+    "nwr[\\"operator\\"~\\"вкусно.*точка|vkusno.*tochka\\",i](" + bbox + ");" +
   ");out center tags 100;";
 
   let elements;
@@ -105,20 +94,28 @@ export async function handlePlaces(request) {
     const lon = element.type === "node" ? element.lon : element.center?.lon;
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
     return {
-      osm_type: element.type, osm_id: element.id,
+      osm_type: element.type,
+      osm_id: element.id,
       name: tags.name || tags["name:ru"] || tags.brand || "Вкусно — и точка",
       city: tags["addr:city"] || tags["addr:place"] || "",
       region: tags["addr:state"] || "",
       address: [tags["addr:street"] || "", tags["addr:housenumber"] || ""].filter(Boolean).join(", "),
-      lat, lng: lon, source: "OpenStreetMap"
+      lat,
+      lng: lon,
+      source: "OpenStreetMap"
     };
   }).filter(Boolean);
+
   const unique = [];
   const seen = new Set();
   for (const place of places) {
     const key = place.osm_type + "-" + place.osm_id;
     if (seen.has(key)) continue;
-    seen.add(key); unique.push(place);
+    seen.add(key);
+    unique.push(place);
   }
-  return jsonResponse(200, { places: unique }, { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600" });
+
+  return jsonResponse(200, { places: unique }, {
+    "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600"
+  });
 }
