@@ -9,6 +9,7 @@ import {
   Users, X, LoaderCircle, Maximize2, Minimize2
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
+import { findOrCreateCatalogPlace } from './catalog-places.js';
 import { enqueueMapChange, flushPendingMapChanges, getPendingMapChangeCount, readMapSnapshot, saveMapSnapshot } from './offline-store.js';
 import AdminPanel from './components/AdminPanel.jsx';
 import { formatActivity } from '../lib/activity-format.js';
@@ -4519,11 +4520,7 @@ function App() {
             await logActivity([collection?.id], 'impression_saved', place, addImpressionDetails);
           }
       } else {
-        const { data: place, error: placeError } = await supabase
-          .from('restaurant_catalog')
-          .upsert(payload, { onConflict: 'source,source_id' })
-          .select('*').single();
-        if (placeError) throw placeError;
+        const place = await findOrCreateCatalogPlace(supabase, payload);
 
         // A place added by this user appears in every group they belong to.
         const { error: unhideError } = await supabase.from('place_exclusions').delete()
