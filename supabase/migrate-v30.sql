@@ -22,6 +22,11 @@ CREATE INDEX IF NOT EXISTS place_visit_days_user_date_idx
 CREATE INDEX IF NOT EXISTS place_visit_days_restaurant_date_idx
   ON public.place_visit_days (restaurant_id, visited_on DESC);
 
+ALTER TABLE public.collection_activity
+  ADD COLUMN IF NOT EXISTS operation_id uuid;
+CREATE UNIQUE INDEX IF NOT EXISTS collection_activity_operation_unique
+  ON public.collection_activity (operation_id, collection_id, event_type);
+
 ALTER TABLE public.place_visit_days ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.place_visit_days FROM PUBLIC, anon;
 GRANT SELECT, DELETE ON public.place_visit_days TO authenticated;
