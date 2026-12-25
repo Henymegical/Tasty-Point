@@ -5959,7 +5959,7 @@ function App() {
       setDeletePlace(null); notify('Мак убран из твоей коллекции');
     } catch (err) { notify(err.message || 'Не удалось удалить место'); }
     finally { setBusy(false); }
-  }, [target, isDemo, isOnline, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, favoriteSchemaReady, visitDaySchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
+  }, [isDemo, isOnline, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, favoriteSchemaReady, visitDaySchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
 
   const deleteRestaurant = useCallback(async () => {
     const target = deletePlace;
