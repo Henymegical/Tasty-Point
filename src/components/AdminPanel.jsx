@@ -430,7 +430,7 @@ export default function AdminPanel({ onClose }) {
                   {(storage.storage_by_bucket || []).map(bucket => <div key={bucket.bucket_id}><span>{bucket.bucket_id}</span><b>{bytes(bucket.size_bytes)} <small>· {number(bucket.file_count)} файлов</small></b></div>)}
                 </div>
               </> : <div className="mzs-admin-muted">Для точного замера нужен SQL-шаг migrate-v27. Пока доступна статистика записей.</div>}
-              <div className="mzs-admin-card-foot"><Database size={13} /> Файлы хранятся в Supabase, а не в Vercel. Приватный ключ остаётся на сервере.</div>
+              <div className="mzs-admin-card-foot"><Database size={13} /> Файлы хранятся в Supabase Storage. Приватные ключи остаются только в Cloudflare Worker.</div>
             </section>
             <section className="mzs-admin-card">
               <div className="mzs-admin-card-head"><h3>Игровая статистика</h3><Activity size={16} /></div>
