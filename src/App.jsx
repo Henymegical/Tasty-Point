@@ -6435,6 +6435,7 @@ useEffect(() => {
           ? <CloudUpload size={19} strokeWidth={2.25}/>
           : <CheckCheck size={19} strokeWidth={2.25}/>}
       <span>{notice}</span>
+      {undoAvailable && <button type="button" className="toast-undo" onClick={cancelUndo}>Отменить</button>}
     </div>}
   </div>;
 
