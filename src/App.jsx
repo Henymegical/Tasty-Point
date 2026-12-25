@@ -29,7 +29,7 @@ const today = () => {
 // This only controls visibility of the admin entry; every API still enforces the server-side allowlist.
 const ADMIN_PANEL_UI_USER_IDS = new Set(['c0ee6761-5087-463f-a737-f99075a181e1']);
 // Public release stays in the 0.1 line; the last digit tracks small maintenance updates.
-const APP_DISPLAY_VERSION = '0.1.6';
+const APP_DISPLAY_VERSION = '0.1.7';
 
 function base64UrlToUint8Array(value) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -6690,7 +6690,7 @@ useEffect(() => {
         </div>
         <div className="map-tools-slot" ref={setMapToolsSlot} />
         <div className="map-filter-row">
-          <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Все</button>
+          <button className={filter === 'all' ? 'active all-filter' : 'all-filter'} onClick={() => setFilter('all')}>Все</button>
           <button className={filter === 'mine' ? 'active mine-filter' : ''} onClick={() => setFilter(filter === 'mine' ? 'all' : 'mine')}><i className="filter-dot mine" style={{ backgroundColor: currentUserColor }} />Мои</button>
           <button className={filter === 'friend' ? 'active friend-filter' : ''} onClick={() => setFilter(filter === 'friend' ? 'all' : 'friend')}><i className="filter-dot friend" style={{ backgroundColor: friendUserColor }} />Друг</button>
           <button className={filter === 'both' ? 'active both-filter' : ''} onClick={() => setFilter(filter === 'both' ? 'all' : 'both')}><i className="filter-dot both" />Общие</button>
