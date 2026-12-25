@@ -892,10 +892,21 @@ export default function MapView({
   const historyDisplayDate = day => day
     ? new Date(day * 86400000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
-  // Heatmap density is recalculated from exactly the same category as the visible pins.
+  // When replaying history, the heatmap must use only visits reached by the timeline.
+  // Outside replay mode it continues to represent the complete selected category.
+  const heatmapVisits = useMemo(() => {
+    if (!showHistory) return visits || [];
+    return historyRecords.filter(visit => {
+      const timestamp = Date.parse(visit.visited_on + 'T12:00:00');
+      return Number.isFinite(timestamp) && Math.floor(timestamp / 86400000) <= activeHistoryDay;
+    });
+  }, [showHistory, visits, historyRecords, activeHistoryDay]);
+
+  // A two-part visualization: a geographically-scaled soft halo at every visited
+  // place, plus a screen-space density field that merges nearby places into hotspots.
   const heatmapFeatures = useMemo(() => {
     const byPlace = new Map();
-    (visits || []).forEach(visit => {
+    heatmapVisits.forEach(visit => {
       if (!visit?.restaurant_id || !categoryPlaceIds.has(visit.restaurant_id)) return;
       const key = String(visit.restaurant_id);
       const current = byPlace.get(key) || { total: 0, users: new Set() };
@@ -910,19 +921,21 @@ export default function MapView({
       if (!stats || place.lat == null || place.lng == null || !Number.isFinite(lat) ||
         !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return [];
       const rating = ratingAverageForPlace(place, ratings || []);
-      // Every visited place contributes a broad base; ratings and repeat visits
-      // make the surrounding field denser rather than creating isolated hot dots.
       const ratingWeight = rating === null ? 0.18 : rating / 5;
       const repeatWeight = Math.min(1, Math.log1p(stats.total) / Math.log1p(maximum));
       const visitorWeight = Math.min(1, stats.users.size / Math.max(1, members.length));
       const weight = Math.min(1, 0.48 + ratingWeight * 0.30 + repeatWeight * 0.16 + visitorWeight * 0.06);
+      // Adjust the display radius for Web Mercator latitude distortion. The
+      // underlying halo represents roughly the same ground area at every zoom.
+      const latitudeScale = Math.min(2.2, Math.max(0.55,
+        Math.cos(55 * Math.PI / 180) / Math.max(0.25, Math.cos(lat * Math.PI / 180))));
       return [{
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [lng, lat] },
-        properties: { weight }
+        properties: { weight, radiusScale: latitudeScale }
       }];
     });
-  }, [categoryRestaurants, categoryPlaceIds, visits, ratings, members.length]);
+  }, [categoryRestaurants, categoryPlaceIds, heatmapVisits, ratings, members.length]);
 
   const randomCandidates = categoryRestaurants.filter(place => place.lat != null && place.lng != null
     && Number.isFinite(Number(place.lat)) && Math.abs(Number(place.lat)) <= 90
@@ -949,43 +962,62 @@ export default function MapView({
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
     const sourceId = 'mzs-visited-heatmap';
+    const haloLayerId = 'mzs-visited-heatmap-halo';
     const layerId = 'mzs-visited-heatmap-layer';
     if (!showHeatmap) {
       if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (map.getLayer(haloLayerId)) map.removeLayer(haloLayerId);
       if (map.getSource(sourceId)) map.removeSource(sourceId);
       return undefined;
     }
     const data = { type: 'FeatureCollection', features: heatmapFeatures };
     if (map.getSource(sourceId)) map.getSource(sourceId).setData(data);
     else map.addSource(sourceId, { type: 'geojson', data });
-    if (!map.getLayer(layerId)) {
-      const firstSymbolLayer = map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id;
-      map.addLayer({
-        id: layerId,
-        type: 'heatmap',
-        source: sourceId,
-        // The previous layer ended at zoom 14 and faded to zero there. Keep
-        // the visualization active throughout the normal map zoom range.
-        maxzoom: 20,
-        paint: {
-          'heatmap-weight': ['get', 'weight'],
-          'heatmap-intensity': ['interpolate', ['linear'], ['zoom'],
-            2, 1.05, 8, 1.18, 14, 1.32, 18, 1.42, 20, 1.48],
-          'heatmap-radius': ['interpolate', ['linear'], ['zoom'],
-            2, 42, 6, 54, 11, 68, 15, 80, 19, 90],
-          'heatmap-opacity': ['interpolate', ['linear'], ['zoom'],
-            2, 0.62, 10, 0.64, 16, 0.66, 20, 0.68],
-          'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
-            0, 'rgba(0,0,0,0)',
-            0.035, 'rgba(91,137,164,0.34)',
-            0.12, 'rgba(112,159,171,0.48)',
-            0.30, 'rgba(151,171,166,0.60)',
-            0.52, 'rgba(184,160,159,0.72)',
-            0.74, 'rgba(232,174,111,0.82)',
-            1, 'rgba(230,93,80,0.90)']
-        }
-      }, firstSymbolLayer);
-    }
+    const firstSymbolLayer = map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id;
+
+    // Persistent soft footprint: at each zoom its pixel radius expands with the
+    // map scale, so the represented ground area does not collapse when zooming in.
+    if (!map.getLayer(haloLayerId)) map.addLayer({
+      id: haloLayerId,
+      type: 'circle',
+      source: sourceId,
+      maxzoom: 20,
+      paint: {
+        'circle-radius': ['min', 512, ['*', ['get', 'radiusScale'],
+          ['interpolate', ['linear'], ['zoom'],
+            2, 0.05, 6, 0.2, 8, 0.85, 10, 3.4, 12, 13.5, 14, 54, 16, 216, 17, 432, 18, 512, 20, 512]]],
+        'circle-color': ['interpolate', ['linear'], ['get', 'weight'],
+          0.45, '#7098a8', 0.70, '#a5aaa5', 0.86, '#b8a09f', 1, '#e65d50'],
+        'circle-opacity': ['interpolate', ['linear'], ['get', 'weight'],
+          0.45, 0.12, 0.70, 0.17, 1, 0.24],
+        'circle-blur': 0.88
+      }
+    }, firstSymbolLayer);
+
+    // Density overlay adds stronger, blended hotspots where visits concentrate.
+    if (!map.getLayer(layerId)) map.addLayer({
+      id: layerId,
+      type: 'heatmap',
+      source: sourceId,
+      maxzoom: 20,
+      paint: {
+        'heatmap-weight': ['get', 'weight'],
+        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'],
+          2, 1.0, 8, 1.12, 14, 1.28, 18, 1.40, 20, 1.45],
+        'heatmap-radius': ['interpolate', ['linear'], ['zoom'],
+          2, 42, 6, 54, 10, 68, 14, 90, 16, 112, 18, 128, 20, 140],
+        'heatmap-opacity': ['interpolate', ['linear'], ['zoom'],
+          2, 0.42, 10, 0.48, 16, 0.54, 20, 0.56],
+        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
+          0, 'rgba(0,0,0,0)',
+          0.035, 'rgba(91,137,164,0.24)',
+          0.12, 'rgba(112,159,171,0.34)',
+          0.30, 'rgba(151,171,166,0.46)',
+          0.52, 'rgba(184,160,159,0.62)',
+          0.74, 'rgba(232,174,111,0.78)',
+          1, 'rgba(230,93,80,0.88)']
+      }
+    }, firstSymbolLayer);
     return undefined;
   }, [mapReady, showHeatmap, heatmapFeatures]);
 

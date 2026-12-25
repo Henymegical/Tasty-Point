@@ -10434,3 +10434,41 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .map-filter-row button { font-size:9px; gap:3px; }
   .redesigned-app .map-filter-row .filter-dot { width:6px; height:6px; flex-basis:6px; }
 }
+
+
+/* v62 — filters that fit cleanly and a consistent geographic heat footprint. */
+.redesigned-app .map-filter-row {
+  grid-template-columns:.82fr .95fr .95fr 1.08fr 1.20fr;
+}
+.redesigned-app .map-filter-row button {
+  min-width:0;
+  padding-left:2px;
+  padding-right:2px;
+  font-size:9.5px;
+  letter-spacing:-.02em;
+}
+.redesigned-app .map-filter-row button:last-child {
+  gap:4px;
+}
+.redesigned-app .map-filter-row button.unvisited-filter {
+  color:#aeb8c7;
+}
+.redesigned-app .map-filter-row button.unvisited-filter.active {
+  color:#d2dae4;
+}
+.redesigned-app .map-filter-row button .filter-dot {
+  width:6px;
+  height:6px;
+  flex:0 0 6px;
+}
+@media (max-width:760px) {
+  .redesigned-app .map-filter-row {
+    grid-template-columns:.82fr .95fr .95fr 1.08fr 1.20fr;
+  }
+  .redesigned-app .map-filter-row button { font-size:9px; gap:3px; }
+}
+@media (max-width:360px) {
+  .redesigned-app .map-filter-row button { font-size:8.5px; }
+}
+
+/* v62 — fixed-ground-radius halos remain around marked places as the map zooms. */
