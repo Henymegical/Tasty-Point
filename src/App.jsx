@@ -29,7 +29,7 @@ const today = () => {
 // This only controls visibility of the admin entry; every API still enforces the server-side allowlist.
 const ADMIN_PANEL_UI_USER_IDS = new Set(['c0ee6761-5087-463f-a737-f99075a181e1']);
 // Public release stays in the 0.1 line; the last digit tracks small maintenance updates.
-const APP_DISPLAY_VERSION = '0.1.12';
+const APP_DISPLAY_VERSION = '0.1.13';
 
 const WINTER_GARLAND_LIGHTS = [
   { left: '8.5%', top: '14px', tone: 'ice', delay: '-0.6s' },
@@ -650,15 +650,22 @@ function isMissingAvatarSchema(error) {
 function ProfileAvatar({ member, className = '', role = '', fallback = '', onClick, ariaLabel }) {
   const name = member?.display_name || fallback || '?';
   const color = personColor(member);
+  const isPairBauble = String(className).split(' ').includes('pair-person-avatar');
   const avatarClass = cx('profile-avatar', role, className, onClick && 'profile-avatar-clickable');
   const avatarStyle = { borderColor: color, backgroundColor: color + '35' };
   const avatarContent = member?.avatar_url
     ? <img src={member.avatar_url} alt="" draggable="false" />
     : <span>{name.slice(0, 1).toUpperCase()}</span>;
   const title = member?.display_name || fallback || '';
-  if (onClick) return <button type="button" className={avatarClass} style={avatarStyle}
-    title={title} aria-label={ariaLabel || 'Открыть профиль: ' + (title || 'Участник')}
-    onClick={onClick}>{avatarContent}</button>;
+  if (onClick) {
+    const button = <button type="button" className={avatarClass} style={avatarStyle}
+      title={title} aria-label={ariaLabel || 'Открыть профиль: ' + (title || 'Участник')}
+      onClick={onClick}>
+      {isPairBauble && <span className="winter-bauble-hardware" aria-hidden="true" />}
+      {avatarContent}
+    </button>;
+    return isPairBauble ? <span className="pair-bauble-hover-zone">{button}</span> : button;
+  }
   return <span className={avatarClass} style={avatarStyle} title={title}>{avatarContent}</span>;
 }
 
@@ -6641,6 +6648,7 @@ useEffect(() => {
       <div className="brand-wordmark"><b>Мака за строчество</b>{holidayThemeEnabled && <span className="winter-brand-snow" aria-hidden="true">❄</span>}</div>
       <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
         type="button" title="Аккаунт" aria-label="Аккаунт" onClick={() => setShowSettings(true)}>
+        {holidayThemeEnabled && <span className="winter-bauble-hardware" aria-hidden="true" />}
         {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
         <span className="account-label">Аккаунт</span>
       </button>
