@@ -1237,9 +1237,9 @@ function PlaceDetails({
         <div className="detail-title-actions">
           <button type="button" className={'detail-favorite-inline' + (isFavorite ? ' is-favorite' : '')}
             style={{ '--favorite-color': favoriteColor }}
-            title={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+            title={!favoriteSchemaReady ? 'Сначала выполни supabase/migrate-v28.sql' : isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
             aria-label={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
-            aria-pressed={isFavorite} disabled={!favoriteSchemaReady}
+            aria-pressed={isFavorite} aria-disabled={!favoriteSchemaReady}
             onClick={() => onToggleFavorite?.(place)}>
             <Heart size={15} fill={isFavorite ? 'currentColor' : 'none'}/>
           </button>
