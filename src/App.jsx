@@ -9,6 +9,8 @@ import {
   Users, X, LoaderCircle, Maximize2, Minimize2
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
+import { findOrCreateCatalogPlace } from './catalog-places.js';
+import { enqueueMapChange, flushPendingMapChanges, getPendingMapChangeCount, readMapSnapshot, saveMapSnapshot } from './offline-store.js';
 import AdminPanel from './components/AdminPanel.jsx';
 import { formatActivity } from '../lib/activity-format.js';
 import {
@@ -184,6 +186,15 @@ async function compressProfileCover(file) {
 }
 
 const PLACE_IMAGE_LIMIT = 12 * 1024;
+
+function readBlobAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(reader.error || new Error('Не удалось подготовить локальный просмотр фото.'));
+    reader.readAsDataURL(blob);
+  });
+}
 
 async function compressPlaceCardImage(file) {
   if (!file || !/^image\/(jpeg|png|webp|avif)$/.test(file.type || '')) {
@@ -994,9 +1005,9 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy, isDemo = false, pla
 }
 
 function PlaceDetails({
-  place, visits, ratings, ratingSchemaReady, members, currentUser,
+  place, visits, ratings, favorites = [], favoriteSchemaReady = true, ratingSchemaReady, members, currentUser,
   placeImages = [], placeImagesSchemaReady = true, isDemo = false,
-  onSaveImpression, onSavePlaceImage, onDeletePlaceImage,
+  onSaveImpression, onSavePlaceImage, onDeletePlaceImage, onToggleFavorite,
   onClose, onDelete, onRename, onShareToGroup, busy
 }) {
   const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
@@ -1006,6 +1017,8 @@ function PlaceDetails({
   const friendVisit = friend ? placeVisits.find(visit => visit.user_id === friend.user_id) : null;
   const myRating = placeRatings.find(rating => rating.user_id === currentUser?.id);
   const friendRating = friend ? placeRatings.find(rating => rating.user_id === friend.user_id) : null;
+  const isFavorite = favorites.some(item => item.restaurant_id === place.id && item.user_id === currentUser?.id);
+  const favoriteColor = members.find(member => member.user_id === currentUser?.id)?.color_hex || '#B8A09F';
   const groupRating = getGroupRatingSummary(placeRatings);
   const totalVisitCount = placeVisits.reduce((sum, visit) => sum + getVisitCount(visit), 0);
   const [editingMyImpression, setEditingMyImpression] = useState(false);
@@ -1232,6 +1245,14 @@ function PlaceDetails({
       <div className="detail-title-row">
         <h3>{place.custom_name || 'Мак'}</h3>
         <div className="detail-title-actions">
+          <button type="button" className={'detail-favorite-inline' + (isFavorite ? ' is-favorite' : '')}
+            style={{ '--favorite-color': favoriteColor }}
+            title={!favoriteSchemaReady ? 'Сначала выполни supabase/migrate-v28.sql' : isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+            aria-label={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+            aria-pressed={isFavorite} aria-disabled={!favoriteSchemaReady}
+            onClick={() => onToggleFavorite?.(place)}>
+            <Heart size={15} fill={isFavorite ? 'currentColor' : 'none'}/>
+          </button>
           {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
           <button type="button" className="detail-share-inline" onClick={() => onShareToGroup?.(place)}
             title="Поделиться в сообщениях группы" aria-label="Поделиться в сообщениях группы"><MessageCircle size={14}/></button>
@@ -1244,10 +1265,10 @@ function PlaceDetails({
           <input autoFocus maxLength={40} value={nameDraft} onChange={event => setNameDraft(event.target.value)} placeholder="Название этого мака" />
         </label>
         <label>Город и адрес
-          <input maxLength={240} value={locationDraft} onChange={event => setLocationDraft(event.target.value)}
+          <input maxLength={240} value={locationDraft} readOnly aria-readonly="true"
             placeholder="Улица, дом, город, регион" />
         </label>
-        <small>Всю строку можно уточнить вручную. Координаты метки на карте при этом не меняются.</small>
+        <small>Адрес и положение мака общие для всех групп. Здесь можно изменить только название в текущей группе.</small>
         <div className="place-details-edit-actions">
           <button type="button" className="button ghost compact" onClick={() => setEditingDetails(false)}>Отмена</button>
           <button type="submit" className="button primary compact" disabled={busy || !nameDraft.trim()}>Сохранить</button>
@@ -2522,6 +2543,8 @@ function App() {
   const [restaurants, setRestaurants] = useState([]);
   const [visits, setVisits] = useState([]);
   const [ratings, setRatings] = useState([]);
+  const [placeFavorites, setPlaceFavorites] = useState([]);
+  const [favoriteSchemaReady, setFavoriteSchemaReady] = useState(true);
   const [placeCardImages, setPlaceCardImages] = useState([]);
   const [placeCardImagesSchemaReady, setPlaceCardImagesSchemaReady] = useState(true);
   const [ratingSchemaReady, setRatingSchemaReady] = useState(true);
@@ -2561,6 +2584,11 @@ function App() {
   const [deletePlace, setDeletePlace] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [offlineSyncStatus, setOfflineSyncStatus] = useState('online');
+  const syncRunningRef = useRef(false);
+  const wasOfflineRef = useRef(false);
   const [pickMode, setPickMode] = useState(false);
   const [pickReturnToForm, setPickReturnToForm] = useState(false);
   const [pendingPlace, setPendingPlace] = useState(EMPTY_PLACE);
@@ -2579,6 +2607,52 @@ function App() {
 
   const activeUser = isDemo ? { id: demoActiveUser } : currentUser;
   const activeMember = members.find(m => m.user_id === activeUser?.id);
+
+  useEffect(() => {
+    const handleOnline = () => { setIsOnline(true); setOfflineSyncStatus('pending'); };
+    const handleOffline = () => { wasOfflineRef.current = true; setIsOnline(false); setOfflineSyncStatus('offline'); };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    if (!activeUser?.id || isDemo) {
+      setPendingSyncCount(0);
+      return undefined;
+    }
+    getPendingMapChangeCount(activeUser.id).then(count => {
+      if (alive) setPendingSyncCount(count);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [activeUser?.id, isDemo]);
+
+  useEffect(() => {
+    if (isDemo || !currentUser?.id || !collection?.id) return;
+    const snapshot = {
+      collection,
+      availableGroups,
+      members,
+      restaurants,
+      visits,
+      ratings,
+      placeFavorites,
+      placeCardImages,
+      activityEvents,
+      favoriteSchemaReady,
+      placeCardImagesSchemaReady,
+      ratingSchemaReady,
+      saveSchemaReady,
+      activitySchemaReady,
+      savedAt: Date.now()
+    };
+    void saveMapSnapshot(currentUser.id, collection.id, snapshot).catch(() => {});
+  }, [isDemo, currentUser?.id, collection?.id, availableGroups, members, restaurants, visits, ratings, placeFavorites, placeCardImages, activityEvents, favoriteSchemaReady, placeCardImagesSchemaReady, ratingSchemaReady, saveSchemaReady, activitySchemaReady]);
+
   const canSeeAdminPanel = isAdmin || (!isDemo && ADMIN_PANEL_UI_USER_IDS.has(currentUser?.id));
 
   const presenceGroupIds = [...new Set([...(availableGroups || []).map(group => group.id), collection?.id].filter(Boolean))];
@@ -2882,7 +2956,7 @@ function App() {
     setCurrentUser({ id: 'demo-me', email: 'demo@our-macs.local' }); setIsDemo(true); setNeedsGroup(false); setBooting(false);
   }, []);
 
-  const loadGroup = useCallback(async (user, preferredCollectionId = null) => {
+  const loadGroupFromServer = useCallback(async (user, preferredCollectionId = null) => {
     if (!supabase || !user) return;
     const pendingRaw = localStorage.getItem(AVATAR_PENDING_KEY);
     if (pendingRaw) {
@@ -2902,6 +2976,7 @@ function App() {
     if (!memberships?.length) {
       setAvailableGroups([]); setGroupColors({});
       setCollection(null); setMembers([]); setProfileDirectoryMembers([]); setRestaurants([]); setVisits([]); setRatings([]);
+      setPlaceFavorites([]); setFavoriteSchemaReady(true);
       setPlaceCardImages([]); setPlaceCardImagesSchemaReady(true);
       setActivityEvents([]); setSaveSchemaReady(true); setActivitySchemaReady(true);
       setNeedsGroup(true); setBooting(false);
@@ -3085,7 +3160,9 @@ function App() {
     }
     let visitRows = [];
     let ratingRows = [];
+    let favoriteRows = [];
     let ratingsAvailable = true;
+    let favoritesAvailable = true;
     if (placeIds.length && memberRows?.length) {
       const memberIds = memberRows.map(member => member.user_id);
       const { data, error } = await supabase.from('place_visits').select('*')
@@ -3100,6 +3177,15 @@ function App() {
         if (missingRatingsTable) ratingsAvailable = false;
         else throw ratingError;
       } else ratingRows = ratingData || [];
+
+      const favoriteResult = await supabase.from('place_favorites').select('*')
+        .in('restaurant_id', placeIds).in('user_id', memberIds);
+      if (favoriteResult.error) {
+        const missingFavoritesTable = favoriteResult.error.code === 'PGRST205'
+          || /place_favorites|schema cache|does not exist|relation/i.test(favoriteResult.error.message || '');
+        if (missingFavoritesTable) favoritesAvailable = false;
+        else throw favoriteResult.error;
+      } else favoriteRows = favoriteResult.data || [];
     }
 
     const saveProbe = await supabase.from('collection_place_saves')
@@ -3117,6 +3203,8 @@ function App() {
     setRestaurants(placeRows);
     setVisits(visitRows);
     setRatings(ratingRows);
+    setPlaceFavorites(favoriteRows);
+    setFavoriteSchemaReady(favoritesAvailable);
     setPlaceCardImages(placeImageRows);
     setPlaceCardImagesSchemaReady(placeImagesAvailable);
     setRatingSchemaReady(ratingsAvailable);
@@ -3130,10 +3218,134 @@ function App() {
     localStorage.setItem('our-macs-current-collection', collectionId);
   }, []);
 
+  const loadGroup = useCallback(async (user, preferredCollectionId = null) => {
+    if (!user?.id) return;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error('Сеть недоступна');
+      }
+      await loadGroupFromServer(user, preferredCollectionId);
+      setIsOnline(true);
+      setOfflineSyncStatus('online');
+    } catch (loadError) {
+      let snapshot = null;
+      try {
+        const requestedGroup = preferredCollectionId || localStorage.getItem('our-macs-current-collection');
+        snapshot = await readMapSnapshot(user.id, requestedGroup);
+      } catch {
+        // IndexedDB may be unavailable or disabled; preserve the original network error below.
+      }
+      if (!snapshot?.data?.collection?.id) throw loadError;
+
+      const cached = snapshot.data;
+      const cachedGroups = cached.availableGroups || [cached.collection];
+      setAvailableGroups(cachedGroups);
+      setCollection(cached.collection);
+      setGroupColors(Object.fromEntries(cachedGroups.map(group => [
+        group.id,
+        getGroupColor(group.id, group.id === cached.collection.id
+          ? (cached.members || []).map(member => member.color_hex || getMemberColor(member.user_id))
+          : [])
+      ])));
+      setMembers(cached.members || []);
+      setProfileDirectoryMembers(cached.members || []);
+      setRestaurants(cached.restaurants || []);
+      setVisits(cached.visits || []);
+      setRatings(cached.ratings || []);
+      setPlaceFavorites(cached.placeFavorites || []);
+      setPlaceCardImages(cached.placeCardImages || []);
+      setActivityEvents(cached.activityEvents || []);
+      setFavoriteSchemaReady(cached.favoriteSchemaReady !== false);
+      setPlaceCardImagesSchemaReady(cached.placeCardImagesSchemaReady !== false);
+      setRatingSchemaReady(cached.ratingSchemaReady !== false);
+      setSaveSchemaReady(cached.saveSchemaReady !== false);
+      setActivitySchemaReady(cached.activitySchemaReady !== false);
+      setNeedsGroup(false);
+      setCurrentUser(user);
+      setSession(prev => prev?.user?.id === user.id ? prev : { user });
+      setBooting(false);
+      localStorage.setItem('our-macs-current-collection', cached.collection.id);
+      wasOfflineRef.current = true;
+      setIsOnline(false);
+      setOfflineSyncStatus('offline');
+      try { setPendingSyncCount(await getPendingMapChangeCount(user.id)); } catch {}
+    }
+  }, [loadGroupFromServer]);
+
   const refreshGroup = useCallback(async () => {
     if (isDemo) return;
     try { await loadGroup(currentUser, collection?.id); } catch (err) { notify(err.message || 'Ошибка синхронизации'); }
   }, [isDemo, currentUser, collection?.id, loadGroup, notify]);
+
+  useEffect(() => {
+    let alive = true;
+    if (isDemo || !currentUser?.id) {
+      setPendingSyncCount(0);
+      setOfflineSyncStatus('online');
+      return undefined;
+    }
+    const syncPendingChanges = async () => {
+      try {
+        const count = await getPendingMapChangeCount(currentUser.id);
+        if (!alive) return;
+        setPendingSyncCount(count);
+        if (!isOnline) {
+          setOfflineSyncStatus('offline');
+          return;
+        }
+        if (syncRunningRef.current) return;
+        const needsReconnectRefresh = wasOfflineRef.current;
+        if (!count) {
+          setOfflineSyncStatus('online');
+          if (needsReconnectRefresh) {
+            wasOfflineRef.current = false;
+            syncRunningRef.current = true;
+            try { await refreshGroup(); }
+            finally { syncRunningRef.current = false; }
+          }
+          return;
+        }
+        syncRunningRef.current = true;
+        setOfflineSyncStatus('syncing');
+        const result = await flushPendingMapChanges(supabase, currentUser.id);
+        if (!alive) return;
+        setPendingSyncCount(result.remaining);
+        setOfflineSyncStatus(result.remaining ? 'pending' : 'online');
+        if (result.synced > 0 || needsReconnectRefresh) {
+          const selectedOfflinePlace = restaurants.find(place => place.id === selectedId && place.offline_pending);
+          if (!result.error) wasOfflineRef.current = false;
+          await refreshGroup();
+          if (result.synced > 0 && selectedOfflinePlace?.source && selectedOfflinePlace?.source_id) {
+            const { data: resolvedPlace } = await supabase.from('restaurant_catalog').select('id')
+              .eq('source', selectedOfflinePlace.source).eq('source_id', selectedOfflinePlace.source_id).maybeSingle();
+            if (resolvedPlace?.id) setSelectedId(resolvedPlace.id);
+          }
+        }
+      } catch {
+        if (alive) setOfflineSyncStatus('pending');
+      } finally {
+        syncRunningRef.current = false;
+      }
+    };
+    void syncPendingChanges();
+    return () => { alive = false; };
+  }, [isDemo, currentUser?.id, isOnline, refreshGroup, restaurants, selectedId]);
+
+  useEffect(() => {
+    if (isDemo || !supabase || !currentUser?.id || !collection?.id || !favoriteSchemaReady) return undefined;
+    const channel = supabase.channel('mzs-place-favorites-' + collection.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'place_favorites' }, payload => {
+        const row = payload.eventType === 'DELETE' ? payload.old : payload.new;
+        if (!row?.restaurant_id || !row?.user_id) return;
+        setPlaceFavorites(old => {
+          const key = item => item.restaurant_id === row.restaurant_id && item.user_id === row.user_id;
+          if (payload.eventType === 'DELETE') return old.filter(item => !key(item));
+          return [...old.filter(item => !key(item)), row];
+        });
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [isDemo, currentUser?.id, collection?.id, favoriteSchemaReady]);
 
   useEffect(() => {
     if (isDemo || !supabase || !currentUser?.id || !collection?.id) return undefined;
@@ -3393,9 +3605,49 @@ function App() {
       notify('Фото должно быть WebP размером не больше 12 КБ.');
       return false;
     }
+    const updatedAt = new Date().toISOString();
+    if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      if (!collection?.id) {
+        notify('Сначала открой группу при подключении к интернету.');
+        return false;
+      }
+      try {
+        await enqueueMapChange({
+          userId: currentUser.id,
+          collectionId: collection.id,
+          type: 'photo-save',
+          payload: {
+            restaurantId: place.id,
+            restaurantSource: place.source,
+            restaurantSourceId: place.source_id,
+            photoBlob: blob,
+            updatedAt
+          }
+        });
+        const imageUrl = await readBlobAsDataUrl(blob).catch(() => null);
+        if (imageUrl) {
+          setPlaceCardImages(old => [
+            ...old.filter(image => !(image.restaurant_id === place.id && image.user_id === currentUser.id)),
+            {
+              restaurant_id: place.id, user_id: currentUser.id,
+              storage_path: place.id + '/' + currentUser.id + '.webp',
+              byte_size: blob.size, updated_at: updatedAt, image_url: imageUrl, offline_pending: true
+            }
+          ]);
+        }
+        setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+        setOfflineSyncStatus('pending');
+        notify('Фото сохранено на устройстве · загрузим при подключении');
+        return true;
+      } catch (error) {
+        notify(error?.message || 'Не удалось сохранить фото офлайн.');
+        return false;
+      }
+    }
+
     const path = place.id + '/' + currentUser.id + '.webp';
     const previous = placeCardImages.find(image => image.restaurant_id === place.id && image.user_id === currentUser.id);
-    const nextRow = { restaurant_id: place.id, user_id: currentUser.id, storage_path: path, byte_size: blob.size, updated_at: new Date().toISOString() };
+    const nextRow = { restaurant_id: place.id, user_id: currentUser.id, storage_path: path, byte_size: blob.size, updated_at: updatedAt };
     const { error: metadataError } = await supabase.from('place_card_images').upsert(nextRow, { onConflict: 'restaurant_id,user_id' });
     if (metadataError) {
       notify(metadataError.message || 'Не удалось сохранить запись фотографии.');
@@ -3422,12 +3674,32 @@ function App() {
     ]);
     notify('Фото сохранено · ' + (blob.size / 1024).toFixed(1).replace('.', ',') + ' КБ');
     return true;
-  }, [currentUser?.id, isDemo, placeCardImages, placeCardImagesSchemaReady, notify]);
+  }, [currentUser?.id, isDemo, isOnline, collection?.id, placeCardImages, placeCardImagesSchemaReady, notify]);
 
   const deletePlaceCardImage = useCallback(async (place, { silent = false } = {}) => {
     if (isDemo || !currentUser?.id || !place?.id) return false;
     // Older projects without v23 cannot contain uploaded impression photos.
     if (!placeCardImagesSchemaReady) return true;
+
+    if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      if (!collection?.id) return false;
+      try {
+        await enqueueMapChange({
+          userId: currentUser.id,
+          collectionId: collection.id,
+          type: 'photo-delete',
+          payload: { restaurantId: place.id, restaurantSource: place.source, restaurantSourceId: place.source_id }
+        });
+        setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+        setOfflineSyncStatus('pending');
+        if (!silent) notify('Фото удалено с устройства · удалим в хранилище при подключении');
+        return true;
+      } catch (error) {
+        notify(error?.message || 'Не удалось удалить фото офлайн.');
+        return false;
+      }
+    }
 
     // Read the path from the database instead of relying on possibly stale local state.
     const { data: image, error: lookupError } = await supabase.from('place_card_images')
@@ -3444,8 +3716,6 @@ function App() {
       return true;
     }
 
-    // Storage policy still requires the personal save/group link, so remove the file
-    // before deleting that link below.
     const { error: storageError } = await supabase.storage.from('place-card-images').remove([image.storage_path]);
     if (storageError) {
       notify(storageError.message || 'Не удалось удалить файл фотографии.');
@@ -3460,7 +3730,7 @@ function App() {
     setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
     if (!silent) notify('Фото удалено');
     return true;
-  }, [currentUser?.id, isDemo, placeCardImagesSchemaReady, notify]);
+  }, [currentUser?.id, isDemo, isOnline, collection?.id, placeCardImagesSchemaReady, notify]);
 
   const logActivity = useCallback(async (groupIds, eventType, place, details = {}) => {
     const ids = [...new Set((groupIds || []).filter(Boolean))];
@@ -4231,6 +4501,7 @@ function App() {
     }
     setBusy(true);
     let photoSaved = true;
+    let offlineQueued = false;
     try {
       const source = form.source || (form.osm_id ? 'osm' : 'manual');
       const sourceId = String(form.source_id || (form.osm_id ? `${form.osm_type || 'node'}:${form.osm_id}` : lat != null && lng != null ? `coord:${lat.toFixed(5)}:${lng.toFixed(5)}` : crypto.randomUUID()));
@@ -4271,7 +4542,59 @@ function App() {
         return;
       }
 
-      if (isDemo) {
+      if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
+        if (!currentUser?.id || !collection?.id) throw new Error('Для офлайн-сохранения сначала открой свою группу при подключении к интернету.');
+        const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
+        const id = crypto.randomUUID();
+        const now = new Date().toISOString();
+        const customName = form.customName?.trim() || 'Мак';
+        const localPlace = { id, ...payload, custom_name: customName, created_at: now, offline_pending: true };
+        await enqueueMapChange({
+          userId: currentUser.id,
+          collectionId: collection.id,
+          type: 'place-add',
+          payload: {
+            restaurant: payload,
+            customName,
+            groupIds,
+            markVisited,
+            visitedOn: form.visitedOn || today(),
+            visitCount,
+            note: personalNote,
+            scores: markVisited && hasCompleteRating ? impressionScores : null,
+            updatedAt: now,
+            photoBlob: form.photoBlob || null
+          }
+        });
+        setRestaurants(old => [localPlace, ...old]);
+        if (form.photoBlob) {
+          const imageUrl = await readBlobAsDataUrl(form.photoBlob).catch(() => null);
+          if (imageUrl) setPlaceCardImages(old => [
+            ...old.filter(image => !(image.restaurant_id === id && image.user_id === currentUser.id)),
+            {
+              restaurant_id: id, user_id: currentUser.id,
+              storage_path: null, byte_size: form.photoBlob.size, updated_at: now,
+              image_url: imageUrl, offline_pending: true
+            }
+          ]);
+        }
+        if (markVisited) {
+          setVisits(old => [{
+            id: crypto.randomUUID(), restaurant_id: id, user_id: currentUser.id,
+            visited_on: form.visitedOn || today(), visit_count: visitCount, note: personalNote, created_at: now
+          }, ...old]);
+        }
+        if (markVisited && hasCompleteRating) {
+          setRatings(old => [{
+            id: crypto.randomUUID(), restaurant_id: id, user_id: currentUser.id,
+            ...impressionScores, updated_at: now
+          }, ...old]);
+        }
+        setSelectedId(id);
+        setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+        setOfflineSyncStatus('pending');
+        offlineQueued = true;
+      } else if (isDemo) {
           const id = crypto.randomUUID();
           const place = { id, ...payload, custom_name: form.customName?.trim() || 'Мак', created_at: new Date().toISOString() };
           const nextRestaurants = [place, ...restaurants];
@@ -4289,11 +4612,7 @@ function App() {
             await logActivity([collection?.id], 'impression_saved', place, addImpressionDetails);
           }
       } else {
-        const { data: place, error: placeError } = await supabase
-          .from('restaurant_catalog')
-          .upsert(payload, { onConflict: 'source,source_id' })
-          .select('*').single();
-        if (placeError) throw placeError;
+        const place = await findOrCreateCatalogPlace(supabase, payload);
 
         // A place added by this user appears in every group they belong to.
         const { error: unhideError } = await supabase.from('place_exclusions').delete()
@@ -4362,7 +4681,10 @@ function App() {
         }
       }
       setShowAdd(false); setPendingPlace(EMPTY_PLACE);
-      notify(photoSaved ? (markVisited ? 'Место добавлено во все твои группы' : 'Мак добавлен в список во все твои группы') : 'Мак добавлен, но фото не сохранилось. Его можно добавить из карточки мака.');
+      notify(offlineQueued
+        ? 'Сохранено офлайн · отправим изменения и фото при подключении'
+        : photoSaved ? (markVisited ? 'Место добавлено во все твои группы' : 'Мак добавлен в список во все твои группы')
+          : 'Мак добавлен, но фото не сохранилось. Его можно добавить из карточки мака.');
     } catch (err) {
       const message = err.message || 'Не удалось сохранить место';
       notify(/visit_count|schema cache|column .* does not exist/i.test(message)
@@ -4370,7 +4692,7 @@ function App() {
         : message);
     }
     finally { setBusy(false); }
-  }, [isDemo, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, savePlaceCardImage, logActivity, notify]);
+  }, [isDemo, isOnline, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, savePlaceCardImage, logActivity, notify]);
 
   const saveImpression = useCallback(async (place, impression) => {
     if (!activeUser?.id) return false;
@@ -4427,8 +4749,51 @@ function App() {
     };
 
     setBusy(true);
+    let queuedOffline = false;
     try {
-      if (isDemo) {
+      if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
+        if (!currentUser?.id || !collection?.id) throw new Error('Для офлайн-сохранения сначала открой группу при подключении к интернету.');
+        const groupIds = availableGroups.map(group => group.id);
+        const updatedAt = new Date().toISOString();
+        await enqueueMapChange({
+          userId: currentUser.id,
+          collectionId: collection.id,
+          type: 'impression-save',
+          payload: {
+            restaurantId: place.id,
+            restaurantSource: place.source,
+            restaurantSourceId: place.source_id,
+            groupIds,
+            visitedOn: impression.visitedOn,
+            visitCount,
+            note,
+            scores: hasCompleteRating ? scores : null,
+            clearRating: Boolean(impression.clearRating),
+            updatedAt
+          }
+        });
+        setVisits(oldVisits => {
+          const existing = oldVisits.find(item => item.restaurant_id === place.id && item.user_id === currentUser.id);
+          const next = {
+            id: existing?.id || crypto.randomUUID(), restaurant_id: place.id, user_id: currentUser.id,
+            visited_on: impression.visitedOn, visit_count: visitCount, note,
+            created_at: existing?.created_at || updatedAt
+          };
+          return [next, ...oldVisits.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id))];
+        });
+        if (hasCompleteRating) {
+          setRatings(oldRatings => {
+            const existing = oldRatings.find(item => item.restaurant_id === place.id && item.user_id === currentUser.id);
+            return [{ id: existing?.id || crypto.randomUUID(), restaurant_id: place.id, user_id: currentUser.id, ...scores, updated_at: updatedAt },
+              ...oldRatings.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id))];
+          });
+        } else if (impression.clearRating) {
+          setRatings(oldRatings => oldRatings.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        }
+        setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+        setOfflineSyncStatus('pending');
+        queuedOffline = true;
+      } else if (isDemo) {
         const updatedAt = new Date().toISOString();
         setVisits(old => {
           const existing = old.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id);
@@ -4484,7 +4849,7 @@ function App() {
         await refreshGroup();
         await logActivity(availableGroups.map(group => group.id), 'impression_saved', place, activityDetails);
       }
-      notify('Впечатления сохранены');
+      notify(queuedOffline ? 'Впечатления сохранены офлайн · синхронизируем при подключении' : 'Впечатления сохранены');
       return true;
     } catch (error) {
       const message = error.message || 'Не удалось сохранить впечатления';
@@ -4495,67 +4860,73 @@ function App() {
     } finally {
       setBusy(false);
     }
-  }, [activeUser, isDemo, currentUser, visits, ratings, ratingSchemaReady, saveSchemaReady, availableGroups, refreshGroup, logActivity, notify]);
+  }, [activeUser, isDemo, isOnline, currentUser, collection, visits, ratings, ratingSchemaReady, saveSchemaReady, availableGroups, refreshGroup, logActivity, notify]);
 
 
   const renamePlace = useCallback(async (place, values) => {
     const nextValues = typeof values === 'string'
-      ? { customName: values, locationLine: formatLocationLine(place) }
+      ? { customName: values }
       : (values || {});
     const customName = String(nextValues.customName ?? place.custom_name ?? 'Мак').trim().slice(0, 40);
-    const location = parseLocationLine(nextValues.locationLine ?? formatLocationLine(place));
-    const address = location.address;
-    const city = location.city;
-    const region = location.region;
     const nameChanged = customName !== (place.custom_name || 'Мак');
-    const locationChanged = address !== (place.address || '') ||
-      city !== (place.city || '') || region !== (place.region || '');
+    const location = parseLocationLine(nextValues.locationLine ?? formatLocationLine(place));
+    const requestedLocationChange = location.address !== (place.address || '')
+      || location.city !== (place.city || '')
+      || location.region !== (place.region || '');
 
     if (!customName) {
       notify('Название не может быть пустым');
       return false;
     }
-    if (!nameChanged && !locationChanged) return true;
+    if (!nameChanged) {
+      if (requestedLocationChange) notify('Адрес и положение точки общие для групп и здесь не редактируются.');
+      return true;
+    }
 
     setBusy(true);
     try {
-      if (isDemo) {
+      if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
+        await enqueueMapChange({
+          userId: currentUser.id,
+          collectionId: collection.id,
+          type: 'place-rename',
+          payload: { restaurantId: place.id, restaurantSource: place.source, restaurantSourceId: place.source_id, customName }
+        });
         setRestaurants(old => old.map(item => item.id === place.id
-          ? { ...item, custom_name: customName, address, city, region }
+          ? { ...item, custom_name: customName, offline_pending: true }
+          : item));
+        setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+        setOfflineSyncStatus('pending');
+      } else if (isDemo) {
+        setRestaurants(old => old.map(item => item.id === place.id
+          ? { ...item, custom_name: customName }
           : item));
       } else {
-        if (locationChanged) {
-          const { error: addressError } = await supabase.from('restaurant_catalog')
-            .update({ address, city, region })
-            .eq('id', place.id);
-          if (addressError) throw addressError;
-        }
-        if (nameChanged) {
-          const { error: nameError } = await supabase.from('collection_places')
-            .update({ custom_name: customName })
-            .eq('collection_id', collection.id)
-            .eq('restaurant_id', place.id);
-          if (nameError) {
-            if (/custom_name|schema cache/i.test(nameError.message || '')) {
-              throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
-            }
-            throw nameError;
+        const { error: nameError } = await supabase.from('collection_places')
+          .update({ custom_name: customName })
+          .eq('collection_id', collection.id)
+          .eq('restaurant_id', place.id);
+        if (nameError) {
+          if (/custom_name|schema cache/i.test(nameError.message || '')) {
+            throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
           }
+          throw nameError;
         }
         await refreshGroup();
       }
       await logActivity([collection?.id], 'place_updated',
-        { ...place, custom_name: customName, address, city, region },
+        { ...place, custom_name: customName },
         {
-          name_changed: nameChanged,
+          name_changed: true,
           old_name: place.custom_name || place.name || 'Мак',
           new_name: customName,
-          location_changed: locationChanged,
-          old_location: formatLocationLine(place),
-          new_location: formatLocationLine({ address, city, region })
+          location_changed: false
         });
-      notify(nameChanged && locationChanged ? 'Название и адрес мака обновлены'
-        : locationChanged ? 'Адрес мака обновлён' : 'Название мака обновлено');
+      notify(requestedLocationChange
+        ? 'Название обновлено. Общий адрес и положение точки не менялись.'
+        : !isOnline
+          ? 'Название изменено офлайн · синхронизируем при подключении'
+          : 'Название мака обновлено');
       return true;
     } catch (error) {
       notify(error.message || 'Не удалось изменить мак');
@@ -4563,7 +4934,7 @@ function App() {
     } finally {
       setBusy(false);
     }
-  }, [isDemo, collection, refreshGroup, logActivity, notify]);
+  }, [isDemo, isOnline, currentUser, collection, refreshGroup, logActivity, notify]);
 
   const deleteRestaurant = useCallback(async () => {
     if (!deletePlace) return;
@@ -4572,6 +4943,7 @@ function App() {
       if (isDemo) {
         setVisits(old => old.filter(v => !(v.restaurant_id === deletePlace.id && v.user_id === activeUser.id)));
         setRatings(old => old.filter(rating => !(rating.restaurant_id === deletePlace.id && rating.user_id === activeUser.id)));
+        setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === activeUser.id)));
         const friendStillHasIt = visits.some(v => v.restaurant_id === deletePlace.id && v.user_id !== activeUser.id);
         const friendRatedIt = ratings.some(rating => rating.restaurant_id === deletePlace.id && rating.user_id !== activeUser.id);
         if (!friendStillHasIt && !friendRatedIt) setRestaurants(old => old.filter(r => r.id !== deletePlace.id));
@@ -4581,6 +4953,30 @@ function App() {
           throw new Error('Для личного удаления и совместного сохранения маков сначала выполни supabase/migrate-v12.sql в SQL Editor Supabase.');
         }
         const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
+
+        if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+          await enqueueMapChange({
+            userId: currentUser.id,
+            collectionId: collection.id,
+            type: 'place-unsave',
+            payload: {
+              restaurantId: deletePlace.id,
+              restaurantSource: deletePlace.source,
+              restaurantSourceId: deletePlace.source_id
+            }
+          });
+          setVisits(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+          setRatings(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+          setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+          setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+          setRestaurants(old => old.filter(item => item.id !== deletePlace.id));
+          if (selectedId === deletePlace.id) setSelectedId(null);
+          setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+          setOfflineSyncStatus('pending');
+          setDeletePlace(null);
+          notify('Мак убран с твоей карты офлайн · синхронизируем при подключении');
+          return;
+        }
 
         // Remove this user's impression photo while their save still grants Storage RLS access.
         // A failure aborts the place removal so the photo is not left orphaned.
@@ -4595,6 +4991,15 @@ function App() {
           .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
         if (ratingError) throw ratingError;
 
+        if (favoriteSchemaReady) {
+          const { error: favoriteError } = await supabase.from('place_favorites').delete()
+            .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
+          if (favoriteError && /place_favorites|schema cache|does not exist|relation/i.test(favoriteError.message || '')) {
+            setFavoriteSchemaReady(false);
+          } else if (favoriteError) throw favoriteError;
+        }
+        setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+
         // A friend's save keeps the group link alive; the last unsave removes it.
         const { error: saveError } = await supabase.from('collection_place_saves').delete()
           .eq('restaurant_id', deletePlace.id).eq('user_id', currentUser.id);
@@ -4606,7 +5011,106 @@ function App() {
       setDeletePlace(null); notify('Мак убран из твоей коллекции');
     } catch (err) { notify(err.message || 'Не удалось удалить место'); }
     finally { setBusy(false); }
-  }, [deletePlace, isDemo, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
+  }, [deletePlace, isDemo, isOnline, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, favoriteSchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
+
+  const handleSyncNow = useCallback(async () => {
+    if (isDemo || !currentUser?.id) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      notify('Нет подключения к интернету. Изменения останутся сохранёнными на устройстве.');
+      return;
+    }
+    if (syncRunningRef.current) return;
+    syncRunningRef.current = true;
+    setOfflineSyncStatus('syncing');
+    try {
+      const queuedPlace = restaurants.find(place => place.id === selectedId && place.offline_pending);
+      const result = await flushPendingMapChanges(supabase, currentUser.id);
+      setPendingSyncCount(result.remaining);
+      setOfflineSyncStatus(result.remaining ? 'pending' : 'online');
+      if (result.synced > 0 || result.remaining === 0) {
+        await refreshGroup();
+        wasOfflineRef.current = false;
+        if (result.synced > 0 && queuedPlace?.source && queuedPlace?.source_id) {
+          const { data: resolvedPlace } = await supabase.from('restaurant_catalog').select('id')
+            .eq('source', queuedPlace.source).eq('source_id', queuedPlace.source_id).maybeSingle();
+          if (resolvedPlace?.id) setSelectedId(resolvedPlace.id);
+        }
+      }
+      if (result.error) {
+        notify('Часть изменений пока не синхронизирована: ' + (result.error.message || 'ошибка сервера'));
+      } else {
+        notify(result.synced
+          ? 'Синхронизировано изменений: ' + result.synced
+          : 'Все изменения уже синхронизированы');
+      }
+    } catch (error) {
+      setOfflineSyncStatus('pending');
+      notify(error?.message || 'Не удалось запустить синхронизацию');
+    } finally {
+      syncRunningRef.current = false;
+    }
+  }, [isDemo, currentUser?.id, restaurants, selectedId, refreshGroup, notify]);
+
+  const togglePlaceFavorite = useCallback(async place => {
+    const userId = activeUser?.id;
+    if (!userId || !place?.id) return false;
+    if (!isDemo && !favoriteSchemaReady) {
+      notify('Чтобы использовать избранное, выполни supabase/migrate-v28.sql в Supabase SQL Editor.');
+      return false;
+    }
+
+    const wasFavorite = placeFavorites.some(item =>
+      item.restaurant_id === place.id && item.user_id === userId);
+    const nextFavorite = !wasFavorite;
+    const favoriteRow = {
+      restaurant_id: place.id,
+      user_id: userId,
+      created_at: new Date().toISOString()
+    };
+    setPlaceFavorites(old => nextFavorite
+      ? [...old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), favoriteRow]
+      : old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)));
+
+    if (isDemo) return true;
+    try {
+      if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        await enqueueMapChange({
+          userId,
+          collectionId: collection?.id,
+          type: 'favorite-toggle',
+          payload: {
+            restaurantId: place.id,
+            restaurantSource: place.source,
+            restaurantSourceId: place.source_id,
+            favorite: nextFavorite
+          }
+        });
+        setPendingSyncCount(await getPendingMapChangeCount(userId));
+        setOfflineSyncStatus('pending');
+        notify(nextFavorite ? 'Добавлено в избранное · синхронизируем при подключении' : 'Убрано из избранного · синхронизируем при подключении');
+        return true;
+      }
+      if (nextFavorite) {
+        const { error } = await supabase.from('place_favorites').upsert(favoriteRow,
+          { onConflict: 'restaurant_id,user_id', ignoreDuplicates: true });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('place_favorites').delete()
+          .eq('restaurant_id', place.id).eq('user_id', userId);
+        if (error) throw error;
+      }
+      return true;
+    } catch (error) {
+      setPlaceFavorites(old => wasFavorite
+        ? [...old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)), favoriteRow]
+        : old.filter(item => !(item.restaurant_id === place.id && item.user_id === userId)));
+      if (/place_favorites|schema cache|does not exist/i.test(error?.message || '')) {
+        setFavoriteSchemaReady(false);
+        notify('Для избранного нужно выполнить supabase/migrate-v28.sql.');
+      } else notify(error?.message || 'Не удалось изменить избранное');
+      return false;
+    }
+  }, [activeUser?.id, isDemo, favoriteSchemaReady, placeFavorites, isOnline, collection?.id, notify]);
 
   const handleCopyInvite = useCallback(async () => {
     try { await navigator.clipboard.writeText(collection?.invite_code || ''); notify('Код приглашения скопирован'); }
@@ -4877,9 +5381,13 @@ useEffect(() => {
       <section className="workspace">
         <div className={cx('map-view', selectedPlace && !pickMode && 'has-selected-place')} style={{ '--detail-ui-height': `${detailPanelHeight}px` }}>
           {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}
-          <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings} members={members}
+          <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings}
+            members={members} favorites={placeFavorites}
             currentUserId={activeUser?.id} collectionId={collection?.id} selectedId={selectedId} onSelect={selectPlace}
-            pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)} />
+            pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)}
+            isOffline={!isOnline} pendingSyncCount={pendingSyncCount} offlineSyncStatus={offlineSyncStatus}
+            onSyncNow={handleSyncNow}
+            currentUserColor={currentUserColor} groupColor={collectionColor} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
@@ -4888,9 +5396,11 @@ useEffect(() => {
             <button className="mobile-sheet-handle detail-sheet-handle" type="button" aria-label="Скрыть карточку мака свайпом вниз"
               onPointerDown={event => beginMobileSheetDrag(event, 'detail')} onPointerUp={finishMobileSheetDrag}
               onPointerCancel={cancelMobileSheetDrag} onClick={closeSelectedPlace}><span /></button>
-            <PlaceDetails place={selectedPlace} visits={visits} ratings={ratings} ratingSchemaReady={ratingSchemaReady}
+            <PlaceDetails place={selectedPlace} visits={visits} ratings={ratings} favorites={placeFavorites}
+              favoriteSchemaReady={favoriteSchemaReady} ratingSchemaReady={ratingSchemaReady}
               placeImages={placeCardImages} placeImagesSchemaReady={placeCardImagesSchemaReady} isDemo={isDemo}
               onSavePlaceImage={savePlaceCardImage} onDeletePlaceImage={deletePlaceCardImage}
+              onToggleFavorite={togglePlaceFavorite}
               members={members} currentUser={activeUser} onSaveImpression={saveImpression}
               onClose={closeSelectedPlace} onDelete={setDeletePlace}
               onShareToGroup={sharePlaceFromDetails}

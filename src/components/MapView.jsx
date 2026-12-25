@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AttributionControl, Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Compass } from 'lucide-react';
+import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Compass, Flame, Shuffle, History, X } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 setWorkerUrl(workerUrl);
@@ -39,6 +39,26 @@ function statusForPlace(place, visits, currentUserId, adminMode = false) {
   return mine && friend ? 'both' : mine ? 'mine' : friend ? 'friend' : 'planned';
 }
 
+function makWord(count) {
+  const value = Math.abs(Number(count) || 0);
+  const lastTwo = value % 100;
+  const last = value % 10;
+  if (lastTwo >= 11 && lastTwo <= 14) return 'маков';
+  if (last === 1) return 'мак';
+  if (last >= 2 && last <= 4) return 'мака';
+  return 'маков';
+}
+
+function placeWord(count) {
+  const value = Math.abs(Number(count) || 0);
+  const lastTwo = value % 100;
+  const last = value % 10;
+  if (lastTwo >= 11 && lastTwo <= 14) return 'мест';
+  if (last === 1) return 'место';
+  if (last >= 2 && last <= 4) return 'места';
+  return 'мест';
+}
+
 function markerFace(member, role) {
   const face = document.createElement('span');
   face.className = 'mzs-marker-face ' + role;
@@ -64,7 +84,7 @@ function ratingAverageForPlace(place, ratings) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
-function makePlaceMarker(place, status, active, onSelect, members, visits, ratings, currentUserId, previewPopupRef) {
+function makePlaceMarker(map, place, status, active, onSelect, members, visits, ratings, favorites, currentUserId, previewPopupRef) {
   // MapLibre controls the outer node's absolute positioning and transform.
   // Keep the visible pin as a child so app CSS cannot override MapLibre's marker root.
   const markerRoot = document.createElement('div');
@@ -109,6 +129,25 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
     element.setAttribute('aria-label', `${place.custom_name || 'Мак'}, оценка ${rating.toFixed(1)}`);
   }
   element.appendChild(content);
+
+  const placeFavorites = (favorites || []).filter(item => item.restaurant_id === place.id);
+  if (placeFavorites.length) {
+    const favoriteLayer = document.createElement('span');
+    favoriteLayer.className = 'mzs-map-favorite-hearts';
+    placeFavorites.slice(0, 2).forEach(favorite => {
+      const member = members.find(item => item.user_id === favorite.user_id);
+      const heart = document.createElement('span');
+      heart.className = 'mzs-map-favorite-heart';
+      heart.textContent = '♥';
+      heart.style.color = member?.color_hex || '#B8A09F';
+      heart.title = (member?.display_name || 'Участник') + ' добавил в избранное';
+      favoriteLayer.appendChild(heart);
+    });
+    markerRoot.appendChild(favoriteLayer);
+    const previousLabel = element.getAttribute('aria-label') || 'Мак';
+    element.setAttribute('aria-label', previousLabel + ', в избранном у ' + placeFavorites.length + ' участников');
+  }
+
   const lngLat = [Number(place.lng), Number(place.lat)];
   element.addEventListener('click', event => {
     event.stopPropagation();
@@ -158,6 +197,57 @@ function makePlaceMarker(place, status, active, onSelect, members, visits, ratin
   return new MapLibreMarker({ element: markerRoot, anchor: 'center' }).setLngLat(lngLat);
 }
 
+function makeClusterMarker(map, places, members, visits, onSelect) {
+  const markerRoot = document.createElement('div');
+  markerRoot.className = 'mzs-map-marker-root mzs-map-cluster-root';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'mzs-map-cluster-marker';
+  button.setAttribute('aria-label', 'Показать ' + places.length + ' ' + makWord(places.length));
+  button.title = places.length + ' ' + makWord(places.length);
+  const avatarStrip = document.createElement('span');
+  avatarStrip.className = 'mzs-cluster-avatar-strip';
+  const visitCounts = new Map();
+  places.forEach(place => visits.filter(visit => visit.restaurant_id === place.id).forEach(visit => {
+    visitCounts.set(visit.user_id, (visitCounts.get(visit.user_id) || 0) + 1);
+  }));
+  const topMembers = [...visitCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2)
+    .map(([userId]) => members.find(member => member.user_id === userId)).filter(Boolean);
+  topMembers.forEach((member, index) => {
+    const face = markerFace(member, index === 0 ? 'mine' : 'friend');
+    face.classList.add('mzs-cluster-avatar');
+    avatarStrip.appendChild(face);
+  });
+  const count = document.createElement('b');
+  count.textContent = places.length > 99 ? '99+' : String(places.length);
+  button.append(avatarStrip, count);
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    const coordinates = places.map(place => [Number(place.lng), Number(place.lat)]);
+    if (coordinates.length === 1) {
+      map.easeTo({ center: coordinates[0], zoom: Math.min(map.getZoom() + 2.2, 13), duration: 480 });
+      onSelect(places[0].id);
+      return;
+    }
+    const longitudes = coordinates.map(point => point[0]);
+    const latitudes = coordinates.map(point => point[1]);
+    const minLng = Math.min(...longitudes), maxLng = Math.max(...longitudes);
+    const minLat = Math.min(...latitudes), maxLat = Math.max(...latitudes);
+    if (maxLng - minLng < 0.0005 && maxLat - minLat < 0.0005) {
+      map.easeTo({ center: coordinates[0], zoom: Math.min(map.getZoom() + 2.2, 13), duration: 480 });
+    } else {
+      map.fitBounds([[minLng, minLat], [maxLng, maxLat]],
+        { padding: 92, maxZoom: Math.min(map.getZoom() + 3.2, 13), duration: 520 });
+    }
+  });
+  markerRoot.appendChild(button);
+  const projectedCenter = places.reduce((acc, place) => {
+    const point = map.project([Number(place.lng), Number(place.lat)]);
+    return [acc[0] + point.x / places.length, acc[1] + point.y / places.length];
+  }, [0, 0]);
+  const center = map.unproject(projectedCenter);
+  return new MapLibreMarker({ element: markerRoot, anchor: 'center' }).setLngLat(center);
+}
 function makeCurrentLocationMarker(location) {
   const element = document.createElement('div');
   element.className = 'mzs-user-location-marker';
@@ -176,9 +266,11 @@ function makeCurrentLocationMarker(location) {
 }
 
 export default function MapView({
-  restaurants, visibleRestaurants, visits, ratings, members, currentUserId, collectionId,
+  restaurants, visibleRestaurants, visits, ratings, members, favorites = [], currentUserId, collectionId,
   selectedId, onSelect,
-  pickMode, onPick, onAddPlace, adminMode = false, onExitAdminMap
+  pickMode, onPick, onAddPlace, adminMode = false, onExitAdminMap,
+  isOffline = false, pendingSyncCount = 0, offlineSyncStatus = 'online', onSyncNow,
+  currentUserColor = '#B8A09F', groupColor = '#B8A09F'
 }) {
   const containerRef = useRef(null);
   const shellRef = useRef(null);
@@ -208,6 +300,14 @@ export default function MapView({
   const [currentLocation, setCurrentLocation] = useState(null);
   const [searchMessage, setSearchMessage] = useState('');
   const [flyCenter, setFlyCenter] = useState(null);
+  const [showHeatmap, setShowHeatmap] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyScope, setHistoryScope] = useState('mine');
+  const [historyValue, setHistoryValue] = useState(null);
+  const [showRandomPicker, setShowRandomPicker] = useState(false);
+  const [randomMode, setRandomMode] = useState('group-unvisited');
+  const [randomNotice, setRandomNotice] = useState('');
+
   useEffect(() => {
     pickModeRef.current = pickMode;
     onPickRef.current = onPick;
@@ -728,6 +828,144 @@ export default function MapView({
     );
   }, []);
 
+  const historyGroupStart = historyScope === 'group' && members.length
+    ? Math.max(...members.map(member => Date.parse(member.joined_at || '')).filter(Number.isFinite))
+    : null;
+  const historyGroupStartDate = Number.isFinite(historyGroupStart)
+    ? new Date(historyGroupStart).toISOString().slice(0, 10)
+    : null;
+  const historyRecords = useMemo(() => {
+    return (visits || []).filter(visit => (historyScope === 'group' || visit.user_id === currentUserId)
+      && (visit.user_id === currentUserId || members.some(member => member.user_id === visit.user_id))
+      && (historyScope !== 'group' || !historyGroupStartDate || visit.visited_on >= historyGroupStartDate)
+      && visit.visited_on && Number.isFinite(Date.parse(visit.visited_on + 'T12:00:00')))
+      .sort((a, b) => a.visited_on.localeCompare(b.visited_on));
+  }, [visits, historyScope, currentUserId, members, historyGroupStartDate]);
+
+  const historyMin = historyRecords.length
+    ? Math.floor(Date.parse(historyRecords[0].visited_on + 'T12:00:00') / 86400000) : 0;
+  const historyMax = historyRecords.length
+    ? Math.floor(Date.parse(historyRecords[historyRecords.length - 1].visited_on + 'T12:00:00') / 86400000) : 0;
+  const activeHistoryDay = Math.min(historyMax, Math.max(historyMin, historyValue ?? historyMax));
+  const historyPlaceIds = useMemo(() => {
+    if (!showHistory) return null;
+    return new Set(historyRecords.filter(visit =>
+      Math.floor(Date.parse(visit.visited_on + 'T12:00:00') / 86400000) <= activeHistoryDay
+    ).map(visit => visit.restaurant_id));
+  }, [showHistory, historyRecords, activeHistoryDay]);
+  const historyDisplayDate = day => day
+    ? new Date(day * 86400000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+
+  const randomCandidates = useMemo(() => {
+    const friendId = members.find(member => member.user_id !== currentUserId)?.user_id;
+    return (restaurants || []).filter(place => {
+      const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
+      if (randomMode === 'group-unvisited') return placeVisits.length === 0;
+      if (randomMode === 'mine-visited') return placeVisits.some(visit => visit.user_id === currentUserId);
+      if (randomMode === 'both-visited') return Boolean(friendId)
+        && placeVisits.some(visit => visit.user_id === currentUserId)
+        && placeVisits.some(visit => visit.user_id === friendId);
+      if (randomMode === 'friend-unvisited') return Boolean(friendId) && !placeVisits.some(visit => visit.user_id === friendId);
+      return false;
+    });
+  }, [restaurants, visits, members, currentUserId, randomMode]);
+
+  const chooseRandomPlace = useCallback(() => {
+    if (!randomCandidates.length) { setRandomNotice('В этой категории пока нет подходящих маков.'); return; }
+    const place = randomCandidates[Math.floor(Math.random() * randomCandidates.length)];
+    setShowRandomPicker(false);
+    setRandomNotice('');
+    const map = mapRef.current;
+    if (map && Number.isFinite(Number(place.lng)) && Number.isFinite(Number(place.lat))) {
+      map.flyTo({ center: [Number(place.lng), Number(place.lat)], zoom: Math.max(map.getZoom(), 12), duration: 560 });
+    }
+    onSelect(place.id);
+  }, [randomCandidates, onSelect]);
+
+  useEffect(() => {
+    if (!showHistory || !historyRecords.length) return;
+    setHistoryValue(current => current == null || current < historyMin || current > historyMax ? historyMax : current);
+  }, [showHistory, historyRecords.length, historyMin, historyMax]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return undefined;
+    const sourceId = 'mzs-visited-heatmap';
+    const layerId = 'mzs-visited-heatmap-layer';
+    if (!showHeatmap) {
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (map.getSource(sourceId)) map.removeSource(sourceId);
+      return undefined;
+    }
+    const visitTotals = (restaurants || []).map(place => visits.filter(visit => visit.restaurant_id === place.id)
+      .reduce((sum, visit) => sum + Math.max(1, Number(visit.visit_count) || 1), 0));
+    const maxVisitCount = Math.max(1, ...visitTotals);
+    const features = (restaurants || []).filter(place => Number.isFinite(Number(place.lat))
+      && Number.isFinite(Number(place.lng)) && visits.some(visit => visit.restaurant_id === place.id)).map(place => {
+      const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
+      const totalVisits = placeVisits.reduce((sum, visit) => sum + Math.max(1, Number(visit.visit_count) || 1), 0);
+      const uniqueVisitors = new Set(placeVisits.map(visit => visit.user_id)).size;
+      const rating = ratingAverageForPlace(place, ratings || []);
+      const ratingWeight = rating === null ? 0.12 : (rating / 5) * 0.5;
+      const frequencyWeight = Math.min(1, Math.log1p(totalVisits) / Math.log1p(maxVisitCount)) * 0.28;
+      const visitorsWeight = Math.min(1, uniqueVisitors / Math.max(1, members.length)) * 0.2;
+      return { type: 'Feature', geometry: { type: 'Point', coordinates: [Number(place.lng), Number(place.lat)] },
+        properties: { weight: Math.min(1, 0.02 + ratingWeight + frequencyWeight + visitorsWeight) } };
+    });
+    const data = { type: 'FeatureCollection', features };
+    if (map.getSource(sourceId)) map.getSource(sourceId).setData(data);
+    else map.addSource(sourceId, { type: 'geojson', data });
+    if (!map.getLayer(layerId)) map.addLayer({
+      id: layerId, type: 'heatmap', source: sourceId, maxzoom: 14,
+      paint: {
+        'heatmap-weight': ['get', 'weight'],
+        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 2, 0.65, 8, 1.25, 13, 1.8],
+        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 2, 15, 7, 28, 12, 42],
+        'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 2, 0.76, 12, 0.5, 14, 0],
+        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
+          0, 'rgba(0,0,0,0)', 0.18, 'rgba(105,139,170,0.24)',
+          0.38, 'rgba(137,169,177,0.48)', 0.62, 'rgba(184,160,159,0.68)',
+          0.82, 'rgba(240,189,98,0.82)', 1, 'rgba(230,93,80,0.92)']
+      }
+    }, map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id);
+    return undefined;
+  }, [mapReady, showHeatmap, restaurants, visits, ratings, members]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return undefined;
+    const sourceId = 'mzs-visit-history-route';
+    const layerId = 'mzs-visit-history-route-line';
+    if (!showHistory) {
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (map.getSource(sourceId)) map.removeSource(sourceId);
+      return undefined;
+    }
+    const placeById = new Map((restaurants || []).map(place => [place.id, place]));
+    const path = [];
+    const seen = new Set();
+    historyRecords.forEach(visit => {
+      const day = Math.floor(Date.parse(visit.visited_on + 'T12:00:00') / 86400000);
+      if (day > activeHistoryDay || seen.has(visit.restaurant_id)) return;
+      const place = placeById.get(visit.restaurant_id);
+      if (!place || !Number.isFinite(Number(place.lng)) || !Number.isFinite(Number(place.lat))) return;
+      seen.add(visit.restaurant_id);
+      path.push([Number(place.lng), Number(place.lat)]);
+    });
+    const data = { type: 'FeatureCollection', features: path.length > 1 ? [{
+      type: 'Feature', geometry: { type: 'LineString', coordinates: path }, properties: {}
+    }] : [] };
+    if (map.getSource(sourceId)) map.getSource(sourceId).setData(data);
+    else map.addSource(sourceId, { type: 'geojson', data });
+    if (!map.getLayer(layerId)) map.addLayer({
+      id: layerId, type: 'line', source: sourceId,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': historyScope === 'mine' ? currentUserColor : groupColor,
+        'line-width': 2.25, 'line-opacity': 0.66, 'line-dasharray': [1.2, 1.6] }
+    }, map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id);
+    else map.setPaintProperty(layerId, 'line-color', historyScope === 'mine' ? currentUserColor : groupColor);
+    return undefined;
+  }, [mapReady, showHistory, historyRecords, activeHistoryDay, restaurants, historyScope, currentUserColor, groupColor]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
@@ -741,30 +979,53 @@ export default function MapView({
       if (place.lat == null || place.lng == null || place.lat === '' || place.lng === '') return false;
       const lat = Number(place.lat);
       const lng = Number(place.lng);
-      return Number.isFinite(lat) && Math.abs(lat) <= 90 &&
+      return (!historyPlaceIds || historyPlaceIds.has(place.id)) && Number.isFinite(lat) && Math.abs(lat) <= 90 &&
         Number.isFinite(lng) && Math.abs(lng) <= 180;
     });
-    located.forEach(place => {
-      const status = statusForPlace(place, visits, currentUserId, adminMode);
-      const marker = makePlaceMarker(place, status, selectedId === place.id,
-        id => onSelectRef.current(id), members, visits, ratings || [], currentUserId, previewPopupRef);
+    const addMarker = marker => {
       const element = marker.getElement();
-      // Keep MapLibre's own marker root visible; leave its position/top/left/transform untouched.
       element.style.display = 'block';
       element.style.visibility = 'visible';
       element.style.opacity = '1';
       element.style.pointerEvents = 'auto';
-      element.style.zIndex = selectedId === place.id ? '20' : '5';
       marker.addTo(map);
       placeMarkersRef.current.push(marker);
-    });
+    };
+    const clusteringActive = !adminMode && !pickMode && zoom < 11.2 && located.length > 8;
+    if (clusteringActive) {
+      const grid = new Map();
+      const individual = [];
+      located.forEach(place => {
+        if (place.id === selectedId) { individual.push(place); return; }
+        const pixel = map.project([Number(place.lng), Number(place.lat)]);
+        const key = Math.floor(pixel.x / 62) + ':' + Math.floor(pixel.y / 62);
+        if (!grid.has(key)) grid.set(key, []);
+        grid.get(key).push(place);
+      });
+      grid.forEach(clusterPlaces => {
+        if (clusterPlaces.length > 1) {
+          addMarker(makeClusterMarker(map, clusterPlaces, members, visits, id => onSelectRef.current(id)));
+        } else individual.push(clusterPlaces[0]);
+      });
+      individual.forEach(place => {
+        const status = statusForPlace(place, visits, currentUserId, adminMode);
+        addMarker(makePlaceMarker(map, place, status, selectedId === place.id,
+          id => onSelectRef.current(id), members, visits, ratings || [], favorites || [], currentUserId, previewPopupRef));
+      });
+    } else {
+      located.forEach(place => {
+        const status = statusForPlace(place, visits, currentUserId, adminMode);
+        addMarker(makePlaceMarker(map, place, status, selectedId === place.id,
+          id => onSelectRef.current(id), members, visits, ratings || [], favorites || [], currentUserId, previewPopupRef));
+      });
+    }
     return () => {
       previewPopupRef.current?.remove();
       previewPopupRef.current = null;
       placeMarkersRef.current.forEach(marker => marker.remove());
       placeMarkersRef.current = [];
     };
-  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, members, currentUserId, selectedId, adminMode]);
+  }, [mapReady, restaurants, visibleRestaurants, visits, ratings, favorites, members, currentUserId, selectedId, adminMode, zoom, bounds, historyPlaceIds, pickMode]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -911,6 +1172,76 @@ export default function MapView({
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'} ref={shellRef}>
     <div className="maplibre-host" ref={containerRef} />
+    {!pickMode && !adminMode && mapReady && <>
+      <div className="map-feature-toolbar" aria-label="Инструменты карты">
+        <button type="button" className={"map-feature-button" + (showHeatmap ? " active" : "")}
+          onClick={() => setShowHeatmap(value => !value)} aria-pressed={showHeatmap} title="Тепловая карта посещений">
+          <Flame size={15}/><span>Тепловая карта</span>
+        </button>
+        <button type="button" className={"map-feature-button" + (showHistory ? " active" : "")}
+          onClick={() => { setShowHistory(value => !value); setShowRandomPicker(false); }}
+          aria-pressed={showHistory} title="История посещений">
+          <History size={15}/><span>История</span>
+        </button>
+        <button type="button" className={"map-feature-button" + (showRandomPicker ? " active" : "")}
+          onClick={() => { setShowRandomPicker(value => !value); setShowHistory(false); }}
+          aria-expanded={showRandomPicker} title="Случайный мак">
+          <Shuffle size={15}/><span>Случайный мак</span>
+        </button>
+      </div>
+      {showHeatmap && <div className="mzs-heatmap-legend" aria-live="polite">
+        <span>Меньше</span><i/><b>Больше</b>
+        <small>Учитываются оценки и число посещений</small>
+      </div>}
+      {showHistory && <div className="mzs-map-history-panel">
+        <div className="mzs-map-history-head">
+          <span><History size={13}/> История карты</span>
+          <button type="button" onClick={() => setShowHistory(false)} aria-label="Закрыть историю"><X size={14}/></button>
+        </div>
+        <div className="mzs-map-history-scopes">
+          <button type="button" className={historyScope === "mine" ? "active" : ""} onClick={() => { setHistoryScope("mine"); setHistoryValue(null); }}>Моя</button>
+          <button type="button" className={historyScope === "group" ? "active" : ""} onClick={() => { setHistoryScope("group"); setHistoryValue(null); }}>Группа</button>
+        </div>
+        {historyRecords.length ? <>
+          <div className="mzs-map-history-dates"><span>{historyDisplayDate(historyMin)}</span><b>{historyDisplayDate(activeHistoryDay)}</b><span>{historyDisplayDate(historyMax)}</span></div>
+          <input className="mzs-map-history-range" type="range" min={historyMin} max={Math.max(historyMin + 1, historyMax)}
+            step="1" value={activeHistoryDay} onChange={event => setHistoryValue(Number(event.target.value))}
+            aria-label="Перемотка истории посещений"/>
+          <small>{(() => { const count = new Set(historyRecords.filter(visit => Math.floor(Date.parse(visit.visited_on + "T12:00:00") / 86400000) <= activeHistoryDay).map(visit => visit.restaurant_id)).size; return count + ' ' + makWord(count) + ' на карте'; })()}</small>
+        </> : <p>Пока нет посещений с указанными датами.</p>}
+      </div>}
+      {showRandomPicker && <div className="mzs-map-random-panel">
+        <div className="mzs-map-history-head">
+          <span><Shuffle size={13}/> Случайный мак</span>
+          <button type="button" onClick={() => setShowRandomPicker(false)} aria-label="Закрыть выбор"><X size={14}/></button>
+        </div>
+        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "group-unvisited"} onChange={() => { setRandomMode("group-unvisited"); setRandomNotice(""); }}/>
+          <span><b>Никто в группе не посещал</b><small>Среди всех сохранённых в группе мест</small></span>
+        </label>
+        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "mine-visited"} onChange={() => { setRandomMode("mine-visited"); setRandomNotice(""); }}/>
+          <span><b>Я уже посещал</b><small>Из твоих посещённых маков</small></span>
+        </label>
+        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "both-visited"} onChange={() => { setRandomMode("both-visited"); setRandomNotice(""); }}/>
+          <span><b>Посещали оба</b><small>Места, где были ты и друг</small></span>
+        </label>
+        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "friend-unvisited"} onChange={() => { setRandomMode("friend-unvisited"); setRandomNotice(""); }}/>
+          <span><b>Друг ещё не посещал</b><small>Места без отметки второго участника</small></span>
+        </label>
+        <div className="mzs-map-random-footer">
+          <small>{randomCandidates.length} {placeWord(randomCandidates.length)}</small>
+          <button type="button" className="map-feature-button active" onClick={chooseRandomPlace} disabled={!randomCandidates.length}>
+            Выбрать <Shuffle size={14}/>
+          </button>
+        </div>
+        {randomNotice && <p>{randomNotice}</p>}
+      </div>}
+      {(isOffline || pendingSyncCount > 0 || offlineSyncStatus === "syncing") && <div className="mzs-map-offline-status" role="status">
+        <span className="mzs-map-offline-dot"/>
+        {offlineSyncStatus === "syncing" ? "Синхронизация…" : pendingSyncCount ? "Ожидают отправки: " + pendingSyncCount : "Офлайн · сохранённая карта"}
+        {(pendingSyncCount > 0 || isOffline) && <button type="button" className="mzs-map-offline-retry"
+          onClick={onSyncNow} disabled={offlineSyncStatus === "syncing"}>Повторить</button>}
+      </div>}
+    </>}
     {adminMode && <button type="button" className="map-fullscreen-button map-admin-exit-button"
       onClick={onExitAdminMap} title="Назад к админ-панели" aria-label="Назад к админ-панели">
       <ArrowLeft size={16}/>

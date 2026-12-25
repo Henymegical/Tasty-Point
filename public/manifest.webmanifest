@@ -10,7 +10,7 @@
   "theme_color": "#111210",
   "icons": [
     {
-      "src": "/mzs-logo.png?v=8",
+      "src": "/mzs-logo.png?v=16",
       "sizes": "160x160",
       "type": "image/png",
       "purpose": "any"
