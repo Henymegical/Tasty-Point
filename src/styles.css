@@ -14298,14 +14298,10 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   inset:0;
   pointer-events:none;
   background:
-    radial-gradient(ellipse at 12% 9%, rgba(174,209,240,.12), transparent 34%),
-    radial-gradient(ellipse at 84% 73%, rgba(140,184,222,.10), transparent 40%),
-    linear-gradient(145deg, rgba(166,203,235,.045), transparent 42%, rgba(185,211,235,.045)),
-    radial-gradient(circle at 16% 28%, rgba(235,245,255,.28) 0 1px, transparent 2px),
-    radial-gradient(circle at 63% 17%, rgba(235,245,255,.22) 0 1px, transparent 2.2px),
-    radial-gradient(circle at 87% 43%, rgba(235,245,255,.22) 0 1px, transparent 2px),
-    radial-gradient(circle at 36% 76%, rgba(235,245,255,.18) 0 1px, transparent 2px);
-  opacity:.72;
+    radial-gradient(ellipse at 12% 9%, rgba(174,209,240,.16), transparent 34%),
+    radial-gradient(ellipse at 84% 73%, rgba(140,184,222,.13), transparent 40%),
+    linear-gradient(145deg, rgba(166,203,235,.065), transparent 42%, rgba(185,211,235,.06));
+  opacity:.92;
 }
 .redesigned-app.holiday-theme .topbar.brand-only,
 .redesigned-app.holiday-theme .topbar.brand-only:hover {
