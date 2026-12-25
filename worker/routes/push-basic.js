@@ -14,6 +14,21 @@ export async function handlePushSubscribe(request, env) {
     if (!endpoint.startsWith("https://") || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
       return jsonResponse(400, { error: "Некорректная push-подписка устройства." });
     }
+
+    const previousEndpoint = String(body.previousEndpoint || "");
+    if (previousEndpoint.startsWith("https://") && previousEndpoint.length <= 4096 && previousEndpoint !== endpoint) {
+      const previousDelete = await adminRequest(
+        env,
+        "push_subscriptions?user_id=eq." + encodeURIComponent(userId) +
+          "&endpoint=eq." + encodeURIComponent(previousEndpoint),
+        { method: "DELETE", headers: { Prefer: "return=minimal" } }
+      );
+      if (!previousDelete.ok) {
+        const detail = await previousDelete.text().catch(() => "");
+        console.warn("Previous push subscription cleanup failed:", previousDelete.status, detail.slice(0, 180));
+      }
+    }
+
     const basePayload = {
       user_id: userId,
       endpoint,
