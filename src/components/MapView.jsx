@@ -305,7 +305,7 @@ export default function MapView({
   selectedId, onSelect,
   pickMode, onPick, onAddPlace, adminMode = false, onExitAdminMap,
   isOffline = false, pendingSyncCount = 0, offlineSyncStatus = 'online', onSyncNow,
-  currentUserColor = '#B8A09F', groupColor = '#B8A09F', toolsContainer = null
+  currentUserColor = '#B8A09F', groupColor = '#B8A09F', toolsContainer = null, activeFilter = 'all'
 }) {
   const containerRef = useRef(null);
   const shellRef = useRef(null);
@@ -337,10 +337,7 @@ export default function MapView({
   const [flyCenter, setFlyCenter] = useState(null);
   const [showHeatmap, setShowHeatmap] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [historyScope, setHistoryScope] = useState('mine');
   const [historyValue, setHistoryValue] = useState(null);
-  const [showRandomPicker, setShowRandomPicker] = useState(false);
-  const [randomMode, setRandomMode] = useState('group-unvisited');
   const [randomNotice, setRandomNotice] = useState('');
 
   useEffect(() => {
@@ -863,20 +860,24 @@ export default function MapView({
     );
   }, []);
 
-  const historyGroupStart = historyScope === 'group' && members.length
-    ? Math.max(...members.map(member => Date.parse(member.joined_at || '')).filter(Number.isFinite))
-    : null;
-  const historyGroupStartDate = Number.isFinite(historyGroupStart)
-    ? new Date(historyGroupStart).toISOString().slice(0, 10)
-    : null;
-  const historyRecords = useMemo(() => {
-    return (visits || []).filter(visit => (historyScope === 'group' || visit.user_id === currentUserId)
-      && (visit.user_id === currentUserId || members.some(member => member.user_id === visit.user_id))
-      && (historyScope !== 'group' || !historyGroupStartDate || visit.visited_on >= historyGroupStartDate)
-      && visit.visited_on && Number.isFinite(Date.parse(visit.visited_on + 'T12:00:00')))
-      .sort((a, b) => a.visited_on.localeCompare(b.visited_on));
-  }, [visits, historyScope, currentUserId, members, historyGroupStartDate]);
-
+  // The five sidebar categories are the single source of truth for all map tools.
+  const categoryRestaurants = useMemo(() => (restaurants || []).filter(place => {
+    const placeVisits = (visits || []).filter(visit => visit.restaurant_id === place.id);
+    const mine = placeVisits.some(visit => visit.user_id === currentUserId);
+    const friend = placeVisits.some(visit => visit.user_id !== currentUserId);
+    if (activeFilter === 'mine') return mine;
+    if (activeFilter === 'friend') return friend;
+    if (activeFilter === 'both') return mine && friend;
+    if (activeFilter === 'unvisited') return !mine;
+    return true;
+  }), [restaurants, visits, currentUserId, activeFilter]);
+  const categoryPlaceIds = useMemo(() => new Set(categoryRestaurants.map(place => place.id)), [categoryRestaurants]);
+  const historyRecords = useMemo(() => (visits || []).filter(visit =>
+    categoryPlaceIds.has(visit.restaurant_id) &&
+    (visit.user_id === currentUserId || members.some(member => member.user_id === visit.user_id)) &&
+    visit.visited_on && Number.isFinite(Date.parse(visit.visited_on + 'T12:00:00'))
+  ).sort((a, b) => a.visited_on.localeCompare(b.visited_on)),
+  [visits, categoryPlaceIds, currentUserId, members]);
   const historyMin = historyRecords.length
     ? Math.floor(Date.parse(historyRecords[0].visited_on + 'T12:00:00') / 86400000) : 0;
   const historyMax = historyRecords.length
@@ -891,12 +892,11 @@ export default function MapView({
   const historyDisplayDate = day => day
     ? new Date(day * 86400000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
-  // Aggregate visits by place once. Every visited, geocoded place contributes
-  // a visible heat point, even when it has only one recorded visit.
+  // Heatmap density is recalculated from exactly the same category as the visible pins.
   const heatmapFeatures = useMemo(() => {
     const byPlace = new Map();
     (visits || []).forEach(visit => {
-      if (!visit?.restaurant_id) return;
+      if (!visit?.restaurant_id || !categoryPlaceIds.has(visit.restaurant_id)) return;
       const key = String(visit.restaurant_id);
       const current = byPlace.get(key) || { total: 0, users: new Set() };
       current.total += Math.max(1, Number(visit.visit_count) || 1);
@@ -904,7 +904,7 @@ export default function MapView({
       byPlace.set(key, current);
     });
     const maximum = Math.max(1, ...Array.from(byPlace.values(), value => value.total));
-    return (restaurants || []).flatMap(place => {
+    return categoryRestaurants.flatMap(place => {
       const stats = byPlace.get(String(place.id));
       const lat = Number(place.lat), lng = Number(place.lng);
       if (!stats || place.lat == null || place.lng == null || !Number.isFinite(lat) ||
@@ -920,26 +920,16 @@ export default function MapView({
         properties: { weight }
       }];
     });
-  }, [restaurants, visits, ratings, members.length]);
+  }, [categoryRestaurants, categoryPlaceIds, visits, ratings, members.length]);
 
-  const randomCandidates = useMemo(() => {
-    const friendId = members.find(member => member.user_id !== currentUserId)?.user_id;
-    return (restaurants || []).filter(place => {
-      const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
-      if (randomMode === 'group-unvisited') return placeVisits.length === 0;
-      if (randomMode === 'mine-visited') return placeVisits.some(visit => visit.user_id === currentUserId);
-      if (randomMode === 'both-visited') return Boolean(friendId)
-        && placeVisits.some(visit => visit.user_id === currentUserId)
-        && placeVisits.some(visit => visit.user_id === friendId);
-      if (randomMode === 'friend-unvisited') return Boolean(friendId) && !placeVisits.some(visit => visit.user_id === friendId);
-      return false;
-    });
-  }, [restaurants, visits, members, currentUserId, randomMode]);
+  const randomCandidates = categoryRestaurants.filter(place => place.lat != null && place.lng != null
+    && Number.isFinite(Number(place.lat)) && Math.abs(Number(place.lat)) <= 90
+    && Number.isFinite(Number(place.lng)) && Math.abs(Number(place.lng)) <= 180);
+
 
   const chooseRandomPlace = useCallback(() => {
-    if (!randomCandidates.length) { setRandomNotice('В этой категории пока нет подходящих маков.'); return; }
+    if (!randomCandidates.length) { setRandomNotice('В этой категории пока нет маков.'); return; }
     const place = randomCandidates[Math.floor(Math.random() * randomCandidates.length)];
-    setShowRandomPicker(false);
     setRandomNotice('');
     const map = mapRef.current;
     if (map && Number.isFinite(Number(place.lng)) && Number.isFinite(Number(place.lat))) {
@@ -978,18 +968,18 @@ export default function MapView({
         paint: {
           'heatmap-weight': ['get', 'weight'],
           'heatmap-intensity': ['interpolate', ['linear'], ['zoom'],
-            2, 1.35, 8, 1.85, 14, 2.45, 18, 2.85, 20, 3.0],
+            2, 1.15, 8, 1.35, 14, 1.55, 18, 1.7, 20, 1.75],
           'heatmap-radius': ['interpolate', ['linear'], ['zoom'],
-            2, 28, 6, 40, 11, 56, 15, 70, 19, 82],
+            2, 22, 6, 30, 11, 38, 15, 44, 19, 48],
           'heatmap-opacity': ['interpolate', ['linear'], ['zoom'],
-            2, 0.86, 10, 0.82, 16, 0.74, 20, 0.62],
+            2, 0.68, 10, 0.66, 16, 0.62, 20, 0.58],
           'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
             0, 'rgba(0,0,0,0)',
-            0.06, 'rgba(89,140,170,0.56)',
-            0.24, 'rgba(116,173,179,0.72)',
-            0.48, 'rgba(184,160,159,0.82)',
-            0.72, 'rgba(241,186,100,0.91)',
-            1, 'rgba(230,93,80,0.98)']
+            0.08, 'rgba(89,140,170,0.42)',
+            0.28, 'rgba(116,173,179,0.58)',
+            0.52, 'rgba(184,160,159,0.70)',
+            0.76, 'rgba(241,186,100,0.82)',
+            1, 'rgba(230,93,80,0.92)']
         }
       }, firstSymbolLayer);
     }
@@ -1025,12 +1015,12 @@ export default function MapView({
     if (!map.getLayer(layerId)) map.addLayer({
       id: layerId, type: 'line', source: sourceId,
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': historyScope === 'mine' ? currentUserColor : groupColor,
-        'line-width': 2.25, 'line-opacity': 0.66, 'line-dasharray': [1.2, 1.6] }
+      paint: { 'line-color': activeFilter === 'mine' ? currentUserColor : activeFilter === 'friend' ? (members.find(member => member.user_id !== currentUserId)?.color_hex || groupColor) : groupColor,
+        'line-width': 2.5, 'line-opacity': 0.72, 'line-dasharray': [1.2, 1.6] }
     }, map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id);
-    else map.setPaintProperty(layerId, 'line-color', historyScope === 'mine' ? currentUserColor : groupColor);
+    else map.setPaintProperty(layerId, 'line-color', activeFilter === 'mine' ? currentUserColor : activeFilter === 'friend' ? (members.find(member => member.user_id !== currentUserId)?.color_hex || groupColor) : groupColor);
     return undefined;
-  }, [mapReady, showHistory, historyRecords, activeHistoryDay, restaurants, historyScope, currentUserColor, groupColor]);
+  }, [mapReady, showHistory, historyRecords, activeHistoryDay, restaurants, activeFilter, currentUserColor, groupColor, members, currentUserId]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
@@ -1239,77 +1229,38 @@ export default function MapView({
     <div className="maplibre-host" ref={containerRef} />
     {!pickMode && !adminMode && mapReady && <>
       {!pickMode && !adminMode && mapReady && toolsContainer && createPortal(
-        <section className="mzs-map-tools-panel" aria-label="Инструменты карты">
-          <div className="mzs-map-tools-heading">
-            <div><b>Инструменты карты</b><small>Визуализация и навигация</small></div>
-            <span>МЗС</span>
-          </div>
+        <div className="mzs-map-tools-inline" aria-label="Инструменты карты">
           <div className="map-feature-toolbar">
             <button type="button" className={"map-feature-button" + (showHeatmap ? " active" : "")}
-              onClick={() => setShowHeatmap(value => !value)} aria-pressed={showHeatmap} title="Тепловая карта посещений">
-              <Flame size={16}/><span>Тепловая карта</span>
-            </button>
+              onClick={() => { setShowHeatmap(value => !value); setRandomNotice(''); }}
+              aria-pressed={showHeatmap} title="Тепловая карта" aria-label="Тепловая карта"><Flame size={16}/></button>
             <button type="button" className={"map-feature-button" + (showHistory ? " active" : "")}
-              onClick={() => { setShowHistory(value => !value); setShowRandomPicker(false); }}
-              aria-pressed={showHistory} title="История посещений">
-              <History size={16}/><span>История</span>
-            </button>
-            <button type="button" className={"map-feature-button" + (showRandomPicker ? " active" : "")}
-              onClick={() => { setShowRandomPicker(value => !value); setShowHistory(false); }}
-              aria-expanded={showRandomPicker} title="Случайный мак">
-              <Shuffle size={16}/><span>Случайный мак</span>
-            </button>
+              onClick={() => { setShowHistory(value => !value); setHistoryValue(null); setRandomNotice(''); }}
+              aria-pressed={showHistory} title="История посещений" aria-label="История посещений"><History size={16}/></button>
+            <button type="button" className="map-feature-button"
+              onClick={chooseRandomPlace} title="Случайный мак из выбранного фильтра"
+              aria-label="Случайный мак из выбранного фильтра"><Shuffle size={16}/></button>
           </div>
+          {randomNotice && <div className="mzs-map-random-notice" role="status">{randomNotice}</div>}
           {showHeatmap && <div className="mzs-heatmap-legend" aria-live="polite">
-            <span>Плотность посещений</span><i/>
-            <small>{heatmapFeatures.length
-              ? "Отмечено мест: " + heatmapFeatures.length + ". Учитываются оценки и повторы."
-              : "Пока нет посещённых мест с координатами для тепловой карты."}</small>
+            <i/><span>Тепловая карта · {heatmapFeatures.length} {placeWord(heatmapFeatures.length)}</span>
           </div>}
-          {showHistory && <div className="mzs-map-history-panel">
-            <div className="mzs-map-history-head">
-              <span><History size={13}/> История карты</span>
-              <button type="button" onClick={() => setShowHistory(false)} aria-label="Закрыть историю"><X size={14}/></button>
-            </div>
-            <div className="mzs-map-history-scopes">
-              <button type="button" className={historyScope === "mine" ? "active" : ""} onClick={() => { setHistoryScope("mine"); setHistoryValue(null); }}>Моя</button>
-              <button type="button" className={historyScope === "group" ? "active" : ""} onClick={() => { setHistoryScope("group"); setHistoryValue(null); }}>Группа</button>
-            </div>
-            {historyRecords.length ? <>
-              <div className="mzs-map-history-dates"><span>{historyDisplayDate(historyMin)}</span><b>{historyDisplayDate(activeHistoryDay)}</b><span>{historyDisplayDate(historyMax)}</span></div>
-              <input className="mzs-map-history-range" type="range" min={historyMin} max={Math.max(historyMin + 1, historyMax)}
-                step="1" value={activeHistoryDay} onChange={event => setHistoryValue(Number(event.target.value))}
-                aria-label="Перемотка истории посещений"/>
-              <small>{(() => { const count = new Set(historyRecords.filter(visit => Math.floor(Date.parse(visit.visited_on + "T12:00:00") / 86400000) <= activeHistoryDay).map(visit => visit.restaurant_id)).size; return count + ' ' + makWord(count) + ' на карте'; })()}</small>
-            </> : <p>Пока нет посещений с указанными датами.</p>}
-          </div>}
-          {showRandomPicker && <div className="mzs-map-random-panel">
-            <div className="mzs-map-history-head">
-              <span><Shuffle size={13}/> Случайный мак</span>
-              <button type="button" onClick={() => setShowRandomPicker(false)} aria-label="Закрыть выбор"><X size={14}/></button>
-            </div>
-            <label><input type="radio" name="mzs-random-mode" checked={randomMode === "group-unvisited"} onChange={() => { setRandomMode("group-unvisited"); setRandomNotice(""); }}/>
-              <span><b>Никто в группе не посещал</b><small>Среди всех сохранённых в группе мест</small></span>
-            </label>
-            <label><input type="radio" name="mzs-random-mode" checked={randomMode === "mine-visited"} onChange={() => { setRandomMode("mine-visited"); setRandomNotice(""); }}/>
-              <span><b>Я уже посещал</b><small>Из твоих посещённых маков</small></span>
-            </label>
-            <label><input type="radio" name="mzs-random-mode" checked={randomMode === "both-visited"} onChange={() => { setRandomMode("both-visited"); setRandomNotice(""); }}/>
-              <span><b>Посещали оба</b><small>Места, где были ты и друг</small></span>
-            </label>
-            <label><input type="radio" name="mzs-random-mode" checked={randomMode === "friend-unvisited"} onChange={() => { setRandomMode("friend-unvisited"); setRandomNotice(""); }}/>
-              <span><b>Друг ещё не посещал</b><small>Места без отметки второго участника</small></span>
-            </label>
-            <div className="mzs-map-random-footer">
-              <small>{randomCandidates.length} {placeWord(randomCandidates.length)}</small>
-              <button type="button" className="map-feature-button active" onClick={chooseRandomPlace} disabled={!randomCandidates.length}>
-                Выбрать <Shuffle size={14}/>
-              </button>
-            </div>
-            {randomNotice && <p>{randomNotice}</p>}
-          </div>}
-        </section>,
+        </div>,
         toolsContainer
+      )}
+      {showHistory && !pickMode && !adminMode && mapReady && createPortal(
+        <div className="mzs-map-timeline" role="group" aria-label="История посещений">
+          <div className="mzs-map-timeline-labels">
+            <span>{historyDisplayDate(historyMin)}</span>
+            <b>{historyDisplayDate(activeHistoryDay)}</b>
+            <span>{historyDisplayDate(historyMax)}</span>
+          </div>
+          {historyRecords.length ? <input className="mzs-map-history-range" type="range"
+            min={historyMin} max={Math.max(historyMin + 1, historyMax)} step="1"
+            value={activeHistoryDay} onChange={event => setHistoryValue(Number(event.target.value))}
+            aria-label="Перемотка истории посещений"/> : <small>Для этого фильтра пока нет дат посещений.</small>}
+        </div>,
+        shellRef.current
       )}
       {(isOffline || pendingSyncCount > 0 || offlineSyncStatus === "syncing") && <div className="mzs-map-offline-status" role="status">
         <span className="mzs-map-offline-dot"/>

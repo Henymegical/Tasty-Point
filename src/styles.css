@@ -10302,3 +10302,55 @@ body { color-scheme: dark; background: #0b0d12; }
   .redesigned-app .sidebar .mzs-map-history-panel,
   .redesigned-app .sidebar .mzs-map-random-panel { max-height: 190px; }
 }
+
+
+/* v60 — three quiet icon controls, with shared filters driving all map tools. */
+.redesigned-app .sidebar .map-tools-slot { margin: 0 0 8px; }
+.redesigned-app .sidebar .mzs-map-tools-inline { display:grid; gap:5px; }
+.redesigned-app .sidebar .mzs-map-tools-inline .map-feature-toolbar {
+  position:static !important; inset:auto !important; z-index:auto !important;
+  display:flex; align-items:center; gap:5px; width:auto !important; min-height:0 !important;
+  padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
+  -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+.redesigned-app .sidebar .mzs-map-tools-inline .map-feature-button {
+  width:31px; min-width:31px; height:30px; min-height:30px; flex:0 0 31px;
+  display:grid; place-items:center; padding:0; border:1px solid rgba(218,228,242,.12);
+  border-radius:8px; color:#aab4c2; background:rgba(255,255,255,.025);
+}
+.redesigned-app .sidebar .mzs-map-tools-inline .map-feature-button svg { width:14px; height:14px; }
+.redesigned-app .sidebar .mzs-map-tools-inline .map-feature-button.active {
+  color:#f1ddda; border-color:rgba(184,160,159,.38);
+  background:rgba(184,160,159,.16); box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+.redesigned-app .sidebar .mzs-heatmap-legend {
+  position:static !important; inset:auto !important; display:flex; align-items:center; gap:8px;
+  width:auto; padding:5px 7px; border:1px solid rgba(218,228,242,.08); border-radius:7px;
+  color:#aeb8c7; background:rgba(8,12,19,.24); box-shadow:none; font-size:8px;
+}
+.redesigned-app .sidebar .mzs-heatmap-legend i {
+  display:block; width:58px; height:5px; flex:0 0 58px; border-radius:99px;
+  background:linear-gradient(90deg,rgba(105,139,170,.65),#89a9b1,#b8a09f,#f0bd62,#e65d50);
+}
+.redesigned-app .sidebar .mzs-heatmap-legend span { color:#929dad; font-size:8px; }
+.redesigned-app .sidebar .mzs-map-random-notice { color:#d5b9b4; font-size:8px; line-height:1.35; }
+.redesigned-app .mzs-map-timeline {
+  position:absolute; z-index:680; left:50%; bottom:18px; transform:translateX(-50%);
+  width:min(440px,calc(100% - 40px)); display:grid; gap:4px;
+  padding:9px 13px 8px; border:1px solid rgba(218,228,242,.16); border-radius:11px;
+  background:rgba(13,17,25,.90); box-shadow:0 9px 26px rgba(0,0,0,.30);
+  -webkit-backdrop-filter:blur(15px); backdrop-filter:blur(15px);
+}
+.redesigned-app .mzs-map-timeline-labels {
+  display:flex; align-items:center; justify-content:space-between; gap:9px;
+  color:#8793a4; font-size:8px; font-variant-numeric:tabular-nums;
+}
+.redesigned-app .mzs-map-timeline-labels b { color:#e7d2ce; font-size:10px; font-weight:750; }
+.redesigned-app .mzs-map-timeline .mzs-map-history-range { width:100%; height:18px; margin:0; accent-color:#c49b97; }
+.redesigned-app .mzs-map-timeline > small { color:#929dad; font-size:8px; }
+@media (max-width:760px) {
+  .redesigned-app .mzs-map-timeline {
+    bottom:calc(var(--mobile-bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px) + 10px);
+    width:calc(100% - 24px); padding:8px 11px 7px;
+  }
+}
