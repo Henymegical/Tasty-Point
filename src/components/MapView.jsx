@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AttributionControl, Map as MapLibreMap, Marker as MapLibreMarker, Popup as MapLibrePopup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { ArrowLeft, MapPin, Search, Store, LoaderCircle, MapPinned, Plus, Compass, Flame, Shuffle, History, X } from 'lucide-react';
@@ -304,7 +305,7 @@ export default function MapView({
   selectedId, onSelect,
   pickMode, onPick, onAddPlace, adminMode = false, onExitAdminMap,
   isOffline = false, pendingSyncCount = 0, offlineSyncStatus = 'online', onSyncNow,
-  currentUserColor = '#B8A09F', groupColor = '#B8A09F'
+  currentUserColor = '#B8A09F', groupColor = '#B8A09F', toolsContainer = null
 }) {
   const containerRef = useRef(null);
   const shellRef = useRef(null);
@@ -890,6 +891,37 @@ export default function MapView({
   const historyDisplayDate = day => day
     ? new Date(day * 86400000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
+  // Aggregate visits by place once. Every visited, geocoded place contributes
+  // a visible heat point, even when it has only one recorded visit.
+  const heatmapFeatures = useMemo(() => {
+    const byPlace = new Map();
+    (visits || []).forEach(visit => {
+      if (!visit?.restaurant_id) return;
+      const key = String(visit.restaurant_id);
+      const current = byPlace.get(key) || { total: 0, users: new Set() };
+      current.total += Math.max(1, Number(visit.visit_count) || 1);
+      if (visit.user_id) current.users.add(String(visit.user_id));
+      byPlace.set(key, current);
+    });
+    const maximum = Math.max(1, ...Array.from(byPlace.values(), value => value.total));
+    return (restaurants || []).flatMap(place => {
+      const stats = byPlace.get(String(place.id));
+      const lat = Number(place.lat), lng = Number(place.lng);
+      if (!stats || place.lat == null || place.lng == null || !Number.isFinite(lat) ||
+        !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return [];
+      const rating = ratingAverageForPlace(place, ratings || []);
+      const ratingWeight = rating === null ? 0.12 : rating / 5;
+      const repeatWeight = Math.min(1, Math.log1p(stats.total) / Math.log1p(maximum));
+      const visitorWeight = Math.min(1, stats.users.size / Math.max(1, members.length));
+      const weight = Math.min(1, 0.56 + ratingWeight * 0.20 + repeatWeight * 0.16 + visitorWeight * 0.08);
+      return [{
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [lng, lat] },
+        properties: { weight }
+      }];
+    });
+  }, [restaurants, visits, ratings, members.length]);
+
   const randomCandidates = useMemo(() => {
     const friendId = members.find(member => member.user_id !== currentUserId)?.user_id;
     return (restaurants || []).filter(place => {
@@ -931,39 +963,38 @@ export default function MapView({
       if (map.getSource(sourceId)) map.removeSource(sourceId);
       return undefined;
     }
-    const visitTotals = (restaurants || []).map(place => visits.filter(visit => visit.restaurant_id === place.id)
-      .reduce((sum, visit) => sum + Math.max(1, Number(visit.visit_count) || 1), 0));
-    const maxVisitCount = Math.max(1, ...visitTotals);
-    const features = (restaurants || []).filter(place => Number.isFinite(Number(place.lat))
-      && Number.isFinite(Number(place.lng)) && visits.some(visit => visit.restaurant_id === place.id)).map(place => {
-      const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
-      const totalVisits = placeVisits.reduce((sum, visit) => sum + Math.max(1, Number(visit.visit_count) || 1), 0);
-      const uniqueVisitors = new Set(placeVisits.map(visit => visit.user_id)).size;
-      const rating = ratingAverageForPlace(place, ratings || []);
-      const ratingWeight = rating === null ? 0.12 : (rating / 5) * 0.5;
-      const frequencyWeight = Math.min(1, Math.log1p(totalVisits) / Math.log1p(maxVisitCount)) * 0.28;
-      const visitorsWeight = Math.min(1, uniqueVisitors / Math.max(1, members.length)) * 0.2;
-      return { type: 'Feature', geometry: { type: 'Point', coordinates: [Number(place.lng), Number(place.lat)] },
-        properties: { weight: Math.min(1, 0.02 + ratingWeight + frequencyWeight + visitorsWeight) } };
-    });
-    const data = { type: 'FeatureCollection', features };
+    const data = { type: 'FeatureCollection', features: heatmapFeatures };
     if (map.getSource(sourceId)) map.getSource(sourceId).setData(data);
     else map.addSource(sourceId, { type: 'geojson', data });
-    if (!map.getLayer(layerId)) map.addLayer({
-      id: layerId, type: 'heatmap', source: sourceId, maxzoom: 14,
-      paint: {
-        'heatmap-weight': ['get', 'weight'],
-        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 2, 0.65, 8, 1.25, 13, 1.8],
-        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 2, 15, 7, 28, 12, 42],
-        'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 2, 0.76, 12, 0.5, 14, 0],
-        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
-          0, 'rgba(0,0,0,0)', 0.18, 'rgba(105,139,170,0.24)',
-          0.38, 'rgba(137,169,177,0.48)', 0.62, 'rgba(184,160,159,0.68)',
-          0.82, 'rgba(240,189,98,0.82)', 1, 'rgba(230,93,80,0.92)']
-      }
-    }, map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id);
+    if (!map.getLayer(layerId)) {
+      const firstSymbolLayer = map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id;
+      map.addLayer({
+        id: layerId,
+        type: 'heatmap',
+        source: sourceId,
+        // The previous layer ended at zoom 14 and faded to zero there. Keep
+        // the visualization active throughout the normal map zoom range.
+        maxzoom: 20,
+        paint: {
+          'heatmap-weight': ['get', 'weight'],
+          'heatmap-intensity': ['interpolate', ['linear'], ['zoom'],
+            2, 1.35, 8, 1.85, 14, 2.45, 18, 2.85, 20, 3.0],
+          'heatmap-radius': ['interpolate', ['linear'], ['zoom'],
+            2, 28, 6, 40, 11, 56, 15, 70, 19, 82],
+          'heatmap-opacity': ['interpolate', ['linear'], ['zoom'],
+            2, 0.86, 10, 0.82, 16, 0.74, 20, 0.62],
+          'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
+            0, 'rgba(0,0,0,0)',
+            0.06, 'rgba(89,140,170,0.56)',
+            0.24, 'rgba(116,173,179,0.72)',
+            0.48, 'rgba(184,160,159,0.82)',
+            0.72, 'rgba(241,186,100,0.91)',
+            1, 'rgba(230,93,80,0.98)']
+        }
+      }, firstSymbolLayer);
+    }
     return undefined;
-  }, [mapReady, showHeatmap, restaurants, visits, ratings, members]);
+  }, [mapReady, showHeatmap, heatmapFeatures]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1207,68 +1238,79 @@ export default function MapView({
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'} ref={shellRef}>
     <div className="maplibre-host" ref={containerRef} />
     {!pickMode && !adminMode && mapReady && <>
-      <div className="map-feature-toolbar" aria-label="Инструменты карты">
-        <button type="button" className={"map-feature-button" + (showHeatmap ? " active" : "")}
-          onClick={() => setShowHeatmap(value => !value)} aria-pressed={showHeatmap} title="Тепловая карта посещений">
-          <Flame size={15}/><span>Тепловая карта</span>
-        </button>
-        <button type="button" className={"map-feature-button" + (showHistory ? " active" : "")}
-          onClick={() => { setShowHistory(value => !value); setShowRandomPicker(false); }}
-          aria-pressed={showHistory} title="История посещений">
-          <History size={15}/><span>История</span>
-        </button>
-        <button type="button" className={"map-feature-button" + (showRandomPicker ? " active" : "")}
-          onClick={() => { setShowRandomPicker(value => !value); setShowHistory(false); }}
-          aria-expanded={showRandomPicker} title="Случайный мак">
-          <Shuffle size={15}/><span>Случайный мак</span>
-        </button>
-      </div>
-      {showHeatmap && <div className="mzs-heatmap-legend" aria-live="polite">
-        <span>Меньше</span><i/><b>Больше</b>
-        <small>Учитываются оценки и число посещений</small>
-      </div>}
-      {showHistory && <div className="mzs-map-history-panel">
-        <div className="mzs-map-history-head">
-          <span><History size={13}/> История карты</span>
-          <button type="button" onClick={() => setShowHistory(false)} aria-label="Закрыть историю"><X size={14}/></button>
-        </div>
-        <div className="mzs-map-history-scopes">
-          <button type="button" className={historyScope === "mine" ? "active" : ""} onClick={() => { setHistoryScope("mine"); setHistoryValue(null); }}>Моя</button>
-          <button type="button" className={historyScope === "group" ? "active" : ""} onClick={() => { setHistoryScope("group"); setHistoryValue(null); }}>Группа</button>
-        </div>
-        {historyRecords.length ? <>
-          <div className="mzs-map-history-dates"><span>{historyDisplayDate(historyMin)}</span><b>{historyDisplayDate(activeHistoryDay)}</b><span>{historyDisplayDate(historyMax)}</span></div>
-          <input className="mzs-map-history-range" type="range" min={historyMin} max={Math.max(historyMin + 1, historyMax)}
-            step="1" value={activeHistoryDay} onChange={event => setHistoryValue(Number(event.target.value))}
-            aria-label="Перемотка истории посещений"/>
-          <small>{(() => { const count = new Set(historyRecords.filter(visit => Math.floor(Date.parse(visit.visited_on + "T12:00:00") / 86400000) <= activeHistoryDay).map(visit => visit.restaurant_id)).size; return count + ' ' + makWord(count) + ' на карте'; })()}</small>
-        </> : <p>Пока нет посещений с указанными датами.</p>}
-      </div>}
-      {showRandomPicker && <div className="mzs-map-random-panel">
-        <div className="mzs-map-history-head">
-          <span><Shuffle size={13}/> Случайный мак</span>
-          <button type="button" onClick={() => setShowRandomPicker(false)} aria-label="Закрыть выбор"><X size={14}/></button>
-        </div>
-        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "group-unvisited"} onChange={() => { setRandomMode("group-unvisited"); setRandomNotice(""); }}/>
-          <span><b>Никто в группе не посещал</b><small>Среди всех сохранённых в группе мест</small></span>
-        </label>
-        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "mine-visited"} onChange={() => { setRandomMode("mine-visited"); setRandomNotice(""); }}/>
-          <span><b>Я уже посещал</b><small>Из твоих посещённых маков</small></span>
-        </label>
-        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "both-visited"} onChange={() => { setRandomMode("both-visited"); setRandomNotice(""); }}/>
-          <span><b>Посещали оба</b><small>Места, где были ты и друг</small></span>
-        </label>
-        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "friend-unvisited"} onChange={() => { setRandomMode("friend-unvisited"); setRandomNotice(""); }}/>
-          <span><b>Друг ещё не посещал</b><small>Места без отметки второго участника</small></span>
-        </label>
-        <div className="mzs-map-random-footer">
-          <small>{randomCandidates.length} {placeWord(randomCandidates.length)}</small>
-          <button type="button" className="map-feature-button active" onClick={chooseRandomPlace} disabled={!randomCandidates.length}>
-            Выбрать <Shuffle size={14}/>
-          </button>
-        </div>
-        {randomNotice && <p>{randomNotice}</p>}
-      </div>}
+      {toolsContainer && createPortal(
+        <section className="mzs-map-tools-panel" aria-label="Инструменты карты">
+          <div className="mzs-map-tools-heading">
+            <div><b>Инструменты карты</b><small>Визуализация и навигация</small></div>
+            <span>МЗС</span>
+          </div>
+          <div className="map-feature-toolbar">
+            <button type="button" className={"map-feature-button" + (showHeatmap ? " active" : "")}
+              onClick={() => setShowHeatmap(value => !value)} aria-pressed={showHeatmap} title="Тепловая карта посещений">
+              <Flame size={16}/><span>Тепловая карта</span>
+            </button>
+            <button type="button" className={"map-feature-button" + (showHistory ? " active" : "")}
+              onClick={() => { setShowHistory(value => !value); setShowRandomPicker(false); }}
+              aria-pressed={showHistory} title="История посещений">
+              <History size={16}/><span>История</span>
+            </button>
+            <button type="button" className={"map-feature-button" + (showRandomPicker ? " active" : "")}
+              onClick={() => { setShowRandomPicker(value => !value); setShowHistory(false); }}
+              aria-expanded={showRandomPicker} title="Случайный мак">
+              <Shuffle size={16}/><span>Случайный мак</span>
+            </button>
+          </div>
+          {showHeatmap && <div className="mzs-heatmap-legend" aria-live="polite">
+            <span>Плотность посещений</span><i/>
+            <small>{heatmapFeatures.length
+              ? "Отмечено мест: " + heatmapFeatures.length + ". Учитываются оценки и повторы."
+              : "Пока нет посещённых мест с координатами для тепловой карты."}</small>
+          </div>}
+          {showHistory && <div className="mzs-map-history-panel">
+            <div className="mzs-map-history-head">
+              <span><History size={13}/> История карты</span>
+              <button type="button" onClick={() => setShowHistory(false)} aria-label="Закрыть историю"><X size={14}/></button>
+            </div>
+            <div className="mzs-map-history-scopes">
+              <button type="button" className={historyScope === "mine" ? "active" : ""} onClick={() => { setHistoryScope("mine"); setHistoryValue(null); }}>Моя</button>
+              <button type="button" className={historyScope === "group" ? "active" : ""} onClick={() => { setHistoryScope("group"); setHistoryValue(null); }}>Группа</button>
+            </div>
+            {historyRecords.length ? <>
+              <div className="mzs-map-history-dates"><span>{historyDisplayDate(historyMin)}</span><b>{historyDisplayDate(activeHistoryDay)}</b><span>{historyDisplayDate(historyMax)}</span></div>
+              <input className="mzs-map-history-range" type="range" min={historyMin} max={Math.max(historyMin + 1, historyMax)}
+                step="1" value={activeHistoryDay} onChange={event => setHistoryValue(Number(event.target.value))}
+                aria-label="Перемотка истории посещений"/>
+              <small>{(() => { const count = new Set(historyRecords.filter(visit => Math.floor(Date.parse(visit.visited_on + "T12:00:00") / 86400000) <= activeHistoryDay).map(visit => visit.restaurant_id)).size; return count + ' ' + makWord(count) + ' на карте'; })()}</small>
+            </> : <p>Пока нет посещений с указанными датами.</p>}
+          </div>}
+          {showRandomPicker && <div className="mzs-map-random-panel">
+            <div className="mzs-map-history-head">
+              <span><Shuffle size={13}/> Случайный мак</span>
+              <button type="button" onClick={() => setShowRandomPicker(false)} aria-label="Закрыть выбор"><X size={14}/></button>
+            </div>
+            <label><input type="radio" name="mzs-random-mode" checked={randomMode === "group-unvisited"} onChange={() => { setRandomMode("group-unvisited"); setRandomNotice(""); }}/>
+              <span><b>Никто в группе не посещал</b><small>Среди всех сохранённых в группе мест</small></span>
+            </label>
+            <label><input type="radio" name="mzs-random-mode" checked={randomMode === "mine-visited"} onChange={() => { setRandomMode("mine-visited"); setRandomNotice(""); }}/>
+              <span><b>Я уже посещал</b><small>Из твоих посещённых маков</small></span>
+            </label>
+            <label><input type="radio" name="mzs-random-mode" checked={randomMode === "both-visited"} onChange={() => { setRandomMode("both-visited"); setRandomNotice(""); }}/>
+              <span><b>Посещали оба</b><small>Места, где были ты и друг</small></span>
+            </label>
+            <label><input type="radio" name="mzs-random-mode" checked={randomMode === "friend-unvisited"} onChange={() => { setRandomMode("friend-unvisited"); setRandomNotice(""); }}/>
+              <span><b>Друг ещё не посещал</b><small>Места без отметки второго участника</small></span>
+            </label>
+            <div className="mzs-map-random-footer">
+              <small>{randomCandidates.length} {placeWord(randomCandidates.length)}</small>
+              <button type="button" className="map-feature-button active" onClick={chooseRandomPlace} disabled={!randomCandidates.length}>
+                Выбрать <Shuffle size={14}/>
+              </button>
+            </div>
+            {randomNotice && <p>{randomNotice}</p>}
+          </div>}
+        </section>,
+        toolsContainer
+      )}
       {(isOffline || pendingSyncCount > 0 || offlineSyncStatus === "syncing") && <div className="mzs-map-offline-status" role="status">
         <span className="mzs-map-offline-dot"/>
         {offlineSyncStatus === "syncing" ? "Синхронизация…" : pendingSyncCount ? "Ожидают отправки: " + pendingSyncCount : "Офлайн · сохранённая карта"}
