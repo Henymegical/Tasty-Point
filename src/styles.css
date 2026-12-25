@@ -10685,24 +10685,35 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 .redesigned-app .unvisit-place-toggle input:disabled { opacity:.5; cursor:wait; }
 .redesigned-app .unvisit-place-confirm {
+  box-sizing:border-box;
   width:100%;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
+  max-width:100%;
+  min-width:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
   padding:11px 12px;
   border:1px solid rgba(230,135,121,.20);
   border-radius:11px;
   background:linear-gradient(145deg,rgba(230,93,80,.075),rgba(255,255,255,.025));
 }
-.redesigned-app .unvisit-place-confirm > div:first-child { min-width:0; display:grid; gap:4px; }
+.redesigned-app .unvisit-place-confirm > div:first-child { min-width:0; width:100%; display:grid; gap:4px; overflow-wrap:anywhere; }
 .redesigned-app .unvisit-place-confirm b { color:#f0e5e3; font-size:12px; font-weight:750; }
 .redesigned-app .unvisit-place-confirm small { color:#aeb8c6; font-size:11px; line-height:1.45; }
-.redesigned-app .unvisit-place-confirm-actions { display:flex; flex:0 0 auto; align-items:center; gap:7px; }
-.redesigned-app .unvisit-place-confirm-actions .button { min-height:32px; padding:0 11px; font-size:11px; }
+.redesigned-app .unvisit-place-confirm-actions {
+  display:flex; width:100%; min-width:0; justify-content:flex-end;
+  flex-wrap:wrap; align-items:center; gap:7px;
+}
+.redesigned-app .unvisit-place-confirm-actions .button {
+  box-sizing:border-box; min-width:0; min-height:32px; padding:0 11px;
+  font-size:11px; white-space:nowrap; flex:0 1 auto;
+}
+.redesigned-app .impression-editor-unvisit,
+.redesigned-app .impression-editor-unvisit .unvisit-place-confirm { min-width:0; max-width:100%; }
 @media (max-width:420px) {
-  .redesigned-app .unvisit-place-confirm { align-items:flex-start; flex-direction:column; }
+  .redesigned-app .unvisit-place-confirm { align-items:stretch; }
   .redesigned-app .unvisit-place-confirm-actions { width:100%; justify-content:flex-end; }
+  .redesigned-app .unvisit-place-confirm-actions .button { flex:1 1 0; }
 }
 
 /* Personal statistics now replace the aggregate view inside the same modal. */
