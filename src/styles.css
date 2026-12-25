@@ -10126,3 +10126,179 @@ body { color-scheme: dark; background: #0b0d12; }
   flex-basis:21px;
   font-size:11px;
 }
+
+
+/* v59 — map tools live in the sidebar; use a clear, compact glass control surface. */
+.redesigned-app .sidebar .map-tools-slot {
+  flex: 0 0 auto;
+  min-width: 0;
+  margin: 0 0 12px;
+}
+.redesigned-app .sidebar .mzs-map-tools-panel {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid rgba(218,228,242,.12);
+  border-radius: 13px;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(184,160,159,.10), transparent 68%),
+    linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 7px 20px rgba(0,0,0,.12);
+}
+.redesigned-app .mzs-map-tools-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.redesigned-app .mzs-map-tools-heading > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.redesigned-app .mzs-map-tools-heading b {
+  color: #e8ebf0;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .01em;
+}
+.redesigned-app .mzs-map-tools-heading small {
+  color: #8994a4;
+  font-size: 8px;
+  line-height: 1.3;
+}
+.redesigned-app .mzs-map-tools-heading > span {
+  flex: 0 0 auto;
+  padding: 4px 6px;
+  border: 1px solid rgba(184,160,159,.17);
+  border-radius: 6px;
+  color: #cbb4b1;
+  background: rgba(184,160,159,.07);
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+.redesigned-app .sidebar .map-feature-toolbar {
+  position: static !important;
+  inset: auto !important;
+  z-index: auto !important;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: stretch;
+  gap: 5px;
+  width: auto !important;
+  min-height: 0 !important;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.redesigned-app .sidebar .map-feature-button {
+  min-width: 0;
+  min-height: 55px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 3px;
+  border: 1px solid rgba(218,228,242,.10);
+  border-radius: 9px;
+  color: #a7b0be;
+  background: rgba(255,255,255,.027);
+  font: 650 8px/1.2 Inter,system-ui,sans-serif;
+  white-space: normal;
+  text-align: center;
+}
+.redesigned-app .sidebar .map-feature-button svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: #aeb8c7;
+}
+.redesigned-app .sidebar .map-feature-button:hover {
+  border-color: rgba(218,228,242,.19);
+  color: #f5f2ee;
+  background: rgba(255,255,255,.06);
+}
+.redesigned-app .sidebar .map-feature-button.active {
+  border-color: rgba(184,160,159,.34);
+  color: #f1ddda;
+  background: linear-gradient(145deg, rgba(184,160,159,.20), rgba(184,160,159,.075));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 3px 12px rgba(0,0,0,.12);
+}
+.redesigned-app .sidebar .map-feature-button.active svg { color: #e1bfbb; }
+.redesigned-app .sidebar .mzs-heatmap-legend {
+  position: static !important;
+  inset: auto !important;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  width: auto;
+  padding: 8px 9px;
+  border: 1px solid rgba(218,228,242,.09);
+  border-radius: 8px;
+  color: #aeb8c7;
+  background: rgba(8,12,19,.32);
+  box-shadow: none;
+  font-size: 8px;
+}
+.redesigned-app .sidebar .mzs-heatmap-legend > span { color: #cbd2dc; font-size: 8px; }
+.redesigned-app .sidebar .mzs-heatmap-legend i {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(90deg,rgba(105,139,170,.65),#89a9b1,#b8a09f,#f0bd62,#e65d50);
+}
+.redesigned-app .sidebar .mzs-heatmap-legend small {
+  grid-column: auto;
+  color: #8994a4;
+  font-size: 8px;
+  line-height: 1.4;
+}
+.redesigned-app .sidebar .mzs-map-history-panel,
+.redesigned-app .sidebar .mzs-map-random-panel {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  width: auto !important;
+  max-width: none;
+  max-height: 230px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 9px;
+  border: 1px solid rgba(218,228,242,.10);
+  border-radius: 9px;
+  background: rgba(8,12,19,.34);
+  color: #e8ebf0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.redesigned-app .sidebar .mzs-map-history-head { font-size: 9px; }
+.redesigned-app .sidebar .mzs-map-history-head > button {
+  width: 23px;
+  height: 23px;
+}
+.redesigned-app .sidebar .mzs-map-history-scopes { margin: 8px 0 7px; }
+.redesigned-app .sidebar .mzs-map-history-dates { font-size: 8px; }
+.redesigned-app .sidebar .mzs-map-history-dates b { font-size: 9px; }
+.redesigned-app .sidebar .mzs-map-history-range { accent-color: #c49b97; }
+.redesigned-app .sidebar .mzs-map-history-panel > small,
+.redesigned-app .sidebar .mzs-map-random-footer > small { font-size: 8px; }
+.redesigned-app .sidebar .mzs-map-random-panel > label { gap: 8px; margin-top: 8px; }
+.redesigned-app .sidebar .mzs-map-random-panel > label b { font-size: 8px; }
+.redesigned-app .sidebar .mzs-map-random-panel > label small { font-size: 7px; }
+.redesigned-app .sidebar .mzs-map-random-footer { margin-top: 9px; padding-top: 8px; }
+@media (max-width:760px) {
+  .redesigned-app .sidebar .map-tools-slot { margin-bottom: 8px; }
+  .redesigned-app .sidebar .mzs-map-tools-panel { gap: 7px; padding: 9px; }
+  .redesigned-app .sidebar .map-feature-button { min-height: 50px; font-size: 8px; }
+  .redesigned-app .sidebar .mzs-map-history-panel,
+  .redesigned-app .sidebar .mzs-map-random-panel { max-height: 190px; }
+}

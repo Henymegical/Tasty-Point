@@ -2533,6 +2533,7 @@ function App() {
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [sidebarHoverOpen, setSidebarHoverOpen] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(true);
+  const [mapToolsSlot, setMapToolsSlot] = useState(null);
   const [isMobileLayout, setIsMobileLayout] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches);
   const [avatarSchemaReady, setAvatarSchemaReady] = useState(true);
   const [coverSchemaReady, setCoverSchemaReady] = useState(true);
@@ -5356,6 +5357,7 @@ useEffect(() => {
             <span className="pair-person-avatar waiting">+</span><span><b>Пригласить друга</b><small>В группе пока только ты</small></span><ChevronRight size={16} />
           </button>}
         </div>
+        <div className="map-tools-slot" ref={setMapToolsSlot} />
         <div className="map-filter-row">
           <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Все</button>
           <button className={filter === 'mine' ? 'active mine-filter' : ''} onClick={() => setFilter(filter === 'mine' ? 'all' : 'mine')}><i className="filter-dot mine" style={{ backgroundColor: currentUserColor }} />Мои</button>
@@ -5401,7 +5403,7 @@ useEffect(() => {
             pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)}
             isOffline={!isOnline} pendingSyncCount={pendingSyncCount} offlineSyncStatus={offlineSyncStatus}
             onSyncNow={handleSyncNow}
-            currentUserColor={currentUserColor} groupColor={collectionColor} />
+            currentUserColor={currentUserColor} groupColor={collectionColor} toolsContainer={mapToolsSlot} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
