@@ -29,7 +29,7 @@ const today = () => {
 // This only controls visibility of the admin entry; every API still enforces the server-side allowlist.
 const ADMIN_PANEL_UI_USER_IDS = new Set(['c0ee6761-5087-463f-a737-f99075a181e1']);
 // Public release stays in the 0.1 line; the last digit tracks small maintenance updates.
-const APP_DISPLAY_VERSION = '0.1.1';
+const APP_DISPLAY_VERSION = '0.1.2';
 
 function base64UrlToUint8Array(value) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -6733,7 +6733,7 @@ useEffect(() => {
             isOffline={!isOnline} pendingSyncCount={pendingSyncCount} offlineSyncStatus={offlineSyncStatus}
             onSyncNow={handleSyncNow}
             currentUserColor={currentUserColor} groupColor={collectionColor} toolsContainer={mapToolsSlot} activeFilter={filter}
-            onHistoryVisiblePlacesChange={handleHistoryVisiblePlacesChange} />
+            onHistoryVisiblePlacesChange={handleHistoryVisiblePlacesChange} winterThemeEnabled={holidayThemeEnabled} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}

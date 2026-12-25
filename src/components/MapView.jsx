@@ -306,7 +306,7 @@ export default function MapView({
   pickMode, onPick, onAddPlace, adminMode = false, onExitAdminMap,
   isOffline = false, pendingSyncCount = 0, offlineSyncStatus = 'online', onSyncNow,
   currentUserColor = '#B8A09F', groupColor = '#B8A09F', toolsContainer = null, activeFilter = 'all',
-  onHistoryVisiblePlacesChange = null
+  onHistoryVisiblePlacesChange = null, winterThemeEnabled = false
 }) {
   const containerRef = useRef(null);
   const shellRef = useRef(null);
@@ -1298,6 +1298,7 @@ export default function MapView({
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'} ref={shellRef}>
     <div className="maplibre-host" ref={containerRef} />
+    {winterThemeEnabled && !adminMode && <div className="winter-snowfall" aria-hidden="true" />}
     {!pickMode && !adminMode && mapReady && <>
       {!pickMode && !adminMode && mapReady && toolsContainer && createPortal(
         <div className="mzs-map-tools-inline" aria-label="Инструменты карты">
