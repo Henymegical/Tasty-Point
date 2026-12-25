@@ -2449,7 +2449,7 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
   );
 }
 
-function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,visits,ratings}) {
+function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,visits,ratings,favorites=[],members=[]}) {
   const visitedCount=new Set(visits.map(row=>row.restaurant_id).filter(Boolean)).size;
   const totalVisitCount=visits.reduce((sum,row)=>sum+getVisitCount(row),0);
   const ratedCount=new Set(ratings.map(row=>row.restaurant_id).filter(Boolean)).size;
@@ -2504,6 +2504,8 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
       </div>
     </div>
     <TasteHeatmap ratings={ratings} title="Карта вкусов группы" comparisonLabel=""/>
+    <StatsFavoritePlaces favorites={favorites} restaurants={restaurants} members={members}
+      title={showingAll ? 'Избранное во всех группах' : 'Избранное участников'}/>
     <div className="stats-aggregate-card stats-aggregate-top-places">
       <div className="stats-aggregate-card-head"><b>Лучшие по общей оценке</b><small>Среднее из оценок участников</small></div>
       {topPlaces.length?topPlaces.map((item,index)=><div className="stats-top-place-row" key={item.place.id}>
@@ -2514,7 +2516,7 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
   </section>;
 }
 
-function StatsParticipants({members,visits,ratings,currentUserId,showingAll,onSelect}) {
+function StatsParticipants({members,visits,ratings,favorites=[],currentUserId,showingAll,onSelect}) {
   return <section className="stats-participants">
     <div className="stats-participants-heading">
       <div><h3>{showingAll?'Участники всех групп':'Участники группы'}</h3>
@@ -2525,6 +2527,7 @@ function StatsParticipants({members,visits,ratings,currentUserId,showingAll,onSe
       {members.map(member=>{
         const ownVisits=visits.filter(row=>row.user_id===member.user_id);
         const ownRatings=ratings.filter(row=>row.user_id===member.user_id);
+        const favoriteCount=new Set(favorites.filter(row=>row.user_id===member.user_id).map(row=>row.restaurant_id).filter(Boolean)).size;
         const visitCount=new Set(ownVisits.map(row=>row.restaurant_id).filter(Boolean)).size;
         const average=getGroupRatingSummary(ownRatings).average;
         const groupCount=Array.isArray(member.groupIds)?member.groupIds.length:1;
@@ -2532,7 +2535,7 @@ function StatsParticipants({members,visits,ratings,currentUserId,showingAll,onSe
         return <button type="button" className="stats-participant-card" key={member.user_id} onClick={()=>onSelect(member.user_id)}>
           <span className="stats-participant-avatar"><ProfileAvatar member={member} className="stats-avatar-image" role={isMe?'mine':'friend'} fallback="?"/></span>
           <span className="stats-participant-info"><b>{isMe?'Ты':(member.display_name||'Участник')}</b>
-            <small><AnimatedNumber value={visitCount}/> посещено · <AnimatedNumber value={ownRatings.length}/> оценок</small>
+            <small><AnimatedNumber value={visitCount}/> посещено · <AnimatedNumber value={ownRatings.length}/> оценок · <AnimatedNumber value={favoriteCount}/> в избранном</small>
             {showingAll&&<em>{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</em>}</span>
           <strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}<small>/5</small></strong><ChevronRight size={15}/>
         </button>;
