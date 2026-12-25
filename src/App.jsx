@@ -2593,6 +2593,7 @@ function App() {
   const [needsGroup, setNeedsGroup] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+  const [historyVisiblePlaceIds, setHistoryVisiblePlaceIds] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
 
   const [showAdd, setShowAdd] = useState(false);
@@ -2614,6 +2615,9 @@ function App() {
 
   const selectPlace = useCallback(id => {
     setSelectedId(id);
+  }, []);
+  const handleHistoryVisiblePlacesChange = useCallback(ids => {
+    setHistoryVisiblePlaceIds(ids ? new Set(ids) : null);
   }, []);
 
   const closeSelectedPlace = useCallback(() => {
@@ -5233,6 +5237,11 @@ function App() {
       return (b.created_at || '').localeCompare(a.created_at || '');
     });
   }, [restaurants, visits, ratings, members, search, filter, ratingFilter, activeUser?.id]);
+
+  const historyFilteredRestaurants = useMemo(() => historyVisiblePlaceIds
+    ? filteredRestaurants.filter(place => historyVisiblePlaceIds.has(place.id))
+    : filteredRestaurants,
+  [filteredRestaurants, historyVisiblePlaceIds]);
   const selectedPlace = restaurants.find(place => place.id === selectedId) || null;
 
 useEffect(() => {
@@ -5444,30 +5453,31 @@ useEffect(() => {
 
         <div className="search-box"><Search size={16} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Поиск по адресу…" /><button type="button" onClick={() => setSearch('')} aria-label="Очистить поиск" style={{display: search ? 'grid' : 'none'}}>×</button></div>
 
-        <div className="list-label"><span>РЕСТОРАНЫ</span><span>{filteredRestaurants.length}</span></div>
+        <div className="list-label"><span>РЕСТОРАНЫ</span><span>{historyFilteredRestaurants.length}</span></div>
         <div className="restaurant-list">
-          {filteredRestaurants.length ? filteredRestaurants.map(place =>
+          {historyFilteredRestaurants.length ? historyFilteredRestaurants.map(place =>
             <RestaurantRow key={place.id} place={place} visits={visits} ratings={ratings}
               currentUserId={activeUser?.id} friendUserId={friendMember?.user_id} ratingMode={filter === 'unvisited' ? 'all' : filter} active={place.id === selectedId}
               onClick={() => { selectPlace(place.id); setShowMobilePlaces(false); }} />
           ) : <div className="empty-list">
             <div className="empty-list-icon"><MapPin size={20} /></div>
-            <b>{restaurants.length ? 'Ничего не найдено' : 'Здесь пока пусто'}</b>
-            <p>{restaurants.length ? 'Попробуй другой фильтр или адрес.' : 'Добавь первый ресторан — и он появится на общей карте.'}</p>
+            <b>{historyVisiblePlaceIds ? 'На эту дату пока нет маков' : restaurants.length ? 'Ничего не найдено' : 'Здесь пока пусто'}</b>
+            <p>{historyVisiblePlaceIds ? 'Перемотай историю вперёд, чтобы увидеть следующие посещения.' : restaurants.length ? 'Попробуй другой фильтр или адрес.' : 'Добавь первый ресторан — и он появится на общей карте.'}</p>
             {!restaurants.length && <button className="button primary compact" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={14} /> Добавить мак</button>}
           </div>}
         </div>
       </aside>
       <section className="workspace">
         <div className={cx('map-view', selectedPlace && !pickMode && 'has-selected-place')} style={{ '--detail-ui-height': `${detailPanelHeight}px` }}>
-          {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{restaurants.length}</span></button>}
+          {!pickMode && <button className="mobile-list-toggle" onClick={() => setShowMobilePlaces(true)}><Layers3 size={15}/> Маки <span>{historyFilteredRestaurants.length}</span></button>}
           <MapView restaurants={restaurants} visibleRestaurants={filteredRestaurants} visits={visits} ratings={ratings}
             members={members} favorites={placeFavorites}
             currentUserId={activeUser?.id} collectionId={collection?.id} selectedId={selectedId} onSelect={selectPlace}
             pickMode={pickMode} onPick={onMapPick} onAddPlace={() => startMapPick(EMPTY_PLACE, false)}
             isOffline={!isOnline} pendingSyncCount={pendingSyncCount} offlineSyncStatus={offlineSyncStatus}
             onSyncNow={handleSyncNow}
-            currentUserColor={currentUserColor} groupColor={collectionColor} toolsContainer={mapToolsSlot} activeFilter={filter} />
+            currentUserColor={currentUserColor} groupColor={collectionColor} toolsContainer={mapToolsSlot} activeFilter={filter}
+            onHistoryVisiblePlacesChange={handleHistoryVisiblePlacesChange} />
           {!pickMode && <div className="map-floating-actions">
             <button className="button primary" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={16} /><span>Добавить мак</span></button>
           </div>}
