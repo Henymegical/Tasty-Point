@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "mzs-map",
+  "main": "./worker/index.js",
+  "compatibility_date": "2026-12-25",
+  "workers_dev": true,
+  "vars": {
+    "API_ORIGIN": "https://tasty-point-stroch-corp.vercel.app"
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  }
+}
