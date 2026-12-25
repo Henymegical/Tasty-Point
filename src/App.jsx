@@ -4924,7 +4924,7 @@ function App() {
         });
       notify(requestedLocationChange
         ? 'Название обновлено. Общий адрес и положение точки не менялись.'
-        : offlineSyncStatus === 'pending' || !isOnline
+        : !isOnline
           ? 'Название изменено офлайн · синхронизируем при подключении'
           : 'Название мака обновлено');
       return true;
