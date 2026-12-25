@@ -15434,3 +15434,26 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     rotate: 0deg !important;
   }
 }
+
+/* Small final color and attachment corrections: no yellow hardware remains in the ornament details. */
+.redesigned-app.holiday-theme .nav-rail::before {
+  background: linear-gradient(180deg, transparent, rgba(218,151,163,.34) 14%, rgba(176,211,238,.26) 52%, rgba(218,151,163,.30) 86%, transparent) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-section-divider {
+  background: linear-gradient(90deg, transparent, rgba(218,151,163,.32), transparent) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-unread {
+  border-color: rgba(238,184,192,.78) !important;
+  box-shadow: 0 0 9px rgba(219,113,125,.22) !important;
+}
+.redesigned-app.holiday-theme .pair-panel::before {
+  background: linear-gradient(90deg, transparent, rgba(226,159,170,.38), rgba(196,224,246,.28), transparent) !important;
+}
+.redesigned-app.holiday-theme .topbar-account::before {
+  top: -9px;
+  width: 14px;
+  height: 14px;
+  background:
+    linear-gradient(90deg, transparent 6px, rgba(222,151,163,.98) 6px 7px, transparent 7px) center top / 14px 7px no-repeat,
+    linear-gradient(180deg, #f4d9de 0%, #d28a98 48%, #965365 100%) center bottom / 13px 7px no-repeat;
+}
