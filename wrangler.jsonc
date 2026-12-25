@@ -1,19 +1,43 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "mzs-map",
+  "name": "mzs",
   "main": "./worker/index.js",
   "compatibility_date": "2026-12-25",
   "workers_dev": true,
+  "durable_objects": {
+    "bindings": [
+      { "name": "REVERSE_COORDINATOR", "class_name": "ReverseGeocodeCoordinator" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["ReverseGeocodeCoordinator"] }
+  ],
+  "triggers": {
+    "crons": ["37 8 * * *"]
+  },
   "vars": {
-    "API_ORIGIN": "https://tasty-point-stroch-corp.vercel.app",
-    "VAPID_PUBLIC_KEY": "BO--72Fl87o0tQfePfnGSQiFdBX3I0fhR482Y1b9hFTQyRgBMNXcDCtZUPjHzAK_nnSk2Oqi9puLQL0sbUMAyWY"
+    "SUPABASE_URL": "https://oltqzzyftmehzwgqkeav.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_N6WabVYz5BIDtSeTuJ57qA_AxAdrkgw",
+    "VAPID_PUBLIC_KEY": "BN2s-dbRztK5ZsDo-_IrYu7FiIsdyUQfs58PuLeuoO4RHc3O3y4Xg8sq7ZPwWEjkwhONNVsAHFtB-kQoU_Pcq3c",
+    "VAPID_SUBJECT": "https://mzs.strochcorp.workers.dev/"
+  },
+  "previews": {
+    "vars": {
+      "SUPABASE_URL": "https://oltqzzyftmehzwgqkeav.supabase.co",
+      "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_N6WabVYz5BIDtSeTuJ57qA_AxAdrkgw",
+      "VAPID_PUBLIC_KEY": "BN2s-dbRztK5ZsDo-_IrYu7FiIsdyUQfs58PuLeuoO4RHc3O3y4Xg8sq7ZPwWEjkwhONNVsAHFtB-kQoU_Pcq3c",
+      "VAPID_SUBJECT": "https://mzs.strochcorp.workers.dev/"
+    },
+    "durable_objects": {
+      "bindings": [
+        { "name": "REVERSE_COORDINATOR", "class_name": "ReverseGeocodeCoordinator" }
+      ]
+    }
   },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": [
-      "/api/*"
-    ]
+    "run_worker_first": ["/api/*"]
   }
 }

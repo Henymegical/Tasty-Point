@@ -31,6 +31,46 @@ function base64UrlToUint8Array(value) {
   return Uint8Array.from(raw, character => character.charCodeAt(0));
 }
 
+function hasDifferentApplicationServerKey(subscription, expectedKey) {
+  const currentKey = subscription?.options?.applicationServerKey;
+  // Some browsers do not expose the key. In that case, keep the existing
+  // subscription rather than unexpectedly removing a working one.
+  if (!currentKey) return false;
+  const currentBytes = new Uint8Array(currentKey);
+  return currentBytes.length !== expectedKey.length ||
+    currentBytes.some((byte, index) => byte !== expectedKey[index]);
+}
+
+async function ensurePushSubscription(registration, publicKey) {
+  const applicationServerKey = base64UrlToUint8Array(publicKey);
+  const storageKey = 'mzs-push-public-key-v1';
+  let knownPublicKey = '';
+  try { knownPublicKey = localStorage.getItem(storageKey) || ''; } catch {}
+  let subscription = await registration.pushManager.getSubscription();
+  const browserKeyIsUnavailable = Boolean(subscription && !subscription.options?.applicationServerKey);
+  const storedKeyChanged = Boolean(knownPublicKey && knownPublicKey !== publicKey);
+  const browserKeyChanged = Boolean(subscription && hasDifferentApplicationServerKey(subscription, applicationServerKey));
+
+  let previousEndpoint = '';
+  if (subscription && (storedKeyChanged || browserKeyChanged || (!knownPublicKey && browserKeyIsUnavailable))) {
+    previousEndpoint = subscription.endpoint || '';
+    const removed = await subscription.unsubscribe();
+    if (!removed && await registration.pushManager.getSubscription()) {
+      throw new Error('Не удалось обновить старую push-подписку. Попробуй отключить и снова включить уведомления.');
+    }
+    subscription = null;
+  }
+
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey
+    });
+  }
+  try { localStorage.setItem(storageKey, publicKey); } catch {}
+  return { subscription, previousEndpoint };
+}
+
 function readableError(value) {
   if (typeof value === 'string') return value.trim();
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
@@ -2964,7 +3004,7 @@ function App() {
     } catch { notify('Не удалось включить полноэкранный режим карты'); }
   }, [notify]);
 
-  const persistPushSubscription = useCallback(async (subscription, preferences = notificationPreferences) => {
+  const persistPushSubscription = useCallback(async (subscription, preferences = notificationPreferences, previousEndpoint = '') => {
     let sessionData;
     try {
       const result = await supabase.auth.getSession();
@@ -2985,6 +3025,7 @@ function App() {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
         body: JSON.stringify({
           subscription: subscription.toJSON(),
+          previousEndpoint,
           active: document.visibilityState === 'visible' && document.hasFocus(),
           preferences: {
             messagesEnabled: Boolean(preferences.messages),
@@ -3173,15 +3214,9 @@ function App() {
       }
 
       step = 'создание push-подписки в браузере';
-      let subscription;
+      let subscriptionResult;
       try {
-        subscription = await registration.pushManager.getSubscription();
-        if (!subscription) {
-          subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: base64UrlToUint8Array(keyPayload.publicKey)
-          });
-        }
+        subscriptionResult = await ensurePushSubscription(registration, keyPayload.publicKey);
       } catch (error) {
         console.error('[МЗС push] Браузер не создал push-подписку', {
           origin: window.location.origin, name: error?.name, message: error?.message
@@ -3199,7 +3234,7 @@ function App() {
       }
 
       step = 'сохранение push-подписки на сервере МЗС';
-      await persistPushSubscription(subscription, notificationPreferences);
+      await persistPushSubscription(subscriptionResult.subscription, notificationPreferences, subscriptionResult.previousEndpoint);
       setNotificationPushReady(true);
       notify('Push-уведомления подключены на этом устройстве');
     } catch (error) {
@@ -3220,11 +3255,18 @@ function App() {
     let alive = true;
     (async () => {
       const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.getSubscription();
-      if (!subscription) return;
-      await persistPushSubscription(subscription, notificationPreferences);
+      const keyResponse = await fetch('/api/push/public-key', { cache: 'no-store' });
+      const keyPayload = await keyResponse.json().catch(() => ({}));
+      if (!keyResponse.ok || !keyPayload.publicKey) {
+        throw new Error(keyPayload.error || 'Не удалось получить публичный ключ Web Push.');
+      }
+      const subscriptionResult = await ensurePushSubscription(registration, keyPayload.publicKey);
+      await persistPushSubscription(subscriptionResult.subscription, notificationPreferences, subscriptionResult.previousEndpoint);
       if (alive) setNotificationPushReady(true);
-    })().catch(() => { if (alive) setNotificationPushReady(false); });
+    })().catch(error => {
+      console.error('[МЗС push] Не удалось синхронизировать подписку с текущим VAPID-ключом:', error);
+      if (alive) setNotificationPushReady(false);
+    });
     return () => { alive = false; };
   }, [notificationPermission, isDemo, currentUser?.id, persistPushSubscription, notificationPreferences]);
 
