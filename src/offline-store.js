@@ -64,13 +64,15 @@ async function withStore(storeName, mode, action) {
   const database = await openDatabase();
   const transaction = database.transaction(storeName, mode);
   const store = transaction.objectStore(storeName);
-  let result;
+  const done = transactionDone(transaction);
   try {
-    result = await action(store, transaction);
-    await transactionDone(transaction);
+    const result = await action(store, transaction);
+    await done;
     return result;
-  } finally {
-    // Keep the connection reusable; version changes close it explicitly.
+  } catch (error) {
+    try { transaction.abort(); } catch {}
+    await done.catch(() => {});
+    throw error;
   }
 }
 
