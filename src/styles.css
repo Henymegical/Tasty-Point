@@ -14036,37 +14036,37 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   background:rgba(160,174,195,.38);
 }
 
-/* Loading screen uses the supplied MЗС wordmark artwork instead of the small app tile. */
-.redesigned-app.loading-screen {
-  gap:19px !important;
-}
+/* Use the supplied MЗС wordmark as a compact loading mark; keep both original loading labels. */
 .redesigned-app.loading-screen .loading-wordmark {
   display:block;
-  width:112px;
-  height:112px;
-  flex:0 0 112px;
+  width:40px;
+  height:40px;
+  flex:0 0 40px;
   object-fit:cover;
-  border:1px solid rgba(226,233,243,.12);
-  border-radius:23px;
-  box-shadow:0 15px 44px rgba(0,0,0,.26),0 1px 0 rgba(255,255,255,.04) inset;
+  border:0;
+  border-radius:8px;
+  box-shadow:none;
   user-select:none;
   -webkit-user-drag:none;
 }
 .redesigned-app.loading-screen .loading-copy {
   margin:0;
-  gap:0;
+  gap:7px;
+}
+.redesigned-app.loading-screen .loading-copy > b {
+  color:#e7ebf1;
+  font-family:'Onest',sans-serif;
+  font-size:9px;
+  font-weight:750;
+  line-height:1.4;
+  letter-spacing:.19em;
 }
 .redesigned-app.loading-screen .loading-copy > span {
-  color:#929cab;
-  font-size:8px;
-  font-weight:700;
-  letter-spacing:.2em;
-}
-@media (max-width:520px) {
-  .redesigned-app.loading-screen .loading-wordmark {
-    width:104px;
-    height:104px;
-    flex-basis:104px;
-  }
+  color:#778292;
+  font-family:'Onest',sans-serif;
+  font-size:7px;
+  font-weight:650;
+  line-height:1.4;
+  letter-spacing:.22em;
 }
 
