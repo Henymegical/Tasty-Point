@@ -64,7 +64,7 @@ function ratingAverageForPlace(place, ratings) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
-function makePlaceMarker(place, status, active, onSelect, members, visits, ratings, favorites, currentUserId, previewPopupRef) {
+function makePlaceMarker(map, place, status, active, onSelect, members, visits, ratings, favorites, currentUserId, previewPopupRef) {
   // MapLibre controls the outer node's absolute positioning and transform.
   // Keep the visible pin as a child so app CSS cannot override MapLibre's marker root.
   const markerRoot = document.createElement('div');
@@ -972,7 +972,7 @@ export default function MapView({
       });
       individual.forEach(place => {
         const status = statusForPlace(place, visits, currentUserId, adminMode);
-        addMarker(makePlaceMarker(place, status, selectedId === place.id,
+        addMarker(makePlaceMarker(map, place, status, selectedId === place.id,
           id => onSelectRef.current(id), members, visits, ratings || [], favorites || [], currentUserId, previewPopupRef));
       });
     } else {
