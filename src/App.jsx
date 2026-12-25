@@ -6588,7 +6588,7 @@ useEffect(() => {
       <span>ЗАГРУЗКА КАРТЫ</span>
     </div>
     <div className="loading-progress" aria-label="Загрузка"><i/></div>
-    <div className="loading-version" aria-label="Версия 0.1.1">0.1.1</div>
+    <div className="loading-version" aria-label={`Версия ${APP_DISPLAY_VERSION}`}>{APP_DISPLAY_VERSION}</div>
   </div>;
   if (passwordRecoveryRoute) return <PasswordRecoveryScreen hasSession={Boolean(session?.user)} />;
   if (isSupabaseConfigured && !session?.user && !isDemo) return <AuthScreen />;
