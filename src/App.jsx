@@ -1256,10 +1256,10 @@ function PlaceDetails({
           <input autoFocus maxLength={40} value={nameDraft} onChange={event => setNameDraft(event.target.value)} placeholder="Название этого мака" />
         </label>
         <label>Город и адрес
-          <input maxLength={240} value={locationDraft} onChange={event => setLocationDraft(event.target.value)}
+          <input maxLength={240} value={locationDraft} readOnly aria-readonly="true"
             placeholder="Улица, дом, город, регион" />
         </label>
-        <small>Всю строку можно уточнить вручную. Координаты метки на карте при этом не меняются.</small>
+        <small>Адрес и положение мака общие для всех групп. Здесь можно изменить только название в текущей группе.</small>
         <div className="place-details-edit-actions">
           <button type="button" className="button ghost compact" onClick={() => setEditingDetails(false)}>Отмена</button>
           <button type="submit" className="button primary compact" disabled={busy || !nameDraft.trim()}>Сохранить</button>
@@ -4773,77 +4773,68 @@ function App() {
 
   const renamePlace = useCallback(async (place, values) => {
     const nextValues = typeof values === 'string'
-      ? { customName: values, locationLine: formatLocationLine(place) }
+      ? { customName: values }
       : (values || {});
     const customName = String(nextValues.customName ?? place.custom_name ?? 'Мак').trim().slice(0, 40);
-    const location = parseLocationLine(nextValues.locationLine ?? formatLocationLine(place));
-    const address = location.address;
-    const city = location.city;
-    const region = location.region;
     const nameChanged = customName !== (place.custom_name || 'Мак');
-    const locationChanged = address !== (place.address || '') ||
-      city !== (place.city || '') || region !== (place.region || '');
+    const location = parseLocationLine(nextValues.locationLine ?? formatLocationLine(place));
+    const requestedLocationChange = location.address !== (place.address || '')
+      || location.city !== (place.city || '')
+      || location.region !== (place.region || '');
 
     if (!customName) {
       notify('Название не может быть пустым');
       return false;
     }
-    if (!nameChanged && !locationChanged) return true;
+    if (!nameChanged) {
+      if (requestedLocationChange) notify('Адрес и положение точки общие для групп и здесь не редактируются.');
+      return true;
+    }
 
     setBusy(true);
     try {
       if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
-        if (locationChanged) throw new Error('Изменение адреса доступно при подключении к интернету. Название можно изменить офлайн.');
-        if (nameChanged) {
-          await enqueueMapChange({
-            userId: currentUser.id,
-            collectionId: collection.id,
-            type: 'place-rename',
-            payload: { restaurantId: place.id, restaurantSource: place.source, restaurantSourceId: place.source_id, customName }
-          });
-          setRestaurants(old => old.map(item => item.id === place.id ? { ...item, custom_name: customName, offline_pending: true } : item));
-          setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
-          setOfflineSyncStatus('pending');
-          notify('Название изменено офлайн · синхронизируем при подключении');
-          return true;
-        }
+        await enqueueMapChange({
+          userId: currentUser.id,
+          collectionId: collection.id,
+          type: 'place-rename',
+          payload: { restaurantId: place.id, restaurantSource: place.source, restaurantSourceId: place.source_id, customName }
+        });
+        setRestaurants(old => old.map(item => item.id === place.id
+          ? { ...item, custom_name: customName, offline_pending: true }
+          : item));
+        setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+        setOfflineSyncStatus('pending');
       } else if (isDemo) {
         setRestaurants(old => old.map(item => item.id === place.id
-          ? { ...item, custom_name: customName, address, city, region }
+          ? { ...item, custom_name: customName }
           : item));
       } else {
-        if (locationChanged) {
-          const { error: addressError } = await supabase.from('restaurant_catalog')
-            .update({ address, city, region })
-            .eq('id', place.id);
-          if (addressError) throw addressError;
-        }
-        if (nameChanged) {
-          const { error: nameError } = await supabase.from('collection_places')
-            .update({ custom_name: customName })
-            .eq('collection_id', collection.id)
-            .eq('restaurant_id', place.id);
-          if (nameError) {
-            if (/custom_name|schema cache/i.test(nameError.message || '')) {
-              throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
-            }
-            throw nameError;
+        const { error: nameError } = await supabase.from('collection_places')
+          .update({ custom_name: customName })
+          .eq('collection_id', collection.id)
+          .eq('restaurant_id', place.id);
+        if (nameError) {
+          if (/custom_name|schema cache/i.test(nameError.message || '')) {
+            throw new Error('Чтобы включить редактирование названий, выполни supabase/migrate-v7.sql в Supabase SQL Editor.');
           }
+          throw nameError;
         }
         await refreshGroup();
       }
       await logActivity([collection?.id], 'place_updated',
-        { ...place, custom_name: customName, address, city, region },
+        { ...place, custom_name: customName },
         {
-          name_changed: nameChanged,
+          name_changed: true,
           old_name: place.custom_name || place.name || 'Мак',
           new_name: customName,
-          location_changed: locationChanged,
-          old_location: formatLocationLine(place),
-          new_location: formatLocationLine({ address, city, region })
+          location_changed: false
         });
-      notify(nameChanged && locationChanged ? 'Название и адрес мака обновлены'
-        : locationChanged ? 'Адрес мака обновлён' : 'Название мака обновлено');
+      notify(requestedLocationChange
+        ? 'Название обновлено. Общий адрес и положение точки не менялись.'
+        : offlineSyncStatus === 'pending' || !isOnline
+          ? 'Название изменено офлайн · синхронизируем при подключении'
+          : 'Название мака обновлено');
       return true;
     } catch (error) {
       notify(error.message || 'Не удалось изменить мак');
