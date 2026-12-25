@@ -16125,3 +16125,176 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     rotate: 0deg !important;
   }
 }
+
+
+/* v86 — fixed-size garland bulbs, exact thread endpoints and eased bauble pivots. */
+
+/* Replace the stretched rasterized garland with a responsive wire and independent light elements. */
+.redesigned-app.holiday-theme .topbar.brand-only::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+}
+.redesigned-app.holiday-theme .winter-garland {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .winter-garland > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.redesigned-app.holiday-theme .winter-garland-light {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  width: 5px;
+  height: 5px;
+  border: 0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: mzs-winter-light-flicker 3.9s ease-in-out infinite;
+  animation-delay: var(--light-delay, 0s);
+}
+.redesigned-app.holiday-theme .winter-garland-light.ice {
+  background: radial-gradient(circle at 30% 25%, #fff 0%, #edf7ff 32%, #a9cde8 100%);
+  box-shadow: 0 0 3px 1px rgba(224,242,255,.8), 0 0 7px 2px rgba(142,190,226,.46);
+}
+.redesigned-app.holiday-theme .winter-garland-light.pearl {
+  background: radial-gradient(circle at 30% 25%, #fff 0%, #f5f7f7 34%, #d7e1e9 100%);
+  box-shadow: 0 0 3px 1px rgba(255,255,255,.78), 0 0 7px 2px rgba(197,218,236,.42);
+}
+.redesigned-app.holiday-theme .winter-garland-light::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(224,241,255,.76) 0%, rgba(175,211,239,.30) 34%, transparent 72%);
+  filter: blur(3px);
+  opacity: .52;
+  animation: mzs-winter-light-halo 3.9s ease-in-out infinite;
+  animation-delay: var(--light-delay, 0s);
+}
+@keyframes mzs-winter-light-flicker {
+  0%, 100% { opacity: .74; filter: brightness(.9); }
+  38% { opacity: 1; filter: brightness(1.5); }
+  61% { opacity: .82; filter: brightness(1.08); }
+  78% { opacity: 1; filter: brightness(1.42); }
+}
+@keyframes mzs-winter-light-halo {
+  0%, 100% { opacity: .30; transform: scale(.88); }
+  38% { opacity: .82; transform: scale(1.12); }
+  61% { opacity: .42; transform: scale(.94); }
+  78% { opacity: .76; transform: scale(1.08); }
+}
+
+/* The account sphere now hangs from the level wire segment at x=92–100%. */
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account,
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover {
+  position: absolute !important;
+  top: 13px !important;
+  right: 17px !important;
+  left: auto !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  transform-origin: 50% -5px !important;
+  transform: rotate(0deg) !important;
+  transition: transform .62s cubic-bezier(.22,.72,.2,1) !important;
+  z-index: 2 !important;
+}
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover,
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus-visible {
+  transform: rotate(12deg) !important;
+  filter: none !important;
+}
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account::before {
+  content: "" !important;
+  top: -5px !important;
+  left: 50% !important;
+  width: 1.2px !important;
+  height: 5px !important;
+  transform: translateX(-50%) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--member-mine) !important;
+  box-shadow: none !important;
+  z-index: 4;
+}
+
+/* Participant cords start at the inside edge of the panel, not above its frame. */
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+  --ornament-drop: 16px;
+  transform-origin: 50% calc(0px - var(--ornament-drop)) !important;
+  transform: rotate(0deg) !important;
+  transition: transform .62s cubic-bezier(.22,.72,.2,1) !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
+  content: "" !important;
+  top: calc(0px - var(--ornament-drop)) !important;
+  left: 50% !important;
+  width: 1.2px !important;
+  height: var(--ornament-drop) !important;
+  transform: translateX(-50%) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--ornament-color, var(--member-mine)) !important;
+  box-shadow: none !important;
+  z-index: 4;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.profile-avatar-clickable:hover,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.profile-avatar-clickable:focus-visible {
+  filter: none !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:hover,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:focus-visible {
+  transform: rotate(-11deg) !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:hover,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:focus-visible {
+  transform: rotate(11deg) !important;
+}
+
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account,
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover {
+    top: 13px !important;
+    right: 11px !important;
+    width: 33px !important;
+    height: 33px !important;
+    min-width: 33px !important;
+    transform-origin: 50% -5px !important;
+  }
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+    --ornament-drop: 10px;
+  }
+}
+@media (max-width: 560px) {
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+    --ornament-drop: 9.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .redesigned-app.holiday-theme .winter-garland-light,
+  .redesigned-app.holiday-theme .winter-garland-light::before {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+    transition: none !important;
+  }
+}
