@@ -988,7 +988,7 @@ export default function MapView({
     } else {
       located.forEach(place => {
         const status = statusForPlace(place, visits, currentUserId, adminMode);
-        addMarker(makePlaceMarker(place, status, selectedId === place.id,
+        addMarker(makePlaceMarker(map, place, status, selectedId === place.id,
           id => onSelectRef.current(id), members, visits, ratings || [], favorites || [], currentUserId, previewPopupRef));
       });
     }
