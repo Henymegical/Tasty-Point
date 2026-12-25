@@ -28,7 +28,7 @@ Cloudflare Worker обслуживает и статические файлы с
 - `VAPID_PUBLIC_KEY`
 - `VAPID_SUBJECT`
 
-Не добавляй `API_ORIGIN`: Worker обслуживает API напрямую, без прокси на Vercel. Не храни `MZS_ADMIN_USER_IDS` обычной переменной в репозитории — это отдельный Secret.
+Не добавляй `API_ORIGIN`: Worker обслуживает API напрямую, без прокси на Vercel. Перед первым production-деплоем удали уже существующую runtime Variable `API_ORIGIN` со старым Vercel-адресом. Не храни `MZS_ADMIN_USER_IDS` обычной переменной — это отдельный Secret. Build variables и runtime Variables — разные настройки; наличие runtime-переменных не заменяет настройки Vite Build variables.
 
 ## Preview для pull request
 
