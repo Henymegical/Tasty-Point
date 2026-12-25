@@ -340,6 +340,37 @@ async function runQueuedChange(client, item) {
         user_id: userId
       });
     }
+
+    // Write activity only after the queued favorite change reaches Supabase.
+    const groupIds = [...new Set((payload.groupIds || [item.collectionId]).filter(Boolean))];
+    if (groupIds.length) {
+      try {
+        const rows = groupIds.map(collectionId => ({
+          collection_id: collectionId,
+          actor_id: userId,
+          event_type: payload.favorite ? 'favorite_added' : 'favorite_removed',
+          restaurant_id: restaurantId,
+          place_name: payload.placeName || 'Мак',
+          location_snapshot: payload.locationSnapshot || '',
+          details: { favorite: Boolean(payload.favorite) }
+        }));
+        const { data: activityRows, error: activityError } = await client.from('collection_activity')
+          .insert(rows).select('id');
+        if (!activityError && activityRows?.length) {
+          const { data: sessionData } = await client.auth.getSession();
+          const accessToken = sessionData?.session?.access_token;
+          if (accessToken) {
+            await fetch('/api/push/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+              body: JSON.stringify({ kind: 'activity', activityIds: activityRows.map(row => row.id).filter(Boolean) })
+            }).catch(() => {});
+          }
+        }
+      } catch {
+        // Do not block favorite sync if the optional activity feed is unavailable.
+      }
+    }
     return;
   }
 
