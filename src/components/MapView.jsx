@@ -1135,6 +1135,71 @@ export default function MapView({
 
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'} ref={shellRef}>
     <div className="maplibre-host" ref={containerRef} />
+    {!pickMode && !adminMode && mapReady && <>
+      <div className="map-feature-toolbar" aria-label="Инструменты карты">
+        <button type="button" className={"map-feature-button" + (showHeatmap ? " active" : "")}
+          onClick={() => setShowHeatmap(value => !value)} aria-pressed={showHeatmap} title="Тепловая карта посещений">
+          <Flame size={15}/><span>Тепловая карта</span>
+        </button>
+        <button type="button" className={"map-feature-button" + (showHistory ? " active" : "")}
+          onClick={() => { setShowHistory(value => !value); setShowRandomPicker(false); }}
+          aria-pressed={showHistory} title="История посещений">
+          <History size={15}/><span>История</span>
+        </button>
+        <button type="button" className={"map-feature-button" + (showRandomPicker ? " active" : "")}
+          onClick={() => { setShowRandomPicker(value => !value); setShowHistory(false); }}
+          aria-expanded={showRandomPicker} title="Случайный мак">
+          <Shuffle size={15}/><span>Случайный мак</span>
+        </button>
+      </div>
+      {showHeatmap && <div className="mzs-heatmap-legend" aria-live="polite">
+        <span>Меньше</span><i/><b>Больше</b>
+        <small>Учитываются оценки и число посещений</small>
+      </div>}
+      {showHistory && <div className="mzs-map-history-panel">
+        <div className="mzs-map-history-head">
+          <span><History size={13}/> История карты</span>
+          <button type="button" onClick={() => setShowHistory(false)} aria-label="Закрыть историю"><X size={14}/></button>
+        </div>
+        <div className="mzs-map-history-scopes">
+          <button type="button" className={historyScope === "mine" ? "active" : ""} onClick={() => { setHistoryScope("mine"); setHistoryValue(null); }}>Моя</button>
+          <button type="button" className={historyScope === "group" ? "active" : ""} onClick={() => { setHistoryScope("group"); setHistoryValue(null); }}>Группы</button>
+        </div>
+        {historyRecords.length ? <>
+          <div className="mzs-map-history-dates"><span>{historyDisplayDate(historyMin)}</span><b>{historyDisplayDate(activeHistoryDay)}</b><span>{historyDisplayDate(historyMax)}</span></div>
+          <input className="mzs-map-history-range" type="range" min={historyMin} max={Math.max(historyMin + 1, historyMax)}
+            step="1" value={activeHistoryDay} onChange={event => setHistoryValue(Number(event.target.value))}
+            aria-label="Перемотка истории посещений"/>
+          <small>{new Set(historyRecords.filter(visit => Math.floor(Date.parse(visit.visited_on + "T12:00:00") / 86400000) <= activeHistoryDay).map(visit => visit.restaurant_id)).size} мест на карте</small>
+        </> : <p>Пока нет посещений с указанными датами.</p>}
+      </div>}
+      {showRandomPicker && <div className="mzs-map-random-panel">
+        <div className="mzs-map-history-head">
+          <span><Shuffle size={13}/> Случайный мак</span>
+          <button type="button" onClick={() => setShowRandomPicker(false)} aria-label="Закрыть выбор"><X size={14}/></button>
+        </div>
+        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "group-unvisited"} onChange={() => { setRandomMode("group-unvisited"); setRandomNotice(""); }}/>
+          <span><b>Никто в группе не посещал</b><small>Среди всех сохранённых в группе мест</small></span>
+        </label>
+        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "mine-visited"} onChange={() => { setRandomMode("mine-visited"); setRandomNotice(""); }}/>
+          <span><b>Я уже посещал</b><small>Из твоих посещённых маков</small></span>
+        </label>
+        <label><input type="radio" name="mzs-random-mode" checked={randomMode === "friend-unvisited"} onChange={() => { setRandomMode("friend-unvisited"); setRandomNotice(""); }}/>
+          <span><b>Друг ещё не посещал</b><small>Места без отметки второго участника</small></span>
+        </label>
+        <div className="mzs-map-random-footer">
+          <small>{randomCandidates.length} {randomCandidates.length === 1 ? "место" : "мест"}</small>
+          <button type="button" className="map-feature-button active" onClick={chooseRandomPlace} disabled={!randomCandidates.length}>
+            Выбрать <Shuffle size={14}/>
+          </button>
+        </div>
+        {randomNotice && <p>{randomNotice}</p>}
+      </div>}
+      {(isOffline || pendingSyncCount > 0 || offlineSyncStatus === "syncing") && <div className="mzs-map-offline-status" role="status">
+        <span className="mzs-map-offline-dot"/>
+        {offlineSyncStatus === "syncing" ? "Синхронизация…" : pendingSyncCount ? "Ожидают отправки: " + pendingSyncCount : "Офлайн · сохранённая карта"}
+      </div>}
+    </>}
     {adminMode && <button type="button" className="map-fullscreen-button map-admin-exit-button"
       onClick={onExitAdminMap} title="Назад к админ-панели" aria-label="Назад к админ-панели">
       <ArrowLeft size={16}/>
