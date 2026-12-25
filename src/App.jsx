@@ -995,9 +995,9 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy, isDemo = false, pla
 }
 
 function PlaceDetails({
-  place, visits, ratings, ratingSchemaReady, members, currentUser,
+  place, visits, ratings, favorites = [], favoriteSchemaReady = true, ratingSchemaReady, members, currentUser,
   placeImages = [], placeImagesSchemaReady = true, isDemo = false,
-  onSaveImpression, onSavePlaceImage, onDeletePlaceImage,
+  onSaveImpression, onSavePlaceImage, onDeletePlaceImage, onToggleFavorite,
   onClose, onDelete, onRename, onShareToGroup, busy
 }) {
   const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
@@ -1007,6 +1007,8 @@ function PlaceDetails({
   const friendVisit = friend ? placeVisits.find(visit => visit.user_id === friend.user_id) : null;
   const myRating = placeRatings.find(rating => rating.user_id === currentUser?.id);
   const friendRating = friend ? placeRatings.find(rating => rating.user_id === friend.user_id) : null;
+  const isFavorite = favorites.some(item => item.restaurant_id === place.id && item.user_id === currentUser?.id);
+  const favoriteColor = members.find(member => member.user_id === currentUser?.id)?.color_hex || '#B8A09F';
   const groupRating = getGroupRatingSummary(placeRatings);
   const totalVisitCount = placeVisits.reduce((sum, visit) => sum + getVisitCount(visit), 0);
   const [editingMyImpression, setEditingMyImpression] = useState(false);
@@ -1233,6 +1235,14 @@ function PlaceDetails({
       <div className="detail-title-row">
         <h3>{place.custom_name || 'Мак'}</h3>
         <div className="detail-title-actions">
+          <button type="button" className={'detail-favorite-inline' + (isFavorite ? ' is-favorite' : '')}
+            style={{ '--favorite-color': favoriteColor }}
+            title={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+            aria-label={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+            aria-pressed={isFavorite} disabled={!favoriteSchemaReady}
+            onClick={() => onToggleFavorite?.(place)}>
+            <Heart size={15} fill={isFavorite ? 'currentColor' : 'none'}/>
+          </button>
           {!editingDetails && <button className="detail-rename-button" type="button" title="Изменить название и адрес" aria-label="Изменить название и адрес" onClick={beginEditDetails}><Pencil size={14} /></button>}
           <button type="button" className="detail-share-inline" onClick={() => onShareToGroup?.(place)}
             title="Поделиться в сообщениях группы" aria-label="Поделиться в сообщениях группы"><MessageCircle size={14}/></button>
@@ -5246,9 +5256,11 @@ useEffect(() => {
             <button className="mobile-sheet-handle detail-sheet-handle" type="button" aria-label="Скрыть карточку мака свайпом вниз"
               onPointerDown={event => beginMobileSheetDrag(event, 'detail')} onPointerUp={finishMobileSheetDrag}
               onPointerCancel={cancelMobileSheetDrag} onClick={closeSelectedPlace}><span /></button>
-            <PlaceDetails place={selectedPlace} visits={visits} ratings={ratings} ratingSchemaReady={ratingSchemaReady}
+            <PlaceDetails place={selectedPlace} visits={visits} ratings={ratings} favorites={placeFavorites}
+              favoriteSchemaReady={favoriteSchemaReady} ratingSchemaReady={ratingSchemaReady}
               placeImages={placeCardImages} placeImagesSchemaReady={placeCardImagesSchemaReady} isDemo={isDemo}
               onSavePlaceImage={savePlaceCardImage} onDeletePlaceImage={deletePlaceCardImage}
+              onToggleFavorite={togglePlaceFavorite}
               members={members} currentUser={activeUser} onSaveImpression={saveImpression}
               onClose={closeSelectedPlace} onDelete={setDeletePlace}
               onShareToGroup={sharePlaceFromDetails}
