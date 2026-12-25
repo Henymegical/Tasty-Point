@@ -301,7 +301,9 @@ async function applyPendingChangesToSnapshot(snapshot, pendingChanges, userId) {
       const localPlace = {
         ...restaurant,
         id: localId,
-        custom_name: payload.customName || existing?.custom_name || 'Мак',
+        custom_name: String(item.collectionId) === currentGroupId
+          ? (payload.customName || existing?.custom_name || 'Мак')
+          : 'Мак',
         created_at: existing?.created_at || new Date(item.createdAt || Date.now()).toISOString(),
         offline_pending: true
       };
