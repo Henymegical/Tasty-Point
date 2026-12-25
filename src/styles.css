@@ -13931,3 +13931,36 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   }
 }
 
+/* Mini profile: keep the name and presence stacked, centered as one identity block. */
+.chat-mini-profile-identity {
+  align-items:center !important;
+}
+.chat-mini-profile-identity > .chat-mini-profile-identity-copy {
+  display:grid !important;
+  grid-auto-flow:row !important;
+  grid-template-columns:minmax(0,1fr) !important;
+  justify-items:center !important;
+  align-items:center !important;
+  align-content:center !important;
+  flex:1 1 auto !important;
+  min-width:0 !important;
+  gap:7px !important;
+  padding:0 0 2px !important;
+  text-align:center !important;
+}
+.chat-mini-profile-identity > .chat-mini-profile-identity-copy > b {
+  display:block;
+  width:100%;
+  max-width:100%;
+  text-align:center !important;
+  line-height:1.15 !important;
+}
+.chat-mini-profile-identity > .chat-mini-profile-identity-copy > .chat-mini-profile-presence {
+  justify-self:center !important;
+  align-self:center !important;
+  margin:0 !important;
+}
+@media (max-width:520px) {
+  .chat-mini-profile-identity > .chat-mini-profile-identity-copy { gap:6px !important; }
+}
+
