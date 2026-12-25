@@ -16430,7 +16430,9 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   animation: none !important;
   will-change: transform;
 }
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before {
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
   content: "" !important;
   top: calc(0px - var(--ornament-drop, 16px)) !important;
   left: 50% !important;
