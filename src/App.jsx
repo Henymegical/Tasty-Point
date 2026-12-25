@@ -294,7 +294,7 @@ async function applyPendingChangesToSnapshot(snapshot, pendingChanges, userId) {
     const existing = rows.find(item => item.restaurant_id === restaurantId
       && item.user_id === currentUserId && item.visited_on === date);
     if (existing) return rows.map(item => item === existing
-      ? { ...item, visit_count: Math.min(999, Number(item.visit_count || 0) + count), offline_pending: true }
+      ? { ...item, visit_count: Math.min(999, Number(item.visit_count || 0) + count), legacy_seed: false, offline_pending: true }
       : item);
     return [{
       id: rowId || 'offline-visit-day-' + Date.now(),
