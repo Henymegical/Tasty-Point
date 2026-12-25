@@ -4855,6 +4855,30 @@ function App() {
         }
         const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
 
+        if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+          await enqueueMapChange({
+            userId: currentUser.id,
+            collectionId: collection.id,
+            type: 'place-unsave',
+            payload: {
+              restaurantId: deletePlace.id,
+              restaurantSource: deletePlace.source,
+              restaurantSourceId: deletePlace.source_id
+            }
+          });
+          setVisits(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+          setRatings(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+          setPlaceFavorites(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+          setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === deletePlace.id && item.user_id === currentUser.id)));
+          setRestaurants(old => old.filter(item => item.id !== deletePlace.id));
+          if (selectedId === deletePlace.id) setSelectedId(null);
+          setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+          setOfflineSyncStatus('pending');
+          setDeletePlace(null);
+          notify('Мак убран с твоей карты офлайн · синхронизируем при подключении');
+          return;
+        }
+
         // Remove this user's impression photo while their save still grants Storage RLS access.
         // A failure aborts the place removal so the photo is not left orphaned.
         const imageDeleted = await deletePlaceCardImage(deletePlace, { silent: true });
@@ -4879,7 +4903,7 @@ function App() {
       setDeletePlace(null); notify('Мак убран из твоей коллекции');
     } catch (err) { notify(err.message || 'Не удалось удалить место'); }
     finally { setBusy(false); }
-  }, [deletePlace, isDemo, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
+  }, [deletePlace, isDemo, isOnline, collection, currentUser, activeUser, availableGroups, visits, ratings, saveSchemaReady, deletePlaceCardImage, refreshGroup, logActivity, selectedId, notify]);
 
   const togglePlaceFavorite = useCallback(async place => {
     const userId = activeUser?.id;
