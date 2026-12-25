@@ -4247,6 +4247,19 @@ function App() {
     finally { setAllGroupInsightsLoading(false); }
   }, [isDemo, availableGroups, restaurants, visits, ratings, members, activityEvents, profileDirectoryMembers, placeFavorites, notify]);
 
+  // Load all-group totals for a standalone personal-statistics window opened from a mini profile.
+  useEffect(() => {
+    if (!directPersonalStatsUserId) {
+      directStatsLoadRequestedRef.current = null;
+      return;
+    }
+    if (allGroupInsights || allGroupInsightsLoading) return;
+    const requestKey = directPersonalStatsUserId + ':' + directStatsRetryNonce;
+    if (directStatsLoadRequestedRef.current === requestKey) return;
+    directStatsLoadRequestedRef.current = requestKey;
+    void loadAllGroupInsights();
+  }, [directPersonalStatsUserId, directStatsRetryNonce, allGroupInsights, allGroupInsightsLoading, loadAllGroupInsights]);
+
   // Preload aggregate data as soon as the statistics/history modal opens.
   // This keeps the "Все группы" switch responsive rather than starting its query on click.
   useEffect(() => {
@@ -6402,6 +6415,10 @@ useEffect(() => {
   const friendUserColor = personColor(friendMember || { user_id: 'friend:' + String(collection?.id || 'mzs') });
   const collectionColor = groupColors[collection?.id] || getGroupColor(collection?.id,
     [currentUserColor, ...(friendMember ? [friendUserColor] : [])]);
+  const directPersonalStatsMember = directPersonalStatsUserId
+    ? (allGroupInsights?.members || []).find(member => member.user_id === directPersonalStatsUserId)
+      || [...(profileDirectoryMembers || []), ...(members || [])].find(member => member.user_id === directPersonalStatsUserId)
+    : null;
 
   return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open', selectedPlace && !pickMode && 'place-card-open')}
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
@@ -6572,6 +6589,27 @@ useEffect(() => {
       onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onLeave={leaveGroup} onClose={() => setShowGroupManager(false)} />}
     {showShare && <ShareModal collection={collection} members={members} isDemo={isDemo}
       onClose={() => setShowShare(false)} onCopy={handleCopyInvite} onOpenProfile={openUserProfile} />}
+    {directPersonalStatsUserId && allGroupInsights && directPersonalStatsMember && <PersonalStatsPopup
+      key={directPersonalStatsUserId} member={{...directPersonalStatsMember, currentUserId:activeUser?.id}}
+      totalPlaces={allGroupInsights.restaurants?.length || 0}
+      restaurants={allGroupInsights.restaurants || []} visits={allGroupInsights.visits || []}
+      ratings={allGroupInsights.ratings || []} favorites={allGroupInsights.favorites || []}
+      comparisonRatings={(allGroupInsights.ratings || []).filter(rating => rating.user_id !== directPersonalStatsUserId)}
+      showingAll={true} onOpenPlace={openInsightPlace}
+      onClose={() => setDirectPersonalStatsUserId(null)}/>}
+    {directPersonalStatsUserId && (!allGroupInsights || !directPersonalStatsMember) && <Modal
+      title="Личная статистика" subtitle={directPersonalStatsMember?.display_name || 'Участник'}
+      onClose={() => setDirectPersonalStatsUserId(null)} className="direct-stats-loading-modal">
+      <div className="insight-empty">
+        {allGroupInsightsLoading || directStatsLoadRequestedRef.current !== (directPersonalStatsUserId + ':' + directStatsRetryNonce)
+          ? <><LoaderCircle size={20} className="spin"/><b>Собираю личную статистику…</b></>
+          : <><Info size={20}/><b>Не удалось загрузить статистику</b>
+            <p>Проверь подключение и попробуй ещё раз.</p>
+            <button type="button" className="button secondary compact"
+              onClick={() => setDirectStatsRetryNonce(value => value + 1)}>Повторить</button>
+          </>}
+      </div>
+    </Modal>}
     {showInsights && <InsightsModal initialTab={insightsTab} collection={collection} restaurants={restaurants}
       visits={visits} ratings={ratings} favorites={placeFavorites} members={members} currentUserId={activeUser?.id}
       events={activityEvents} activityReady={activitySchemaReady}
