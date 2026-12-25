@@ -12435,3 +12435,23 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   line-height: 1.35;
   margin-top: -3px;
 }
+
+
+.redesigned-app .toast-undo {
+  flex: 0 0 auto;
+  align-self: center;
+  border: 1px solid rgba(235,151,143,.34);
+  border-radius: 8px;
+  padding: 6px 9px;
+  color: #f0a39b;
+  background: rgba(190,105,99,.12);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.redesigned-app .toast-undo:hover {
+  background: rgba(190,105,99,.22);
+  border-color: rgba(235,151,143,.54);
+}
