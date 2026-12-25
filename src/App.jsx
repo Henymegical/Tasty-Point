@@ -2582,7 +2582,8 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,favorit
   const selectedMember=viewMembers.find(member=>member.user_id===selectedStatsUserId)||null;
   const changeScope=next=>{setScope(next);setSelectedStatsUserId(null);if(next==='all'&&!allGroupInsights&&!allGroupInsightsLoading)onLoadAllGroupInsights?.();};
 
-  return <Modal title={tab==='stats'?'Статистика':'История'} subtitle={showingAll?'Все группы':(collection?.name||'Эта группа')}
+  return <>
+  <Modal title={tab==='stats'?'Статистика':'История'} subtitle={showingAll?'Все группы':(collection?.name||'Эта группа')}
     onClose={onClose} wide className="insights-modal" fixedHeader>
     <div className="insights-scope-switch" role="group" aria-label="Область статистики и истории">
       <button type="button" className={!showingAll?'active':''} onClick={()=>changeScope('group')}>Эта группа</button>
