@@ -153,7 +153,7 @@ async function runDeleteIfTableExists(client, table, filters) {
   }
 }
 
-async function upsertFirstVisit(client, visit) {
+async function upsertFirstVisit(client, visit, { allowDateChange = false } = {}) {
   const { data: existing, error: lookupError } = await client.from('place_visits')
     .select('visited_on')
     .eq('restaurant_id', visit.restaurant_id)
@@ -161,7 +161,7 @@ async function upsertFirstVisit(client, visit) {
     .maybeSingle();
   if (lookupError) throw lookupError;
 
-  const firstVisitedOn = existing?.visited_on || visit.visited_on;
+  const firstVisitedOn = allowDateChange ? visit.visited_on : existing?.visited_on || visit.visited_on;
   const { error } = await client.from('place_visits').upsert({
     ...visit,
     visited_on: firstVisitedOn
@@ -259,7 +259,7 @@ async function runQueuedChange(client, item) {
       visited_on: payload.visitedOn,
       visit_count: payload.visitCount,
       note: payload.note || ''
-    });
+    }, { allowDateChange: Boolean(payload.firstVisitDateEdited) });
 
     if (payload.scores) {
       const { error } = await client.from('place_ratings').upsert({
