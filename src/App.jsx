@@ -5451,7 +5451,7 @@ function App() {
         : message);
     }
     finally { setBusy(false); }
-  }, [isDemo, isOnline, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, savePlaceCardImage, logActivity, notify]);
+  }, [isDemo, isOnline, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, visitDaySchemaReady, refreshGroup, savePlaceCardImage, logActivity, notify]);
 
   const commitUnvisitPlace = useCallback(async place => {
     if (!activeUser?.id || !place?.id) return false;
