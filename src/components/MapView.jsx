@@ -1238,7 +1238,7 @@ export default function MapView({
   return <div className={pickMode ? 'map-shell pick-mode' : 'map-shell'} ref={shellRef}>
     <div className="maplibre-host" ref={containerRef} />
     {!pickMode && !adminMode && mapReady && <>
-      {toolsContainer && createPortal(
+      {!pickMode && !adminMode && mapReady && toolsContainer && createPortal(
         <section className="mzs-map-tools-panel" aria-label="Инструменты карты">
           <div className="mzs-map-tools-heading">
             <div><b>Инструменты карты</b><small>Визуализация и навигация</small></div>
