@@ -2545,15 +2545,16 @@ function StatsParticipants({members,visits,ratings,favorites=[],currentUserId,sh
   </section>;
 }
 
-function InsightsModal({initialTab,collection,restaurants,visits,ratings,members,currentUserId,events,activityReady,allGroupInsights,allGroupInsightsLoading,groupsCount=1,onLoadAllGroupInsights,onClose}) {
+function InsightsModal({initialTab,collection,restaurants,visits,ratings,favorites=[],members,currentUserId,events,activityReady,allGroupInsights,allGroupInsightsLoading,groupsCount=1,onLoadAllGroupInsights,onClose}) {
   const tab=initialTab==='activity'?'activity':'stats';
   const [scope,setScope]=useState('group');
   const [selectedStatsUserId,setSelectedStatsUserId]=useState(null);
   const showingAll=scope==='all';
-  const data=showingAll&&allGroupInsights?allGroupInsights:{restaurants,visits,ratings,members,events,collectionNames:{}};
+  const data=showingAll&&allGroupInsights?allGroupInsights:{restaurants,visits,ratings,favorites,members,events,collectionNames:{}};
   const viewRestaurants=data.restaurants||[];
   const viewVisits=data.visits||[];
   const viewRatings=data.ratings||[];
+  const viewFavorites=data.favorites||[];
   const viewMembers=data.members||[];
   const viewEvents=data.events||[];
   const selectedMember=viewMembers.find(member=>member.user_id===selectedStatsUserId)||null;
@@ -2569,9 +2570,10 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,members
       ?<div className="insight-empty"><LoaderCircle size={20} className="spin"/><b>Собираю общую статистику…</b></div>
       :tab==='stats'?<div className="insights-content stats-dashboard stats-rebuilt-dashboard">
         <StatsAggregateDashboard showingAll={showingAll} collection={collection} groupsCount={groupsCount}
-          restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings}/>
+          restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings}
+          favorites={viewFavorites} members={viewMembers}/>
         <StatsParticipants members={viewMembers} visits={viewVisits} ratings={viewRatings}
-          currentUserId={currentUserId} showingAll={showingAll} onSelect={setSelectedStatsUserId}/>
+          favorites={viewFavorites} currentUserId={currentUserId} showingAll={showingAll} onSelect={setSelectedStatsUserId}/>
       </div>:<div className="insights-content activity-content">
         {!activityReady?<div className="insight-empty"><Activity size={22}/><b>История пока не подключена</b>
           <p>Чтобы сохранять события, один раз выполни файл <code>supabase/migrate-v12.sql</code> в SQL Editor Supabase. Существующие посещения и оценки сохранятся.</p>
@@ -2596,7 +2598,7 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,members
       </div>}
     {tab==='stats'&&selectedMember&&<PersonalStatsPopup member={{...selectedMember,currentUserId}}
       scopeName={collection?.name||'Эта группа'} showingAll={showingAll} totalPlaces={viewRestaurants.length}
-      restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings}
+      restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings} favorites={viewFavorites}
       comparisonRatings={viewRatings.filter(rating=>rating.user_id!==selectedMember.user_id)}
       onClose={()=>setSelectedStatsUserId(null)}/>}
   </Modal>;
@@ -3042,7 +3044,7 @@ function App() {
 
   const applyDemo = useCallback((next) => {
     setDemoState(next); saveDemoState(next);
-    setRestaurants(next.restaurants || []); setVisits(next.visits || []); setRatings(next.ratings || []); setActivityEvents(next.activityEvents || []); setRatingSchemaReady(true); setMembers((next.members || []).map(member => ({ ...member, color_hex: member.color_hex || getMemberColor(member.user_id) }))); setCollection(next.collection || null);
+    setRestaurants(next.restaurants || []); setVisits(next.visits || []); setRatings(next.ratings || []); setPlaceFavorites(next.placeFavorites || []); setActivityEvents(next.activityEvents || []); setRatingSchemaReady(true); setMembers((next.members || []).map(member => ({ ...member, color_hex: member.color_hex || getMemberColor(member.user_id) }))); setCollection(next.collection || null);
     setCurrentUser({ id: 'demo-me', email: 'demo@our-macs.local' }); setIsDemo(true); setNeedsGroup(false); setBooting(false);
   }, []);
 
@@ -3432,6 +3434,7 @@ function App() {
           if (payload.eventType === 'DELETE') return old.filter(item => !key(item));
           return [...old.filter(item => !key(item)), row];
         });
+        setAllGroupInsights(null);
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -3454,7 +3457,7 @@ function App() {
 
   const loadAllGroupInsights = useCallback(async () => {
     if (isDemo) {
-      setAllGroupInsights({ restaurants, visits, ratings, members, events: activityEvents, collectionNames: {} });
+      setAllGroupInsights({ restaurants, visits, ratings, favorites: placeFavorites, members, events: activityEvents, collectionNames: {} });
       return;
     }
     const groupIds = [...new Set((availableGroups || []).map(group => group.id).filter(Boolean))];
@@ -3489,18 +3492,25 @@ function App() {
       const userIds = [...memberById.keys()];
       let allVisits = [];
       let allRatings = [];
+      let allFavorites = [];
       if (placeIds.length && userIds.length) {
-        const [visitResult, ratingResult] = await Promise.all([
+        const [visitResult, ratingResult, favoriteResult] = await Promise.all([
           supabase.from('place_visits').select('*').in('restaurant_id', placeIds).in('user_id', userIds),
-          supabase.from('place_ratings').select('*').in('restaurant_id', placeIds).in('user_id', userIds)
+          supabase.from('place_ratings').select('*').in('restaurant_id', placeIds).in('user_id', userIds),
+          supabase.from('place_favorites').select('*').in('restaurant_id', placeIds).in('user_id', userIds)
         ]);
         if (visitResult.error) throw visitResult.error;
         if (ratingResult.error && !/place_ratings|schema cache|does not exist/i.test(ratingResult.error.message || '')) throw ratingResult.error;
+        if (favoriteResult.error) {
+          const missingFavoritesTable = favoriteResult.error.code === 'PGRST205'
+            || /place_favorites|schema cache|does not exist|relation/i.test(favoriteResult.error.message || '');
+          if (!missingFavoritesTable) throw favoriteResult.error;
+        } else allFavorites = favoriteResult.data || [];
         allVisits = visitResult.data || [];
         allRatings = ratingResult.data || [];
       }
       setAllGroupInsights({
-        restaurants: [...restaurantsById.values()], visits: allVisits, ratings: allRatings,
+        restaurants: [...restaurantsById.values()], visits: allVisits, ratings: allRatings, favorites: allFavorites,
         members: [...memberById.values()].map(member => ({
           ...member,
           ...(directoryById.get(member.user_id) || {}),
@@ -3510,7 +3520,7 @@ function App() {
       });
     } catch (error) { notify(error.message || 'Не удалось собрать статистику всех групп'); }
     finally { setAllGroupInsightsLoading(false); }
-  }, [isDemo, availableGroups, restaurants, visits, ratings, members, activityEvents, profileDirectoryMembers, notify]);
+  }, [isDemo, availableGroups, restaurants, visits, ratings, members, activityEvents, profileDirectoryMembers, placeFavorites, notify]);
 
   // Preload aggregate data as soon as the statistics/history modal opens.
   // This keeps the "Все группы" switch responsive rather than starting its query on click.
@@ -5593,7 +5603,7 @@ useEffect(() => {
     {showShare && <ShareModal collection={collection} members={members} isDemo={isDemo}
       onClose={() => setShowShare(false)} onCopy={handleCopyInvite} />}
     {showInsights && <InsightsModal initialTab={insightsTab} collection={collection} restaurants={restaurants}
-      visits={visits} ratings={ratings} members={members} currentUserId={activeUser?.id}
+      visits={visits} ratings={ratings} favorites={placeFavorites} members={members} currentUserId={activeUser?.id}
       events={activityEvents} activityReady={activitySchemaReady}
       allGroupInsights={allGroupInsights} allGroupInsightsLoading={allGroupInsightsLoading}
       groupsCount={availableGroups.length || 1}
