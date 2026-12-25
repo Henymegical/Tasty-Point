@@ -16300,39 +16300,31 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 }
 
 
-/* v87 — remove competing avatar rotation, extend the account suspension to the header top, and unclip the mobile rail highlight. */
 
-/* The previous participant rules combined the legacy individual rotate property with transform rotation.
-   Keep exactly one mechanism: transform. */
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
-  animation: none !important;
-  rotate: none !important;
-  transform: rotate(0deg) !important;
-  transform-origin: 50% calc(0px - var(--ornament-drop)) !important;
-  transition: transform .72s cubic-bezier(.2,.72,.2,1) !important;
-  will-change: transform;
+/* v89 — one shared swing system, tiny external hanger, no duplicate rail border, and frosted header fractures. */
+
+.redesigned-app.holiday-theme .winter-ice-cracks {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .52;
+  mix-blend-mode: screen;
 }
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar:hover,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar:focus-visible {
-  rotate: none !important;
+.redesigned-app.holiday-theme .winter-ice-cracks > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar:focus-visible {
-  transform: rotate(0deg) !important;
-}
-@media (hover: hover) and (pointer: fine) {
-  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:hover {
-    transform: rotate(-10deg) !important;
-    rotate: none !important;
-  }
-  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:hover {
-    transform: rotate(10deg) !important;
-    rotate: none !important;
-  }
+.redesigned-app.holiday-theme .winter-garland {
+  z-index: 1 !important;
 }
 
-/* Suspend the account bauble from the very top edge of the header. The cord and pivot share y=0. */
+/* Account and participant baubles share one and the same transform transition. */
 .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account,
 .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover,
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus,
 .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus-visible {
   top: 12px !important;
   right: 17px !important;
@@ -16340,94 +16332,36 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   width: 36px !important;
   height: 36px !important;
   min-width: 36px !important;
+  overflow: visible !important;
   transform-origin: 50% -12px !important;
   transform: rotate(0deg) !important;
   rotate: none !important;
-  transition: transform .72s cubic-bezier(.2,.72,.2,1) !important;
+  animation: none !important;
+  transition: transform .72s cubic-bezier(.22,.72,.2,1) !important;
+  will-change: transform;
 }
 .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover {
   transform: rotate(12deg) !important;
-  rotate: none !important;
 }
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus,
 .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus-visible {
   transform: rotate(0deg) !important;
-  rotate: none !important;
 }
 .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account::before {
+  content: "" !important;
   top: -12px !important;
   left: 50% !important;
   width: 1.2px !important;
-  height: 12px !important;
+  height: 6px !important;
   transform: translateX(-50%) !important;
   border: 0 !important;
   border-radius: 0 !important;
   background: var(--member-mine) !important;
   box-shadow: none !important;
-}
-@media (max-width: 760px) {
-  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account,
-  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover,
-  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus-visible {
-    top: 10px !important;
-    right: 11px !important;
-    width: 33px !important;
-    height: 33px !important;
-    min-width: 33px !important;
-    transform-origin: 50% -10px !important;
-  }
-  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account::before {
-    top: -10px !important;
-    height: 10px !important;
-  }
+  z-index: 4 !important;
 }
 
-/* The mobile rail spans the viewport; remove its corner clipping and carry the highlight to both edges. */
-@media (max-width: 760px) {
-  .redesigned-app.holiday-theme .nav-rail {
-    width: 100vw !important;
-    max-width: 100vw !important;
-    margin-left: 0 !important;
-    margin-right: 0 !important;
-    border-radius: 0 !important;
-    overflow: visible !important;
-    clip-path: none !important;
-  }
-  .redesigned-app.holiday-theme .nav-rail::after {
-    content: "" !important;
-    position: absolute !important;
-    z-index: 5 !important;
-    top: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
-    height: 1px !important;
-    transform: none !important;
-    pointer-events: none !important;
-    background: linear-gradient(90deg,
-      rgba(216,235,250,.17) 0%,
-      rgba(205,228,247,.30) 8%,
-      rgba(219,237,251,.44) 22%,
-      rgba(235,245,253,.70) 50%,
-      rgba(219,237,251,.44) 78%,
-      rgba(205,228,247,.30) 92%,
-      rgba(216,235,250,.17) 100%) !important;
-    box-shadow: 0 1px 9px rgba(165,205,235,.24) !important;
-  }
-}
-
-
-/* Keyboard focus should show its focus ring without retaining a hover lean. */
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:focus-visible,
-.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:focus-visible {
-  transform: rotate(0deg) !important;
-  rotate: none !important;
-}
-
-
-/* v88 — stable hover target, account-matched motion, silver ornament caps and full-viewport rail glow. */
-
-/* Keep the pointer target still while the round avatar swings inside it.
-   This prevents the moving circle from repeatedly entering/leaving :hover. */
+/* The hover target stays fixed and wide enough for the full swing, so the pointer never falls off it. */
 .redesigned-app.holiday-theme .pair-bauble-hover-zone {
   --ornament-drop: 16px;
   position: relative;
@@ -16444,10 +16378,10 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   content: "";
   position: absolute;
   z-index: 0;
-  top: calc(0px - var(--ornament-drop));
-  left: -6px;
-  right: -6px;
-  bottom: -6px;
+  top: calc(0px - var(--ornament-drop) - 9px);
+  left: -12px;
+  right: -12px;
+  bottom: -9px;
   pointer-events: auto;
 }
 .redesigned-app.holiday-theme .pair-bauble-hover-zone > .pair-person-avatar.profile-avatar {
@@ -16468,21 +16402,65 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 .redesigned-app.holiday-theme .pair-bauble-hover-zone > .pair-person-avatar.profile-avatar:hover,
 .redesigned-app.holiday-theme .pair-bauble-hover-zone > .pair-person-avatar.profile-avatar:focus,
 .redesigned-app.holiday-theme .pair-bauble-hover-zone > .pair-person-avatar.profile-avatar:focus-visible {
-  transform: rotate(0deg) !important;
   rotate: none !important;
-  filter: none !important;
+  animation: none !important;
 }
 @media (hover: hover) and (pointer: fine) {
-  .redesigned-app.holiday-theme .pair-panel .pair-bauble-hover-zone:hover > .pair-person-avatar.profile-avatar.mine {
-    transform: rotate(-12deg) !important;
-    rotate: none !important;
-  }
-  .redesigned-app.holiday-theme .pair-panel .pair-bauble-hover-zone:hover > .pair-person-avatar.profile-avatar.friend {
+  .redesigned-app.holiday-theme .pair-panel .pair-bauble-hover-zone:hover > .pair-person-avatar.profile-avatar,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:hover,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:hover {
     transform: rotate(12deg) !important;
     rotate: none !important;
+    animation: none !important;
   }
 }
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:focus,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:focus,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:focus-visible,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:focus-visible {
+  transform: rotate(0deg) !important;
+  rotate: none !important;
+  animation: none !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+  transition: transform .72s cubic-bezier(.22,.72,.2,1) !important;
+  transform-origin: 50% calc(0px - var(--ornament-drop, 16px)) !important;
+  transform: rotate(0deg) !important;
+  rotate: none !important;
+  animation: none !important;
+  will-change: transform;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
+  content: "" !important;
+  top: calc(0px - var(--ornament-drop, 16px)) !important;
+  left: 50% !important;
+  width: 1.2px !important;
+  height: calc(var(--ornament-drop, 16px) - 6px) !important;
+  transform: translateX(-50%) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--ornament-color, var(--member-mine)) !important;
+  box-shadow: none !important;
+  z-index: 4 !important;
+}
 @media (max-width: 760px) {
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account,
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover,
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus,
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus-visible {
+    top: 10px !important;
+    right: 11px !important;
+    width: 33px !important;
+    height: 33px !important;
+    min-width: 33px !important;
+    transform-origin: 50% -10px !important;
+  }
+  .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account::before {
+    top: -10px !important;
+    height: 4px !important;
+  }
   .redesigned-app.holiday-theme .pair-bauble-hover-zone {
     --ornament-drop: 10px;
     flex-basis: 25px;
@@ -16501,20 +16479,20 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   }
 }
 
-/* Small brushed-silver hanger, modeled on the supplied reference: loop + narrow cap. */
+/* A small silver crown and open hook: the colored thread stops at the hook's outer tip. */
 .redesigned-app.holiday-theme .winter-bauble-hardware {
   position: absolute;
   z-index: 7;
-  top: -4px;
+  top: -3px;
   left: 50%;
   display: block;
-  width: 18px;
-  height: 7px;
+  width: 9px;
+  height: 3px;
   transform: translateX(-50%);
-  border: 1px solid rgba(226,233,240,.88);
-  border-radius: 4px 4px 2px 2px;
-  background: linear-gradient(180deg, #f8fafc 0%, #dce2e8 32%, #aab5bf 63%, #edf1f5 100%);
-  box-shadow: 0 1px 2px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.78);
+  border: 1px solid rgba(220,231,240,.88);
+  border-radius: 2px 2px 1px 1px;
+  background: linear-gradient(180deg, #f8fbfd 0%, #c3ced8 45%, #8798a8 78%, #dfe8ef 100%);
+  box-shadow: 0 1px 1px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.72);
   pointer-events: none;
 }
 .redesigned-app.holiday-theme .winter-bauble-hardware::before {
@@ -16522,75 +16500,44 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   position: absolute;
   left: 50%;
   bottom: calc(100% - 1px);
-  width: 7px;
-  height: 8px;
+  width: 4px;
+  height: 4px;
   transform: translateX(-50%);
-  border: 1.2px solid rgba(220,228,236,.92);
+  border: 1px solid rgba(220,230,238,.94);
   border-bottom: 0;
-  border-radius: 6px 6px 0 0;
+  border-radius: 4px 4px 0 0;
   background: transparent;
-  box-shadow: 0 -1px 1px rgba(0,0,0,.18);
+  box-shadow: 0 -1px 1px rgba(0,0,0,.13);
 }
 .redesigned-app.holiday-theme .winter-bauble-hardware::after {
   content: "";
   position: absolute;
-  left: 3px;
-  right: 3px;
+  left: 2px;
+  right: 2px;
   top: 1px;
   height: 1px;
   border-radius: 2px;
-  background: rgba(255,255,255,.72);
+  background: rgba(255,255,255,.78);
 }
 
-/* Account uses precisely the same eased transform transition as the participant baubles. */
-.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account,
-.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover {
-  transition: transform .72s cubic-bezier(.22,.72,.2,1) !important;
-  rotate: none !important;
-}
-.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:hover {
-  transform: rotate(12deg) !important;
-}
-.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus,
-.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account:focus-visible {
-  transform: rotate(0deg) !important;
-}
-
-/* The rail line is a fixed viewport-width light, so parent gutters cannot shorten it.
-   Its alpha reaches zero at both physical screen edges. */
+/* Keep the existing native rail border. Do not draw a second line over it. */
 @media (max-width: 760px) {
   .redesigned-app.holiday-theme .nav-rail {
-    border-top-color: transparent !important;
-  }
-  .redesigned-app.holiday-theme .nav-rail::after {
-    content: "" !important;
-    position: fixed !important;
-    z-index: 999 !important;
-    top: auto !important;
-    bottom: 61px !important;
-    left: 0 !important;
-    right: 0 !important;
     width: 100vw !important;
     max-width: 100vw !important;
-    height: 1px !important;
-    transform: none !important;
-    pointer-events: none !important;
-    background: linear-gradient(90deg,
-      rgba(221,239,253,0) 0%,
-      rgba(221,239,253,.06) 2%,
-      rgba(213,234,250,.16) 7%,
-      rgba(213,234,250,.30) 16%,
-      rgba(228,242,253,.48) 31%,
-      rgba(240,248,255,.70) 50%,
-      rgba(228,242,253,.48) 69%,
-      rgba(213,234,250,.30) 84%,
-      rgba(213,234,250,.16) 93%,
-      rgba(221,239,253,.06) 98%,
-      rgba(221,239,253,0) 100%) !important;
-    box-shadow: 0 1px 8px rgba(165,205,235,.18) !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    clip-path: none !important;
+  }
+  .redesigned-app.holiday-theme .nav-rail::after {
+    content: none !important;
+    display: none !important;
+    background: none !important;
+    box-shadow: none !important;
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .redesigned-app.holiday-theme .pair-bauble-hover-zone > .pair-person-avatar.profile-avatar,
   .redesigned-app.holiday-theme .topbar.brand-only > .topbar-account {
