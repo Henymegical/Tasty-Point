@@ -634,14 +634,59 @@ function isMissingAvatarSchema(error) {
   return /user_profiles|avatars|schema cache|does not exist|bucket not found/i.test(error?.message || '');
 }
 
-function ProfileAvatar({ member, className = '', role = '', fallback = '' }) {
+function ProfileAvatar({ member, className = '', role = '', fallback = '', onClick, ariaLabel }) {
   const name = member?.display_name || fallback || '?';
   const color = personColor(member);
-  return <span className={cx('profile-avatar', role, className)}
-    style={{ borderColor: color, backgroundColor: color + '35' }}
-    title={member?.display_name || fallback || ''}>
-    {member?.avatar_url ? <img src={member.avatar_url} alt="" draggable="false" /> : <span>{name.slice(0, 1).toUpperCase()}</span>}
-  </span>;
+  const avatarClass = cx('profile-avatar', role, className, onClick && 'profile-avatar-clickable');
+  const avatarStyle = { borderColor: color, backgroundColor: color + '35' };
+  const avatarContent = member?.avatar_url
+    ? <img src={member.avatar_url} alt="" draggable="false" />
+    : <span>{name.slice(0, 1).toUpperCase()}</span>;
+  const title = member?.display_name || fallback || '';
+  if (onClick) return <button type="button" className={avatarClass} style={avatarStyle}
+    title={title} aria-label={ariaLabel || 'Открыть профиль: ' + (title || 'Участник')}
+    onClick={onClick}>{avatarContent}</button>;
+  return <span className={avatarClass} style={avatarStyle} title={title}>{avatarContent}</span>;
+}
+
+function UserMiniProfileModal({ member, currentUserId, onlineMemberIds = [], presenceReady, onOpenStatistics, onClose }) {
+  if (!member) return null;
+  const isOnline = onlineMemberIds.includes(member.user_id);
+  const presence = !presenceReady ? 'Статус не определён' : isOnline ? 'В сети' : 'Не в сети';
+  const displayName = member.display_name || (member.user_id === currentUserId ? 'Ты' : 'Участник');
+  return <Modal title="Профиль" subtitle={displayName}
+    onClose={onClose} className="chat-mini-profile-modal">
+    <div className="chat-mini-profile">
+      <section className="chat-mini-profile-hero">
+        {member.cover_url
+          ? <img className="chat-mini-profile-cover" src={member.cover_url} alt="" draggable="false"/>
+          : <div className="chat-mini-profile-cover-placeholder"/>}
+        <div className="chat-mini-profile-shade"/>
+        <div className="chat-mini-profile-identity">
+          <ProfileAvatar member={member} className="chat-mini-profile-avatar"
+            role={member.user_id === currentUserId ? 'mine' : 'friend'} fallback="?"/>
+          <div>
+            <b>{displayName}</b>
+            <span className="chat-mini-profile-presence">
+              <i className={cx('chat-presence-dot', presenceReady && isOnline && 'online')}/>
+              {presence}
+            </span>
+          </div>
+        </div>
+      </section>
+      <section className="chat-mini-profile-status">
+        <small>СТАТУС</small>
+        {member.status_text
+          ? <p><span>{member.status_emoji || '💬'}</span>{member.status_text}</p>
+          : <p className="muted">Статус не установлен</p>}
+      </section>
+      <div className="chat-mini-profile-actions">
+        <button type="button" className="button primary full" onClick={() => onOpenStatistics?.(member)}>
+          <TrendingUp size={16}/> Личная статистика
+        </button>
+      </div>
+    </div>
+  </Modal>;
 }
 
 function ImpressionPhoto({ src }) {
@@ -1332,7 +1377,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy, isDemo = false, pla
 function PlaceDetails({
   place, visits, ratings, favorites = [], favoriteSchemaReady = true, ratingSchemaReady, members, currentUser,
   placeImages = [], placeImagesSchemaReady = true, isDemo = false,
-  onSaveImpression, onSavePlaceImage, onDeletePlaceImage, onToggleFavorite, onUnvisit,
+  onSaveImpression, onSavePlaceImage, onDeletePlaceImage, onToggleFavorite, onUnvisit, onOpenProfile,
   onClose, onDelete, onRename, onShareToGroup, busy
 }) {
   const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
@@ -1475,10 +1520,10 @@ function PlaceDetails({
           <ImpressionPhoto src={photo.image_url}/>
         </div>}
         <div className="rating-person-head">
-          <ProfileAvatar member={member} className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')} role={isMe ? 'mine' : 'friend'} fallback={isMe ? 'Я' : 'Друг'} />
+          <ProfileAvatar member={member} className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')} role={isMe ? 'mine' : 'friend'} fallback={isMe ? 'Я' : 'Друг'} onClick={() => onOpenProfile?.(member)} />
           <div className="rating-person-title">
             <b>{member?.display_name || (isMe ? 'Ты' : 'Друг')}{isMe ? <i>это ты</i> : null}</b>
-            <small>{visit ? `${formatVisitCount(getVisitCount(visit))} · первое посещение ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
+            <small>{visit ? `${formatVisitCount(getVisitCount(visit))} · с ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
           </div>
           <strong className="rating-person-average">{average !== null ? <AnimatedNumber value={average} decimals={1}/> : '—'}</strong>
           {isMe && !editingMyImpression && <button className="rating-edit-button" type="button"
@@ -1695,9 +1740,9 @@ function RestaurantRow({
   </button>;
 }
 
-function ShareModal({ collection, members, isDemo, onClose, onCopy }) {
+function ShareModal({ collection, members, isDemo, onClose, onCopy, onOpenProfile }) {
   return <Modal title="Ваша группа" subtitle="Пригласи одного человека в вашу общую карту." onClose={onClose}>
-    <div className="share-preview"><div className="share-avatars">{members.slice(0, 2).map((m, i) => <ProfileAvatar member={m} className="avatar" role={i === 0 ? 'mine' : 'friend'} key={m.user_id} />)}</div><div><b>{collection?.name || 'МЗС'}</b><small>{members.length} / 2 участника</small></div><BadgeCheck size={18} /></div>
+    <div className="share-preview"><div className="share-avatars">{members.slice(0, 2).map((m, i) => <ProfileAvatar member={m} className="avatar" role={i === 0 ? 'mine' : 'friend'} key={m.user_id} onClick={() => onOpenProfile?.(m)} />)}</div><div><b>{collection?.name || 'МЗС'}</b><small>{members.length} / 2 участника</small></div><BadgeCheck size={18} /></div>
     <div className="invite-code-box"><span>КОД ПРИГЛАШЕНИЯ</span><div><strong>{collection?.invite_code || '—'}</strong><button className="button secondary compact" onClick={onCopy}><Copy size={14} /> Копировать</button></div></div>
     {isDemo ? <div className="demo-note"><Info size={15} /> Сейчас открыт локальный предпросмотр. Чтобы код работал у друга на другом устройстве, подключи Supabase и опубликуй сайт.</div> : <div className="demo-note"><ShieldCheck size={15} /> Код даёт доступ к общей коллекции. Передавай его только другу.</div>}
     <div className="modal-actions"><button className="button primary full" onClick={onCopy}><Share2 size={16} /> Скопировать код приглашения</button></div>
@@ -1709,7 +1754,8 @@ function SettingsModal({
   user, member, avatarSchemaReady, coverSchemaReady, colorSchemaReady, profileCustomizationSchemaReady, isDemo,
   notificationPermission, notificationPushReady, notificationPreferences,
   onEnableNotifications, onToggleNotification,
-  onSaveName, onSaveAvatar, onRemoveAvatar, onSaveCover, onRemoveCover, onSaveColor, onSaveStatus, onSignOut, onClose
+  onSaveName, onSaveAvatar, onRemoveAvatar, onSaveCover, onRemoveCover, onSaveColor, onSaveStatus, onSignOut, onClose,
+  onOpenProfile
 }) {
   const [avatarDraft, setAvatarDraft] = useState('');
   const [coverDraft, setCoverDraft] = useState('');
@@ -1810,7 +1856,7 @@ function SettingsModal({
       <div className="settings-profile-heading">
         <span className="settings-avatar-wrap">
           {avatarDraft ? <span className="profile-avatar settings-avatar"><img src={avatarDraft} alt="Предпросмотр" /></span>
-            : <ProfileAvatar member={member} className="settings-avatar" role="mine" fallback="Я" />}
+            : <ProfileAvatar member={member} className="settings-avatar" role="mine" fallback="Я" onClick={() => onOpenProfile?.(member)} />}
         </span>
         <div className="settings-profile-copy">
           <b>{member?.display_name || user?.email?.split('@')[0] || 'Мой профиль'}</b>
@@ -1977,7 +2023,7 @@ function GroupChatModal({
   notificationPermission, notificationPushReady, notificationPreferences, onSend, onEditMessage, onDeleteMessage,
   onSharePlace, onOpenPlace, onEnableNotifications, onClose,
   mode, onModeChange, groups, groupMembers, targetUserId, onSelectUser, onlineMemberIds, presenceReady,
-  directUnreadCounts = {}, restaurants = [], visits = []
+  directUnreadCounts = {}, restaurants = [], visits = [], onOpenProfile
 }) {
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState(null);
@@ -1993,7 +2039,6 @@ function GroupChatModal({
   const wasNearBottomRef = useRef(true);
   const [animatedMessageId, setAnimatedMessageId] = useState(null);
   const [showNewMessagesButton, setShowNewMessagesButton] = useState(false);
-  const [profileMember, setProfileMember] = useState(null);
   const typingChannelRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const people = [...new Map(groupMembers.filter(member => member.user_id !== currentUserId).map(member => [member.user_id, member])).values()]
@@ -2348,22 +2393,25 @@ function GroupChatModal({
           ).map(group => group.name).filter(Boolean).join(' · ');
           const online = onlineSet.has(person.user_id);
           const unreadCount = Number(directUnreadCounts[person.user_id]) || 0;
-          return <button key={person.user_id} type="button"
-            className={cx(targetUserId === person.user_id && 'active', unreadCount > 0 && 'has-unread')}
-            onClick={() => { cancelComposerMode(); onSelectUser(person.user_id); }}>
-            <ProfileAvatar member={person} className="chat-directory-avatar" fallback="?"/>
-            <span className="chat-person-info">
-              <b>{person.display_name || 'Участник'}</b>
-              <small>{sharedGroups || 'Участник твоей сети'}</small>
-            </span>
-            {unreadCount > 0 && <span className="chat-person-unread" aria-label={unreadCount + ' непрочитанных сообщений'} title={unreadCount + ' непрочитанных сообщений'}>
-              <i aria-hidden="true"/><b>{unreadCount > 99 ? '99+' : unreadCount}</b>
-            </span>}
-            <span className="chat-person-status">
-              <i className={cx('chat-presence-dot', presenceReady && online && 'online')}/>
-              {personPresence(person.user_id)}
-            </span>
-          </button>;
+          return <div key={person.user_id}
+            className={cx('chat-person-entry', targetUserId === person.user_id && 'active', unreadCount > 0 && 'has-unread')}>
+            <ProfileAvatar member={person} className="chat-directory-avatar" fallback="?"
+              onClick={() => onOpenProfile?.(person)}/>
+            <button type="button" className="chat-person-open"
+              onClick={() => { cancelComposerMode(); onSelectUser(person.user_id); }}>
+              <span className="chat-person-info">
+                <b>{person.display_name || 'Участник'}</b>
+                <small>{sharedGroups || 'Участник твоей сети'}</small>
+              </span>
+              {unreadCount > 0 && <span className="chat-person-unread" aria-label={unreadCount + ' непрочитанных сообщений'} title={unreadCount + ' непрочитанных сообщений'}>
+                <i aria-hidden="true"/><b>{unreadCount > 99 ? '99+' : unreadCount}</b>
+              </span>}
+              <span className="chat-person-status">
+                <i className={cx('chat-presence-dot', presenceReady && online && 'online')}/>
+                {personPresence(person.user_id)}
+              </span>
+            </button>
+          </div>;
         }) : <div className="chat-list-empty">В твоих группах пока нет других участников.</div>}
       </div>}
 
@@ -2428,7 +2476,7 @@ function GroupChatModal({
                   setReplySwipe(null);
                 }}>
                 <button type="button" className="chat-message-avatar-button"
-                  onClick={event => { event.stopPropagation(); setProfileMember(sender); }}
+                  onClick={event => { event.stopPropagation(); onOpenProfile?.(sender); }}
                   onTouchStart={event => event.stopPropagation()}
                   onTouchMove={event => event.stopPropagation()}
                   onTouchEnd={event => event.stopPropagation()}
@@ -2532,34 +2580,7 @@ function GroupChatModal({
       </>}
     </div>
   </Modal>
-  {profileMember && <Modal title="Профиль" subtitle={profileMember.display_name || 'Участник'}
-    onClose={() => setProfileMember(null)} className="chat-mini-profile-modal">
-    <div className="chat-mini-profile">
-      <section className="chat-mini-profile-hero">
-        {profileMember.cover_url
-          ? <img className="chat-mini-profile-cover" src={profileMember.cover_url} alt="" draggable="false"/>
-          : <div className="chat-mini-profile-cover-placeholder"/>}
-        <div className="chat-mini-profile-shade"/>
-        <div className="chat-mini-profile-identity">
-          <ProfileAvatar member={profileMember} className="chat-mini-profile-avatar"
-            role={profileMember.user_id === currentUserId ? 'mine' : 'friend'} fallback="?"/>
-          <div>
-            <b>{profileMember.display_name || (profileMember.user_id === currentUserId ? 'Ты' : 'Участник')}</b>
-            <span className="chat-mini-profile-presence">
-              <i className={cx('chat-presence-dot', presenceReady && onlineSet.has(profileMember.user_id) && 'online')}/>
-              {personPresence(profileMember.user_id)}
-            </span>
-          </div>
-        </div>
-      </section>
-      <section className="chat-mini-profile-status">
-        <small>СТАТУС</small>
-        {profileMember.status_text
-          ? <p><span>{profileMember.status_emoji || '💬'}</span>{profileMember.status_text}</p>
-          : <p className="muted">Статус не установлен</p>}
-      </section>
-    </div>
-  </Modal>}
+
   </>;
 }
 
@@ -2684,7 +2705,7 @@ function TasteHeatmap({ ratings = [], comparisonRatings = [], title = 'Карт�
   </section>;
 }
 
-function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], personalUserId = null, title = 'Избранное', onOpenPlace }) {
+function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], personalUserId = null, title = 'Избранное', onOpenPlace, onOpenProfile }) {
   const personalMode = personalUserId !== null && personalUserId !== undefined;
   const [expanded, setExpanded] = useState(false);
   const scopedFavorites = personalMode ? favorites.filter(item => item.user_id === personalUserId) : favorites;
@@ -2715,27 +2736,30 @@ function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], p
           );
           const count = item.users.size;
           const countLabel = count === 1 ? 'участник' : count >= 2 && count <= 4 ? 'участника' : 'участников';
-          const FavoriteRow = onOpenPlace ? 'button' : 'div';
           const placeTitle = item.place.custom_name || item.place.name || 'Мак';
-          return <FavoriteRow type={onOpenPlace ? 'button' : undefined}
-            className={cx('stats-favorite-row', onOpenPlace && 'stats-favorite-row-action')}
-            key={item.place.id}
-            onClick={onOpenPlace ? () => onOpenPlace(item.place.id) : undefined}
-            aria-label={onOpenPlace ? 'Открыть ' + placeTitle + ' на карте' : undefined}>
+          return <div className={cx('stats-favorite-row', onOpenPlace && 'stats-favorite-row-action')}
+            key={item.place.id}>
             <span className="stats-favorite-mark"><Heart size={15} fill="currentColor"/></span>
-            <span className="stats-favorite-place">
-              <b>{placeTitle}</b>
-              <small>{formatLocationLine(item.place) || 'Адрес не указан'}</small>
-            </span>
+            {onOpenPlace
+              ? <button type="button" className="stats-favorite-place stats-favorite-place-action"
+                  onClick={() => onOpenPlace(item.place.id)} aria-label={'Открыть ' + placeTitle + ' на карте'}>
+                  <b>{placeTitle}</b>
+                  <small>{formatLocationLine(item.place) || 'Адрес не указан'}</small>
+                </button>
+              : <span className="stats-favorite-place">
+                  <b>{placeTitle}</b>
+                  <small>{formatLocationLine(item.place) || 'Адрес не указан'}</small>
+                </span>}
             {!personalMode && <span className="stats-favorite-users">
               <span className="stats-favorite-avatars">
                 {itemMembers.slice(0, 3).map(member => <ProfileAvatar key={member.user_id}
-                  member={member} className="stats-favorite-avatar" fallback="?"/>)}
+                  member={member} className="stats-favorite-avatar" fallback="?"
+                  onClick={() => onOpenProfile?.(member)}/>)}
               </span>
               <b>{count} {countLabel}</b>
             </span>}
             {onOpenPlace && <ChevronRight className="stats-favorite-open" size={15}/>}
-          </FavoriteRow>;
+          </div>;
         })}
         {items.length > 5 && <button type="button" className="stats-favorite-expand"
           onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>
@@ -2746,7 +2770,7 @@ function StatsFavoritePlaces({ favorites = [], restaurants = [], members = [], p
   </section>;
 }
 
-function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings, favorites = [], comparisonRatings, showingAll, onOpenPlace, onClose }) {
+function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings, favorites = [], comparisonRatings, showingAll, onOpenPlace, onOpenProfile, onClose }) {
   if (!member) return null;
   const ownVisits = visits.filter(row => row.user_id === member.user_id);
   const ownRatings = ratings.filter(row => row.user_id === member.user_id);
@@ -2794,7 +2818,7 @@ function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings,
           : <div className="stats-profile-cover-placeholder" style={{ '--profile-accent': personColor(member) }}/>}
         <div className="stats-profile-cover-shade"/>
         <div className="stats-profile-heading">
-          <ProfileAvatar member={member} className="stats-profile-avatar" role={member.user_id === member.currentUserId ? 'mine' : 'friend'}/>
+          <ProfileAvatar member={member} className="stats-profile-avatar" role={member.user_id === member.currentUserId ? 'mine' : 'friend'} onClick={() => onOpenProfile?.(member)}/>
           <div className="stats-profile-identity">
             <b>{member.user_id === member.currentUserId ? 'Ты' : (member.display_name || 'Участник')}</b>
             {member.status_text
@@ -2839,7 +2863,7 @@ function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings,
             </div>}
       </div>
       <StatsFavoritePlaces favorites={ownFavorites} restaurants={restaurants} members={[member]}
-        personalUserId={member.user_id} title="Избранные маки" onOpenPlace={onOpenPlace}/>
+        personalUserId={member.user_id} title="Избранные маки" onOpenPlace={onOpenPlace} onOpenProfile={onOpenProfile}/>
     </div>
     </div>
     </div>,
@@ -2847,7 +2871,7 @@ function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings,
   );
 }
 
-function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,visits,ratings,favorites=[],members=[],onOpenPlace}) {
+function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,visits,ratings,favorites=[],members=[],onOpenPlace,onOpenProfile}) {
   const visitedCount=new Set(visits.map(row=>row.restaurant_id).filter(Boolean)).size;
   const totalVisitCount=visits.reduce((sum,row)=>sum+getVisitCount(row),0);
   const average=getGroupRatingSummary(ratings).average;
@@ -2919,7 +2943,7 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
     </div>
     <TasteHeatmap ratings={ratings} title="Карта вкусов" comparisonLabel=""/>
     <StatsFavoritePlaces favorites={favorites} restaurants={restaurants} members={members}
-      title={showingAll ? 'Избранное во всех группах' : 'Избранное участников'} onOpenPlace={onOpenPlace}/>
+      title={showingAll ? 'Избранное во всех группах' : 'Избранное участников'} onOpenPlace={onOpenPlace} onOpenProfile={onOpenProfile}/>
     <div className="stats-aggregate-card stats-aggregate-top-places">
       <div className="stats-aggregate-card-head"><b>Лучшие маки</b><small>Средняя оценка участников</small></div>
       {topPlaces.length?topPlaces.map((item,index)=>{
@@ -2945,11 +2969,11 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
   </section>;
 }
 
-function StatsParticipants({members,visits,ratings,favorites=[],currentUserId,showingAll,onSelect}) {
+function StatsParticipants({members,visits,ratings,favorites=[],currentUserId,showingAll,onSelect,onOpenProfile}) {
   return <section className="stats-participants">
     <div className="stats-participants-heading">
       <div><h3>{showingAll?'Участники всех групп':'Участники группы'}</h3>
-        <p>{showingAll?'Каждый человек показан один раз':'Карточка участника открывает его личную статистику'}</p></div>
+        <p>{showingAll?'Каждый человек показан один раз':'Нажми на участника, чтобы открыть его статистику'}</p></div>
       <span>{members.length}</span>
     </div>
     <div className="stats-participant-grid">
@@ -2961,23 +2985,30 @@ function StatsParticipants({members,visits,ratings,favorites=[],currentUserId,sh
         const average=getGroupRatingSummary(ownRatings).average;
         const groupCount=Array.isArray(member.groupIds)?member.groupIds.length:1;
         const isMe=member.user_id===currentUserId;
-        return <button type="button" className="stats-participant-card" key={member.user_id} onClick={()=>onSelect(member.user_id)}>
-          <span className="stats-participant-avatar"><ProfileAvatar member={member} className="stats-avatar-image" role={isMe?'mine':'friend'} fallback="?"/></span>
-          <span className="stats-participant-info"><b>{isMe?'Ты':(member.display_name||'Участник')}</b>
-            <small><AnimatedNumber value={visitCount}/> посещено · <AnimatedNumber value={ownRatings.length}/> оценок · <AnimatedNumber value={favoriteCount}/> в избранном</small>
-            {showingAll&&<em>{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</em>}</span>
-          <strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}</strong><ChevronRight size={15}/>
-        </button>;
+        return <div className="stats-participant-card" key={member.user_id}>
+          <span className="stats-participant-avatar">
+            <ProfileAvatar member={member} className="stats-avatar-image" role={isMe?'mine':'friend'} fallback="?"
+              onClick={() => onOpenProfile?.(member)}/>
+          </span>
+          <button type="button" className="stats-participant-main" onClick={()=>onSelect(member.user_id)}
+            aria-label={'Открыть статистику: ' + (isMe?'Ты':(member.display_name||'Участник'))}>
+            <span className="stats-participant-info"><b>{isMe?'Ты':(member.display_name||'Участник')}</b>
+              <small><AnimatedNumber value={visitCount}/> посещено · <AnimatedNumber value={ownRatings.length}/> оценок · <AnimatedNumber value={favoriteCount}/> в избранном</small>
+              {showingAll&&<em>{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</em>}
+            </span>
+            <strong>{average===null?'—':<AnimatedNumber value={average} decimals={1}/>}</strong><ChevronRight size={15}/>
+          </button>
+        </div>;
       })}
       {!members.length&&<div className="stats-aggregate-empty">Участники ещё не добавлены.</div>}
     </div>
   </section>;
 }
 
-function InsightsModal({initialTab,collection,restaurants,visits,ratings,favorites=[],members,currentUserId,events,activityReady,allGroupInsights,allGroupInsightsLoading,groupsCount=1,onLoadAllGroupInsights,onOpenPlace,onClose}) {
+function InsightsModal({initialTab,initialScope='group',initialStatsUserId=null,collection,restaurants,visits,ratings,favorites=[],members,currentUserId,events,activityReady,allGroupInsights,allGroupInsightsLoading,groupsCount=1,onLoadAllGroupInsights,onOpenPlace,onOpenProfile,onClose}) {
   const tab=initialTab==='activity'?'activity':'stats';
-  const [scope,setScope]=useState('group');
-  const [selectedStatsUserId,setSelectedStatsUserId]=useState(null);
+  const [scope,setScope]=useState(initialScope==='all'?'all':'group');
+  const [selectedStatsUserId,setSelectedStatsUserId]=useState(initialStatsUserId);
   const showingAll=scope==='all';
   const data=showingAll&&allGroupInsights?allGroupInsights:{restaurants,visits,ratings,favorites,members,events,collectionNames:{}};
   const viewRestaurants=data.restaurants||[];
@@ -3002,9 +3033,10 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,favorit
       : tab==='stats' ? <div className="insights-content stats-dashboard stats-rebuilt-dashboard">
         <StatsAggregateDashboard showingAll={showingAll} collection={collection} groupsCount={groupsCount}
           restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings}
-          favorites={viewFavorites} members={viewMembers} onOpenPlace={onOpenPlace}/>
+          favorites={viewFavorites} members={viewMembers} onOpenPlace={onOpenPlace} onOpenProfile={onOpenProfile}/>
         <StatsParticipants members={viewMembers} visits={viewVisits} ratings={viewRatings}
-          favorites={viewFavorites} currentUserId={currentUserId} showingAll={showingAll} onSelect={setSelectedStatsUserId}/>
+          favorites={viewFavorites} currentUserId={currentUserId} showingAll={showingAll}
+          onSelect={setSelectedStatsUserId} onOpenProfile={onOpenProfile}/>
       </div> : <div className="insights-content activity-content">
         {!activityReady?<div className="insight-empty"><Activity size={22}/><b>История пока не подключена</b>
           <p>Чтобы сохранять события, один раз выполни файл <code>supabase/migrate-v12.sql</code> в SQL Editor Supabase. Существующие посещения и оценки сохранятся.</p>
@@ -3016,7 +3048,8 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,favorit
             const actorName=actor?.display_name||(event.actor_id===currentUserId?'Ты':'Участник');
             const formatted=formatActivity(event,actorName,groupLabel||collection?.name||'Группа');
             return <div className="activity-event" key={event.id}>
-              <ProfileAvatar member={actor} className="activity-event-avatar" role={event.actor_id===currentUserId?'mine':'friend'} fallback="?"/>
+              <ProfileAvatar member={actor} className="activity-event-avatar" role={event.actor_id===currentUserId?'mine':'friend'} fallback="?"
+                onClick={() => onOpenProfile?.(actor || { user_id:event.actor_id, display_name:actorName })}/>
               <div className="activity-event-copy">
                 <p><b>{actorName}</b></p>
                 <div className="activity-event-message">{formatted.body}</div>
@@ -3033,7 +3066,7 @@ function InsightsModal({initialTab,collection,restaurants,visits,ratings,favorit
     showingAll={showingAll} totalPlaces={viewRestaurants.length}
     restaurants={viewRestaurants} visits={viewVisits} ratings={viewRatings} favorites={viewFavorites}
     comparisonRatings={viewRatings.filter(rating=>rating.user_id!==selectedMember.user_id)}
-    onOpenPlace={onOpenPlace} onClose={()=>setSelectedStatsUserId(null)}/>}
+    onOpenPlace={onOpenPlace} onOpenProfile={onOpenProfile} onClose={()=>setSelectedStatsUserId(null)}/>}
   </>;
 }
 
@@ -3095,6 +3128,8 @@ function App() {
   const notificationDeepLinkRef = useRef('');
   const [showInsights, setShowInsights] = useState(false);
   const [insightsTab, setInsightsTab] = useState('stats');
+  const [profilePreviewMember, setProfilePreviewMember] = useState(null);
+  const [profileStatsLaunch, setProfileStatsLaunch] = useState(null);
   const [ratingFilter, setRatingFilter] = useState('all');
   const [needsGroup, setNeedsGroup] = useState(false);
   const [search, setSearch] = useState('');
@@ -3137,6 +3172,34 @@ function App() {
 
   const activeUser = isDemo ? { id: demoActiveUser } : currentUser;
   const activeMember = members.find(m => m.user_id === activeUser?.id);
+  const openUserProfile = useCallback(member => {
+    const userId = member?.user_id;
+    if (!userId) return;
+    const directoryMember = [
+      ...(profileDirectoryMembers || []),
+      ...(members || []),
+      ...(allGroupInsights?.members || [])
+    ].find(candidate => candidate.user_id === userId);
+    setProfilePreviewMember({
+      ...(directoryMember || {}),
+      ...(member || {}),
+      display_name: member?.display_name && member.display_name !== 'Участник'
+        ? member.display_name : directoryMember?.display_name || member?.display_name || 'Участник',
+      avatar_url: member?.avatar_url || directoryMember?.avatar_url || null,
+      cover_url: member?.cover_url || directoryMember?.cover_url || null,
+      status_text: member?.status_text ?? directoryMember?.status_text ?? '',
+      status_emoji: member?.status_emoji || directoryMember?.status_emoji || '💬',
+      color_hex: member?.color_hex || directoryMember?.color_hex
+    });
+  }, [profileDirectoryMembers, members, allGroupInsights?.members]);
+  const openProfileStatistics = useCallback(member => {
+    const userId = member?.user_id || profilePreviewMember?.user_id;
+    if (!userId) return;
+    setProfilePreviewMember(null);
+    setProfileStatsLaunch({ userId, scope: 'all' });
+    setInsightsTab('stats');
+    setShowInsights(true);
+  }, [profilePreviewMember?.user_id]);
 
   useEffect(() => {
     const handleOnline = () => { setIsOnline(true); setOfflineSyncStatus('pending'); };
@@ -6379,17 +6442,20 @@ useEffect(() => {
         </div>
 
         <div className="pair-panel">
-          <div className="pair-person you">
+          <button type="button" className="pair-person you profile-trigger"
+            onClick={() => openUserProfile(activeMember || { user_id:activeUser?.id, display_name:'Ты' })}
+            aria-label="Открыть профиль: Ты">
             <ProfileAvatar member={activeMember} className="pair-person-avatar" role="mine" fallback="Я" />
             <span className="pair-person-copy"><b>{activeMember?.display_name || 'Ты'}</b><small><AnimatedNumber value={mineCount}/> {mineCount === 1 ? 'мак' : 'маков'}</small></span>
             <span className="pair-status-dot mine" style={{ backgroundColor: currentUserColor }} />
-          </div>
+          </button>
           <span className="pair-panel-divider" />
-          {friendMember ? <div className="pair-person">
+          {friendMember ? <button type="button" className="pair-person profile-trigger"
+            onClick={() => openUserProfile(friendMember)} aria-label={'Открыть профиль: ' + (friendMember.display_name || 'Друг')}>
             <ProfileAvatar member={friendMember} className="pair-person-avatar" role="friend" fallback="Друг" />
             <span className="pair-person-copy"><b>{friendMember.display_name || 'Друг'}</b><small><AnimatedNumber value={friendCount}/> {friendCount === 1 ? 'мак' : 'маков'}</small></span>
             <span className="pair-status-dot friend" style={{ backgroundColor: friendUserColor }} />
-          </div> : <button className="pair-invite-empty" onClick={() => setShowShare(true)}>
+          </button> : <button className="pair-invite-empty" onClick={() => setShowShare(true)}>
             <span className="pair-person-avatar waiting">+</span><span><b>Пригласить друга</b><small>В группе пока только ты</small></span><ChevronRight size={16} />
           </button>}
         </div>
@@ -6454,7 +6520,7 @@ useEffect(() => {
               placeImages={placeCardImages} placeImagesSchemaReady={placeCardImagesSchemaReady} isDemo={isDemo}
               onSavePlaceImage={savePlaceCardImage} onDeletePlaceImage={deletePlaceCardImage}
               onToggleFavorite={togglePlaceFavorite} onUnvisit={unvisitPlace}
-              members={members} currentUser={activeUser} onSaveImpression={saveImpression}
+              members={members} currentUser={activeUser} onSaveImpression={saveImpression} onOpenProfile={openUserProfile}
               onClose={closeSelectedPlace} onDelete={setDeletePlace}
               onShareToGroup={sharePlaceFromDetails}
               busy={busy} onRename={renamePlace} />
@@ -6477,7 +6543,10 @@ useEffect(() => {
       groups={availableGroups} groupMembers={profileDirectoryMembers.length ? profileDirectoryMembers : members.map(member => ({ ...member, collection_id: collection?.id }))}
       targetUserId={chatTargetUserId} onSelectUser={id => setChatTargetUserId(id)}
       onlineMemberIds={onlineMemberIds} presenceReady={presenceReady}
-      directUnreadCounts={directUnreadCounts} />}
+      directUnreadCounts={directUnreadCounts} onOpenProfile={openUserProfile} />}
+    {profilePreviewMember && <UserMiniProfileModal member={profilePreviewMember} currentUserId={activeUser?.id}
+      onlineMemberIds={onlineMemberIds} presenceReady={presenceReady}
+      onOpenStatistics={openProfileStatistics} onClose={() => setProfilePreviewMember(null)} />}
     {showKeyboardHelp && <KeyboardShortcutsModal onClose={() => setShowKeyboardHelp(false)} />}
     {showAdd && <PlaceForm initial={pendingPlace} busy={busy} isDemo={isDemo} placeImagesSchemaReady={placeCardImagesSchemaReady}
       onClose={() => setShowAdd(false)} onPick={startMapPick} onSave={handleAddPlace} />}
@@ -6485,14 +6554,15 @@ useEffect(() => {
       displayName={activeMember?.display_name || currentUser?.email?.split('@')[0] || 'Участник'}
       onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onLeave={leaveGroup} onClose={() => setShowGroupManager(false)} />}
     {showShare && <ShareModal collection={collection} members={members} isDemo={isDemo}
-      onClose={() => setShowShare(false)} onCopy={handleCopyInvite} />}
+      onClose={() => setShowShare(false)} onCopy={handleCopyInvite} onOpenProfile={openUserProfile} />}
     {showInsights && <InsightsModal initialTab={insightsTab} collection={collection} restaurants={restaurants}
       visits={visits} ratings={ratings} favorites={placeFavorites} members={members} currentUserId={activeUser?.id}
       events={activityEvents} activityReady={activitySchemaReady}
       allGroupInsights={allGroupInsights} allGroupInsightsLoading={allGroupInsightsLoading}
       groupsCount={availableGroups.length || 1}
-      onLoadAllGroupInsights={loadAllGroupInsights} onOpenPlace={openInsightPlace}
-      onClose={() => setShowInsights(false)} />}
+      initialScope={profileStatsLaunch?.scope || 'group'} initialStatsUserId={profileStatsLaunch?.userId || null}
+      onLoadAllGroupInsights={loadAllGroupInsights} onOpenPlace={openInsightPlace} onOpenProfile={openUserProfile}
+      onClose={() => { setShowInsights(false); setProfileStatsLaunch(null); }} />}
     {showAdminPanel && canSeeAdminPanel && <AdminPanel onClose={() => setShowAdminPanel(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember}
       avatarSchemaReady={avatarSchemaReady} coverSchemaReady={coverSchemaReady} colorSchemaReady={colorSchemaReady}
@@ -6503,7 +6573,8 @@ useEffect(() => {
       onSaveName={saveProfileName} onSaveColor={saveProfileColor} onSaveStatus={saveProfileStatus}
       onSaveAvatar={saveProfileAvatar} onRemoveAvatar={removeProfileAvatar}
       onSaveCover={saveProfileCover} onRemoveCover={removeProfileCover}
-      onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)} />}
+      onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)}
+      onOpenProfile={openUserProfile} />}
     {deletePlace && <ConfirmDelete place={deletePlace} onCancel={() => setDeletePlace(null)} onConfirm={deleteRestaurant} busy={busy} />}
     {isDemo && <div className="demo-switcher"><span>Предпросмотр:</span><button className={demoActiveUser === 'demo-me' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-me')}>Я</button><button className={demoActiveUser === 'demo-friend' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-friend')}>Друг</button></div>}
     {notice && <div className={cx('toast', /офлайн|нет сети|подключения к интернету|онлайн/i.test(notice) && 'toast-offline')}>
