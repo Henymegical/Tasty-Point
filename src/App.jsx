@@ -31,6 +31,23 @@ function base64UrlToUint8Array(value) {
   return Uint8Array.from(raw, character => character.charCodeAt(0));
 }
 
+function readableError(value) {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (value instanceof Error) return readableError(value.message);
+  if (value && typeof value === 'object') {
+    for (const key of ['message', 'error_description', 'error', 'details', 'hint']) {
+      const candidate = value[key];
+      if (candidate && candidate !== value) {
+        const message = readableError(candidate);
+        if (message) return message;
+      }
+    }
+    try { return JSON.stringify(value).slice(0, 420); } catch { return 'Неизвестная ошибка'; }
+  }
+  return '';
+}
+
 function readNotificationPreferences() {
   const defaults = { messages: true, activity: false };
   try {
@@ -2901,7 +2918,8 @@ function App() {
   }, [isDemo, currentUser?.id, presenceGroupKey]);
 
   const notify = useCallback(message => {
-    setNotice(message);
+    const text = readableError(message);
+    setNotice(text || 'Произошла неизвестная ошибка');
     clearTimeout(noticeTimer.current);
     noticeTimer.current = setTimeout(() => setNotice(''), 3200);
   }, []);
@@ -2980,8 +2998,29 @@ function App() {
       });
       throw new Error('Не удалось связаться с сервером МЗС при сохранении push-подписки. Проверь адрес сайта и интернет-соединение.');
     }
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || ('Сервер не сохранил подписку устройства (HTTP ' + response.status + ').'));
+    const responseText = await response.text().catch(() => '');
+    let payload = {};
+    try { payload = responseText ? JSON.parse(responseText) : {}; } catch {}
+    if (!response.ok) {
+      const serverError = readableError(payload?.error || payload?.message || responseText);
+      const proxy = response.headers.get('x-mzs-api-proxy') || 'неизвестный маршрут';
+      const upstreamStatus = response.headers.get('x-mzs-upstream-status');
+      console.error('[МЗС push] Сервер отклонил сохранение подписки', {
+        status: response.status, upstreamStatus, proxy, response: responseText.slice(0, 600)
+      });
+      throw new Error(
+        'Не удалось сохранить подписку (HTTP ' + response.status + ').' +
+        (upstreamStatus ? ' Ответ API: HTTP ' + upstreamStatus + '.' : '') +
+        (serverError ? ' ' + serverError : '')
+      );
+    }
+    if (payload?.status !== 'subscribed') {
+      console.error('[МЗС push] Неожиданный ответ при сохранении подписки', {
+        status: response.status, proxy: response.headers.get('x-mzs-api-proxy'),
+        response: responseText.slice(0, 600)
+      });
+      throw new Error('Сервер вернул неожиданный ответ при сохранении push-подписки. Проверь соединение с Cloudflare.');
+    }
     return true;
   }, [notificationPreferences]);
 

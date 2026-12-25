@@ -54,19 +54,36 @@ export default {
       // Preserve method, body, query string and authorization headers for
       // the existing Vercel API handlers. Let fetch set the upstream Host.
       const headers = new Headers(request.headers);
-      headers.delete("host");
+      // Hop-by-hop headers and the original Host/length do not describe the
+      // new request to Vercel and can make a streamed body fail upstream.
+      for (const name of [
+        "host", "content-length", "content-encoding", "transfer-encoding",
+        "connection", "keep-alive", "proxy-connection", "upgrade"
+      ]) headers.delete(name);
+
       const init = {
         method: request.method,
         headers,
         redirect: "manual"
       };
       if (request.method !== "GET" && request.method !== "HEAD") {
-        init.body = request.body;
+        // API payloads here are small JSON documents. Buffering avoids forwarding
+        // a one-shot incoming stream with stale framing headers to the Vercel API.
+        init.body = await request.arrayBuffer();
       }
 
       const upstreamResponse = await fetch(new Request(upstreamUrl, init));
       const responseHeaders = new Headers(upstreamResponse.headers);
       responseHeaders.set("X-MZS-API-Proxy", "cloudflare-worker");
+      responseHeaders.set("X-MZS-Upstream-Status", String(upstreamResponse.status));
+      if (!upstreamResponse.ok) {
+        console.error("MZS Cloudflare API upstream returned an error", {
+          path: pathname,
+          method: request.method,
+          status: upstreamResponse.status,
+          vercelRequestId: upstreamResponse.headers.get("x-vercel-id") || ""
+        });
+      }
       return new Response(upstreamResponse.body, {
         status: upstreamResponse.status,
         statusText: upstreamResponse.statusText,
