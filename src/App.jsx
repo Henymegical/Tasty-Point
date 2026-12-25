@@ -3198,6 +3198,11 @@ function App() {
     setProfilePreviewMember(null);
     setProfileStatsLaunch({ userId, scope: 'all' });
     setInsightsTab('stats');
+    setShowChat(false);
+    setShowShare(false);
+    setShowSettings(false);
+    setShowGroupManager(false);
+    setShowAdminPanel(false);
     setShowInsights(true);
   }, [profilePreviewMember?.user_id]);
 
@@ -6386,11 +6391,17 @@ useEffect(() => {
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
       <div className="brand-wordmark"><b>Мака за строчество</b></div>
-      <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
-        type="button" title="Аккаунт" aria-label="Аккаунт" onClick={() => setShowSettings(true)}>
-        {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
-        <span className="account-label">Аккаунт</span>
-      </button>
+      <div className="topbar-account-group" aria-label="Профиль и настройки аккаунта">
+        <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
+          type="button" title="Открыть профиль" aria-label="Открыть мой профиль"
+          onClick={() => openUserProfile(activeMember || { user_id:activeUser?.id, display_name:'Ты' })}>
+          {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
+        </button>
+        <button type="button" className="topbar-settings-shortcut" title="Настройки аккаунта"
+          aria-label="Настройки аккаунта" onClick={() => setShowSettings(true)}>
+          <Settings size={16}/>
+        </button>
+      </div>
     </header>
     <div className="app-body">
     <aside className="nav-rail" aria-label="Навигация МЗС">
@@ -6544,9 +6555,6 @@ useEffect(() => {
       targetUserId={chatTargetUserId} onSelectUser={id => setChatTargetUserId(id)}
       onlineMemberIds={onlineMemberIds} presenceReady={presenceReady}
       directUnreadCounts={directUnreadCounts} onOpenProfile={openUserProfile} />}
-    {profilePreviewMember && <UserMiniProfileModal member={profilePreviewMember} currentUserId={activeUser?.id}
-      onlineMemberIds={onlineMemberIds} presenceReady={presenceReady}
-      onOpenStatistics={openProfileStatistics} onClose={() => setProfilePreviewMember(null)} />}
     {showKeyboardHelp && <KeyboardShortcutsModal onClose={() => setShowKeyboardHelp(false)} />}
     {showAdd && <PlaceForm initial={pendingPlace} busy={busy} isDemo={isDemo} placeImagesSchemaReady={placeCardImagesSchemaReady}
       onClose={() => setShowAdd(false)} onPick={startMapPick} onSave={handleAddPlace} />}
@@ -6555,7 +6563,7 @@ useEffect(() => {
       onSwitch={switchGroup} onCreate={createGroup} onJoin={joinGroup} onLeave={leaveGroup} onClose={() => setShowGroupManager(false)} />}
     {showShare && <ShareModal collection={collection} members={members} isDemo={isDemo}
       onClose={() => setShowShare(false)} onCopy={handleCopyInvite} onOpenProfile={openUserProfile} />}
-    {showInsights && <InsightsModal initialTab={insightsTab} collection={collection} restaurants={restaurants}
+    {showInsights && <InsightsModal key={profileStatsLaunch?.userId || 'default'} initialTab={insightsTab} collection={collection} restaurants={restaurants}
       visits={visits} ratings={ratings} favorites={placeFavorites} members={members} currentUserId={activeUser?.id}
       events={activityEvents} activityReady={activitySchemaReady}
       allGroupInsights={allGroupInsights} allGroupInsightsLoading={allGroupInsightsLoading}
@@ -6576,6 +6584,9 @@ useEffect(() => {
       onSignOut={() => { setShowSettings(false); handleSignOut(); }} onClose={() => setShowSettings(false)}
       onOpenProfile={openUserProfile} />}
     {deletePlace && <ConfirmDelete place={deletePlace} onCancel={() => setDeletePlace(null)} onConfirm={deleteRestaurant} busy={busy} />}
+    {profilePreviewMember && <UserMiniProfileModal member={profilePreviewMember} currentUserId={activeUser?.id}
+      onlineMemberIds={onlineMemberIds} presenceReady={presenceReady}
+      onOpenStatistics={openProfileStatistics} onClose={() => setProfilePreviewMember(null)} />}
     {isDemo && <div className="demo-switcher"><span>Предпросмотр:</span><button className={demoActiveUser === 'demo-me' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-me')}>Я</button><button className={demoActiveUser === 'demo-friend' ? 'active' : ''} onClick={() => setDemoActiveUser('demo-friend')}>Друг</button></div>}
     {notice && <div className={cx('toast', /офлайн|нет сети|подключения к интернету|онлайн/i.test(notice) && 'toast-offline')}>
       {/нет сети|подключения к интернету/i.test(notice)
