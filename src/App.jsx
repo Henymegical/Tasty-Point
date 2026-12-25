@@ -5016,6 +5016,7 @@ function App() {
       const queuedPlace = restaurants.find(place => place.id === selectedId && place.offline_pending);
       const result = await flushPendingMapChanges(supabase, currentUser.id);
       setPendingSyncCount(result.remaining);
+      setOfflineSyncStatus(result.remaining ? 'pending' : 'online');
       if (result.synced > 0 || result.remaining === 0) {
         await refreshGroup();
         wasOfflineRef.current = false;
@@ -5025,7 +5026,6 @@ function App() {
           if (resolvedPlace?.id) setSelectedId(resolvedPlace.id);
         }
       }
-      setOfflineSyncStatus(result.remaining ? 'pending' : 'online');
       if (result.error) {
         notify('Часть изменений пока не синхронизирована: ' + (result.error.message || 'ошибка сервера'));
       } else {
