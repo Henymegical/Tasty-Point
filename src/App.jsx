@@ -26,7 +26,6 @@ const today = () => {
   const day = String(now.getDate()).padStart(2, '0');
   return year + '-' + month + '-' + day;
 };
-const PROFILE_STATUS_EMOJIS = ['💬', '🙂', '🔥', '☕', '🎧', '🌙', '✈️', '🍔', '🫠', '❤️'];
 // This only controls visibility of the admin entry; every API still enforces the server-side allowlist.
 const ADMIN_PANEL_UI_USER_IDS = new Set(['c0ee6761-5087-463f-a737-f99075a181e1']);
 
@@ -698,7 +697,7 @@ function UserMiniProfileModal({ member, currentUserId, onlineMemberIds = [], pre
             <b>Статус</b>
           </div>
           {hasStatus
-            ? <p><span>{member.status_emoji || '💬'}</span>{member.status_text}</p>
+            ? <p>{member.status_text}</p>
             : <p className="muted">Пока не заполнен</p>}
         </section>
         <button type="button" className="chat-mini-profile-stats-button" onClick={() => onOpenStatistics?.(member)}>
@@ -1787,7 +1786,6 @@ function SettingsModal({
   const [nameDraft, setNameDraft] = useState(member?.display_name || user?.email?.split('@')[0] || '');
   const [colorDraft, setColorDraft] = useState(member?.color_hex || getMemberColor(member?.user_id));
   const [statusDraft, setStatusDraft] = useState(member?.status_text || '');
-  const [statusEmojiDraft, setStatusEmojiDraft] = useState(member?.status_emoji || '💬');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showMediaDeleteMenu, setShowMediaDeleteMenu] = useState(false);
@@ -1795,14 +1793,12 @@ function SettingsModal({
   const currentName = member?.display_name || user?.email?.split('@')[0] || '';
   const currentColor = member?.color_hex || getMemberColor(member?.user_id);
   const currentStatus = member?.status_text || '';
-  const currentStatusEmoji = member?.status_emoji || '💬';
   // Match the personal-statistics hero: the cover is the card background,
   // while the avatar remains a separate foreground identity element.
   const profileCardBackground = coverDraft || member?.cover_url || '';
   useEffect(() => setNameDraft(currentName), [currentName]);
   useEffect(() => setColorDraft(currentColor), [currentColor]);
   useEffect(() => setStatusDraft(currentStatus), [currentStatus]);
-  useEffect(() => setStatusEmojiDraft(currentStatusEmoji), [currentStatusEmoji]);
   useEffect(() => setCoverDraft(''), [member?.cover_path]);
 
   async function chooseCover(event) {
@@ -1864,9 +1860,9 @@ function SettingsModal({
   }
   async function saveStatus() {
     const status = statusDraft.trim().replace(/\s+/g, ' ').slice(0, 60);
-    if (status === currentStatus && statusEmojiDraft === currentStatusEmoji) return;
+    if (status === currentStatus) return;
     setBusy(true); setError('');
-    try { await onSaveStatus({ text: status, emoji: statusEmojiDraft }); }
+    try { await onSaveStatus(status); }
     catch (saveError) { setError(saveError.message || 'Не удалось обновить статус.'); }
     finally { setBusy(false); }
   }
@@ -1953,19 +1949,13 @@ function SettingsModal({
         <div><b>Статус</b></div>
       </div>
       <div className="settings-status-editor">
-        <div className="settings-status-emojis" role="group" aria-label="Эмодзи статуса">
-          {PROFILE_STATUS_EMOJIS.map(emoji => <button key={emoji} type="button"
-            className={statusEmojiDraft === emoji ? 'active' : ''} aria-pressed={statusEmojiDraft === emoji}
-            disabled={busy || (!profileCustomizationSchemaReady && !isDemo)}
-            onClick={() => setStatusEmojiDraft(emoji)}>{emoji}</button>)}
-        </div>
         <div className="settings-status-input-row">
           <input type="text" maxLength={60} value={statusDraft}
             onChange={event => setStatusDraft(event.target.value)}
-            placeholder="Например: ищу лучший мак в городе"/>
+            placeholder="Твой статус"/>
           <button type="button" className="button primary compact settings-icon-action" onClick={saveStatus}
             disabled={busy || (!profileCustomizationSchemaReady && !isDemo)
-              || (statusDraft.trim().replace(/\s+/g, ' ').slice(0, 60) === currentStatus && statusEmojiDraft === currentStatusEmoji)}
+              || statusDraft.trim().replace(/\s+/g, ' ').slice(0, 60) === currentStatus}
             title="Сохранить статус" aria-label="Сохранить статус">
             {busy ? <LoaderCircle size={15} className="spin"/> : <Check size={16}/>}
           </button>
@@ -2849,7 +2839,7 @@ function PersonalStatsPopup({ member, totalPlaces, restaurants, visits, ratings,
           <div className="stats-profile-identity">
             <b>{member.user_id === member.currentUserId ? 'Ты' : (member.display_name || 'Участник')}</b>
             {member.status_text
-              ? <span className="stats-profile-status"><i>{member.status_emoji || '💬'}</i>{member.status_text}</span>
+              ? <span className="stats-profile-status">{member.status_text}</span>
               : <span className="stats-profile-status muted">Статус не установлен</span>}
           </div>
           {showingAll && <span className="stats-profile-chip">{groupCount} {groupCount === 1 ? 'группа' : groupCount < 5 ? 'группы' : 'групп'}</span>}
@@ -3216,7 +3206,6 @@ function App() {
       avatar_url: member?.avatar_url || directoryMember?.avatar_url || null,
       cover_url: member?.cover_url || directoryMember?.cover_url || null,
       status_text: member?.status_text ?? directoryMember?.status_text ?? '',
-      status_emoji: member?.status_emoji || directoryMember?.status_emoji || '💬',
       color_hex: member?.color_hex || directoryMember?.color_hex
     });
   }, [profileDirectoryMembers, members, allGroupInsights?.members]);
@@ -3804,7 +3793,7 @@ function App() {
     let hasProfileCover = true;
     let profileNameAvailable = true;
     if (profileUserIds.length) {
-      let profileColumns = ['user_id', 'avatar_path', 'cover_path', 'updated_at', 'color_hex', 'display_name', 'status_text', 'status_emoji'];
+      let profileColumns = ['user_id', 'avatar_path', 'cover_path', 'updated_at', 'color_hex', 'display_name', 'status_text'];
       const readProfiles = () => supabase.from('user_profiles')
         .select(profileColumns.join(',')).in('user_id', profileUserIds);
       let profileResult = await readProfiles();
@@ -3813,9 +3802,9 @@ function App() {
         profileColumns = profileColumns.filter(column => column !== 'cover_path');
         profileResult = await readProfiles();
       }
-      if (profileResult.error && /status_text|status_emoji/i.test(profileResult.error.message || '')) {
+      if (profileResult.error && /status_text/i.test(profileResult.error.message || '')) {
         hasProfileCustomization = false;
-        profileColumns = profileColumns.filter(column => !['status_text', 'status_emoji'].includes(column));
+        profileColumns = profileColumns.filter(column => column !== 'status_text');
         profileResult = await readProfiles();
       }
       if (profileResult.error && /display_name/i.test(profileResult.error.message || '')) {
@@ -3886,7 +3875,6 @@ function App() {
         avatar_updated_at: profile?.updated_at || null,
         color_hex: profile?.color_hex || getMemberColor(member.user_id),
         status_text: profile?.status_text || '',
-        status_emoji: profile?.status_emoji || '💬',
         avatar_url: signedAvatarByUser.get(member.user_id) || null,
         cover_url: signedCoverByUser.get(member.user_id) || null
       };
@@ -3902,7 +3890,6 @@ function App() {
         avatar_updated_at: profile?.updated_at || null,
         color_hex: profile?.color_hex || getMemberColor(member.user_id),
         status_text: profile?.status_text || '',
-        status_emoji: profile?.status_emoji || '💬',
         avatar_url: signedAvatarByUser.get(member.user_id) || null,
         cover_url: signedCoverByUser.get(member.user_id) || null
       };
@@ -5288,13 +5275,12 @@ function App() {
     notify('Имя обновлено во всех группах');
   }, [activeUser?.id, isDemo, members, demoState, currentUser, loadGroup, collection?.id, notify]);
 
-  const saveProfileStatus = useCallback(async ({ text: statusText, emoji: statusEmoji }) => {
-    const text = String(statusText || '').trim().replace(/\s+/g, ' ').slice(0, 60);
-    const emoji = PROFILE_STATUS_EMOJIS.includes(statusEmoji) ? statusEmoji : '💬';
+  const saveProfileStatus = useCallback(async statusValue => {
+    const text = String(statusValue || '').trim().replace(/\s+/g, ' ').slice(0, 60);
     if (!activeUser?.id) throw new Error('Не удалось определить аккаунт.');
     if (isDemo) {
       const nextMembers = (members || []).map(member => member.user_id === activeUser.id
-        ? { ...member, status_text: text, status_emoji: emoji }
+        ? { ...member, status_text: text }
         : member);
       const nextState = { ...demoState, members: nextMembers };
       setDemoState(nextState);
@@ -5305,10 +5291,10 @@ function App() {
     }
     if (!profileCustomizationSchemaReady) throw new Error('Сначала выполни supabase/migrate-v24.sql в SQL Editor Supabase.');
     const { error } = await supabase.from('user_profiles').upsert({
-      user_id: currentUser.id, status_text: text, status_emoji: emoji, updated_at: new Date().toISOString()
+      user_id: currentUser.id, status_text: text, updated_at: new Date().toISOString()
     }, { onConflict: 'user_id' });
     if (error) {
-      if (/status_text|status_emoji|schema cache|does not exist/i.test(error.message || '')) {
+      if (/status_text|schema cache|does not exist/i.test(error.message || '')) {
         setProfileCustomizationSchemaReady(false);
         throw new Error('Для статуса выполни supabase/migrate-v24.sql в SQL Editor Supabase.');
       }
