@@ -1,3 +1,5 @@
+import { findOrCreateCatalogPlace } from './catalog-places.js';
+
 const DB_NAME = 'mzs-offline-v1';
 const DB_VERSION = 1;
 const SNAPSHOTS = 'mapSnapshots';
@@ -158,11 +160,7 @@ async function runQueuedChange(client, item) {
   const userId = item.userId;
 
   if (item.type === 'place-add') {
-    const { data: place, error: placeError } = await client
-      .from('restaurant_catalog')
-      .upsert(payload.restaurant, { onConflict: 'source,source_id' })
-      .select('id').single();
-    if (placeError) throw placeError;
+    const place = await findOrCreateCatalogPlace(client, payload.restaurant);
     const restaurantId = place.id;
 
     await runDelete(client, 'place_exclusions', {
