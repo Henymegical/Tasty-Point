@@ -1855,7 +1855,11 @@ function SettingsModal({
       <div className="settings-profile-shade" aria-hidden="true"/>
       <div className="settings-profile-heading">
         <span className="settings-avatar-wrap">
-          {avatarDraft ? <span className="profile-avatar settings-avatar"><img src={avatarDraft} alt="Предпросмотр" /></span>
+          {avatarDraft
+            ? <button type="button" className="profile-avatar profile-avatar-clickable settings-avatar"
+                title="Открыть мой профиль" aria-label="Открыть мой профиль" onClick={() => onOpenProfile?.(member)}>
+                <img src={avatarDraft} alt="Предпросмотр" />
+              </button>
             : <ProfileAvatar member={member} className="settings-avatar" role="mine" fallback="Я" onClick={() => onOpenProfile?.(member)} />}
         </span>
         <div className="settings-profile-copy">
