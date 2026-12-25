@@ -187,6 +187,15 @@ async function compressProfileCover(file) {
 
 const PLACE_IMAGE_LIMIT = 12 * 1024;
 
+function readBlobAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(reader.error || new Error('Не удалось подготовить локальный просмотр фото.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 async function compressPlaceCardImage(file) {
   if (!file || !/^image\/(jpeg|png|webp|avif)$/.test(file.type || '')) {
     throw new Error('Выбери изображение JPG, PNG, WebP или AVIF.');
@@ -3582,9 +3591,49 @@ function App() {
       notify('Фото должно быть WebP размером не больше 12 КБ.');
       return false;
     }
+    const updatedAt = new Date().toISOString();
+    if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      if (!collection?.id) {
+        notify('Сначала открой группу при подключении к интернету.');
+        return false;
+      }
+      try {
+        await enqueueMapChange({
+          userId: currentUser.id,
+          collectionId: collection.id,
+          type: 'photo-save',
+          payload: {
+            restaurantId: place.id,
+            restaurantSource: place.source,
+            restaurantSourceId: place.source_id,
+            photoBlob: blob,
+            updatedAt
+          }
+        });
+        const imageUrl = await readBlobAsDataUrl(blob).catch(() => null);
+        if (imageUrl) {
+          setPlaceCardImages(old => [
+            ...old.filter(image => !(image.restaurant_id === place.id && image.user_id === currentUser.id)),
+            {
+              restaurant_id: place.id, user_id: currentUser.id,
+              storage_path: place.id + '/' + currentUser.id + '.webp',
+              byte_size: blob.size, updated_at: updatedAt, image_url: imageUrl, offline_pending: true
+            }
+          ]);
+        }
+        setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+        setOfflineSyncStatus('pending');
+        notify('Фото сохранено на устройстве · загрузим при подключении');
+        return true;
+      } catch (error) {
+        notify(error?.message || 'Не удалось сохранить фото офлайн.');
+        return false;
+      }
+    }
+
     const path = place.id + '/' + currentUser.id + '.webp';
     const previous = placeCardImages.find(image => image.restaurant_id === place.id && image.user_id === currentUser.id);
-    const nextRow = { restaurant_id: place.id, user_id: currentUser.id, storage_path: path, byte_size: blob.size, updated_at: new Date().toISOString() };
+    const nextRow = { restaurant_id: place.id, user_id: currentUser.id, storage_path: path, byte_size: blob.size, updated_at: updatedAt };
     const { error: metadataError } = await supabase.from('place_card_images').upsert(nextRow, { onConflict: 'restaurant_id,user_id' });
     if (metadataError) {
       notify(metadataError.message || 'Не удалось сохранить запись фотографии.');
@@ -3611,12 +3660,32 @@ function App() {
     ]);
     notify('Фото сохранено · ' + (blob.size / 1024).toFixed(1).replace('.', ',') + ' КБ');
     return true;
-  }, [currentUser?.id, isDemo, placeCardImages, placeCardImagesSchemaReady, notify]);
+  }, [currentUser?.id, isDemo, isOnline, collection?.id, placeCardImages, placeCardImagesSchemaReady, notify]);
 
   const deletePlaceCardImage = useCallback(async (place, { silent = false } = {}) => {
     if (isDemo || !currentUser?.id || !place?.id) return false;
     // Older projects without v23 cannot contain uploaded impression photos.
     if (!placeCardImagesSchemaReady) return true;
+
+    if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      if (!collection?.id) return false;
+      try {
+        await enqueueMapChange({
+          userId: currentUser.id,
+          collectionId: collection.id,
+          type: 'photo-delete',
+          payload: { restaurantId: place.id, restaurantSource: place.source, restaurantSourceId: place.source_id }
+        });
+        setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
+        setPendingSyncCount(await getPendingMapChangeCount(currentUser.id));
+        setOfflineSyncStatus('pending');
+        if (!silent) notify('Фото удалено с устройства · удалим в хранилище при подключении');
+        return true;
+      } catch (error) {
+        notify(error?.message || 'Не удалось удалить фото офлайн.');
+        return false;
+      }
+    }
 
     // Read the path from the database instead of relying on possibly stale local state.
     const { data: image, error: lookupError } = await supabase.from('place_card_images')
@@ -3633,8 +3702,6 @@ function App() {
       return true;
     }
 
-    // Storage policy still requires the personal save/group link, so remove the file
-    // before deleting that link below.
     const { error: storageError } = await supabase.storage.from('place-card-images').remove([image.storage_path]);
     if (storageError) {
       notify(storageError.message || 'Не удалось удалить файл фотографии.');
@@ -3649,7 +3716,7 @@ function App() {
     setPlaceCardImages(old => old.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id)));
     if (!silent) notify('Фото удалено');
     return true;
-  }, [currentUser?.id, isDemo, placeCardImagesSchemaReady, notify]);
+  }, [currentUser?.id, isDemo, isOnline, collection?.id, placeCardImagesSchemaReady, notify]);
 
   const logActivity = useCallback(async (groupIds, eventType, place, details = {}) => {
     const ids = [...new Set((groupIds || []).filter(Boolean))];
