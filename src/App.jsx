@@ -6531,6 +6531,7 @@ useEffect(() => {
   if (booting) return <div className="loading-screen redesigned-app">
     <img className="loading-wordmark" src="/text.png?v=1" alt="МЗС" draggable="false" />
     <div className="loading-copy">
+      <b>МАКА ЗА СТРОЧЕСТВО</b>
       <span>ЗАГРУЗКА КАРТЫ</span>
     </div>
     <div className="loading-progress" aria-label="Загрузка"><i/></div>
