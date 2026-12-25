@@ -96,9 +96,8 @@ export async function saveMapSnapshot(userId, collectionId, data) {
 export async function readMapSnapshot(userId, collectionId = null) {
   if (!userId) return null;
   return withStore(SNAPSHOTS, 'readonly', async store => {
-    if (collectionId) {
-      const exact = await requestValue(store.get(snapshotKey(userId, collectionId)));
-      if (exact) return exact;
+      if (collectionId) {
+      return (await requestValue(store.get(snapshotKey(userId, collectionId)))) || null;
     }
     const records = await requestValue(store.index('byUser').getAll(String(userId)));
     return (records || []).sort((a, b) => Number(b.savedAt) - Number(a.savedAt))[0] || null;
