@@ -264,6 +264,45 @@ async function runQueuedChange(client, item) {
     return;
   }
 
+  if (item.type === 'photo-save') {
+    const restaurantId = await resolveQueuedRestaurantId(client, payload);
+    const blob = payload.photoBlob;
+    if (!blob || blob.type !== 'image/webp' || blob.size > 12288) {
+      throw new Error('Локальное фото не прошло проверку формата или размера.');
+    }
+    const storagePath = restaurantId + '/' + userId + '.webp';
+    const imageRow = {
+      restaurant_id: restaurantId,
+      user_id: userId,
+      storage_path: storagePath,
+      byte_size: blob.size,
+      updated_at: payload.updatedAt || new Date().toISOString()
+    };
+    const { error: metadataError } = await client.from('place_card_images')
+      .upsert(imageRow, { onConflict: 'restaurant_id,user_id' });
+    if (metadataError) throw metadataError;
+    const { error: uploadError } = await client.storage.from('place-card-images').upload(storagePath, blob, {
+      contentType: 'image/webp', cacheControl: '31536000', upsert: true
+    });
+    if (uploadError) throw uploadError;
+    return;
+  }
+
+  if (item.type === 'photo-delete') {
+    const restaurantId = await resolveQueuedRestaurantId(client, payload);
+    const imageResult = await client.from('place_card_images')
+      .select('storage_path').eq('restaurant_id', restaurantId).eq('user_id', userId).maybeSingle();
+    if (imageResult.error && !/place_card_images|schema cache|does not exist|relation/i.test(imageResult.error.message || '')) {
+      throw imageResult.error;
+    }
+    if (!imageResult.error && imageResult.data?.storage_path) {
+      const { error: storageError } = await client.storage.from('place-card-images').remove([imageResult.data.storage_path]);
+      if (storageError) throw storageError;
+      await runDelete(client, 'place_card_images', { restaurant_id: restaurantId, user_id: userId });
+    }
+    return;
+  }
+
   if (item.type === 'favorite-toggle') {
     const restaurantId = await resolveQueuedRestaurantId(client, payload);
     if (payload.favorite) {
