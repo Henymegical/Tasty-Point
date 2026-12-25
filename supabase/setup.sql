@@ -1676,7 +1676,7 @@ CREATE TABLE IF NOT EXISTS public.collection_activity (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   collection_id uuid NOT NULL REFERENCES public.collections(id) ON DELETE CASCADE,
   actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  event_type text NOT NULL CHECK (event_type IN ('place_added','place_removed','impression_saved','place_updated')),
+  event_type text NOT NULL CHECK (event_type IN ('place_added','place_removed','impression_saved','place_updated','favorite_added','favorite_removed')),
   restaurant_id uuid REFERENCES public.restaurant_catalog(id) ON DELETE SET NULL,
   place_name text NOT NULL DEFAULT 'Мак',
   location_snapshot text NOT NULL DEFAULT '',

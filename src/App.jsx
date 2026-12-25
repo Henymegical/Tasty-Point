@@ -2294,7 +2294,7 @@ function PersonalStatsCharts({ totalPlaces = 0, visits = [], ratings = [] }) {
           <small><AnimatedNumber value={count}/> · <AnimatedNumber value={Math.round(count / totalRatedReviews * 100)}/> %</small>
         </div>)}
       </div> : <div className="stats-distribution-empty">Пока нет оценок.</div>}
-      <div className="stats-chart-foot"><span>Всего оценок</span><strong><AnimatedNumber value={totalRatedReviews}/></strong></div>
+      <div className="stats-chart-foot"><span>Всего оценок</span><strong className="stats-total-ratings-value"><AnimatedNumber value={totalRatedReviews}/></strong></div>
     </div>
   </section>;
 }
@@ -2947,23 +2947,41 @@ function App() {
   }, [notify]);
 
   const persistPushSubscription = useCallback(async (subscription, preferences = notificationPreferences) => {
-    const { data: sessionData } = await supabase.auth.getSession();
+    let sessionData;
+    try {
+      const result = await supabase.auth.getSession();
+      if (result.error) throw result.error;
+      sessionData = result.data;
+    } catch (error) {
+      console.error('[МЗС push] Не удалось проверить сессию Supabase', {
+        origin: window.location.origin, name: error?.name, message: error?.message
+      });
+      throw new Error('Не удалось проверить авторизацию через Supabase. Проверь подключение к интернету и войди в аккаунт заново.');
+    }
     const accessToken = sessionData?.session?.access_token;
     if (!accessToken) throw new Error('Сессия аккаунта не найдена. Войди заново.');
-    const response = await fetch('/api/push/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
-      body: JSON.stringify({
-        subscription: subscription.toJSON(),
-        active: document.visibilityState === 'visible' && document.hasFocus(),
-        preferences: {
-          messagesEnabled: Boolean(preferences.messages),
-          activityEnabled: Boolean(preferences.activity)
-        }
-      })
-    });
+    let response;
+    try {
+      response = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({
+          subscription: subscription.toJSON(),
+          active: document.visibilityState === 'visible' && document.hasFocus(),
+          preferences: {
+            messagesEnabled: Boolean(preferences.messages),
+            activityEnabled: Boolean(preferences.activity)
+          }
+        })
+      });
+    } catch (error) {
+      console.error('[МЗС push] Сетевой сбой при сохранении подписки', {
+        origin: window.location.origin, name: error?.name, message: error?.message
+      });
+      throw new Error('Не удалось связаться с сервером МЗС при сохранении push-подписки. Проверь адрес сайта и интернет-соединение.');
+    }
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить подписку устройства');
+    if (!response.ok) throw new Error(payload.error || ('Сервер не сохранил подписку устройства (HTTP ' + response.status + ').'));
     return true;
   }, [notificationPreferences]);
 
@@ -3071,6 +3089,7 @@ function App() {
       notify('На этом устройстве или в этом режиме Web Push не поддерживается');
       return;
     }
+    let step = 'получение разрешения браузера';
     try {
       const permission = Notification.permission === 'default'
         ? await Notification.requestPermission()
@@ -3086,24 +3105,70 @@ function App() {
         notify('Подключи аккаунт, чтобы включить доставку сообщений');
         return;
       }
-      await navigator.serviceWorker.register('/sw.js');
-      const registration = await navigator.serviceWorker.ready;
-      const keyResponse = await fetch('/api/push/public-key', { cache: 'no-store' });
-      const keyPayload = await keyResponse.json().catch(() => ({}));
-      if (!keyResponse.ok || !keyPayload.publicKey) throw new Error(keyPayload.error || 'Сервер Web Push ещё не настроен');
-      let subscription = await registration.pushManager.getSubscription();
-      if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: base64UrlToUint8Array(keyPayload.publicKey)
+
+      step = 'регистрация фонового модуля сайта';
+      let registration;
+      try {
+        await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+        registration = await navigator.serviceWorker.ready;
+      } catch (error) {
+        console.error('[МЗС push] Ошибка Service Worker', {
+          origin: window.location.origin, name: error?.name, message: error?.message
         });
+        throw new Error('Браузер не смог зарегистрировать фоновый модуль уведомлений (/sw.js). Обнови страницу и попробуй ещё раз.');
       }
+
+      step = 'загрузка публичного ключа Web Push';
+      let keyResponse;
+      try {
+        keyResponse = await fetch('/api/push/public-key', { cache: 'no-store' });
+      } catch (error) {
+        console.error('[МЗС push] Не удалось получить публичный VAPID-ключ', {
+          origin: window.location.origin, name: error?.name, message: error?.message
+        });
+        throw new Error('Не удалось связаться с сервером МЗС за ключом уведомлений (/api/push/public-key). Проверь адрес сайта и соединение.');
+      }
+      const keyPayload = await keyResponse.json().catch(() => ({}));
+      if (!keyResponse.ok || !keyPayload.publicKey) {
+        throw new Error(keyPayload.error || ('Сервер не отдал ключ Web Push (HTTP ' + keyResponse.status + ').'));
+      }
+
+      step = 'создание push-подписки в браузере';
+      let subscription;
+      try {
+        subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: base64UrlToUint8Array(keyPayload.publicKey)
+          });
+        }
+      } catch (error) {
+        console.error('[МЗС push] Браузер не создал push-подписку', {
+          origin: window.location.origin, name: error?.name, message: error?.message
+        });
+        if (error?.name === 'NotAllowedError') {
+          throw new Error('Браузер запретил создание push-подписки. Проверь разрешение на уведомления для этого сайта.');
+        }
+        if (error?.name === 'InvalidAccessError') {
+          throw new Error('Браузер отклонил VAPID-ключ Web Push. Нужно проверить ключи уведомлений на сервере.');
+        }
+        if (error?.message === 'Failed to fetch' || error?.name === 'TypeError') {
+          throw new Error('Браузер не смог связаться со своей push-службой. Проверь соединение и попробуй ещё раз.');
+        }
+        throw error;
+      }
+
+      step = 'сохранение push-подписки на сервере МЗС';
       await persistPushSubscription(subscription, notificationPreferences);
       setNotificationPushReady(true);
       notify('Push-уведомления подключены на этом устройстве');
     } catch (error) {
+      console.error('[МЗС push] Подключение остановилось на этапе: ' + step, {
+        origin: window.location.origin, name: error?.name, message: error?.message
+      });
       setNotificationPushReady(false);
-      notify(error.message || 'Не удалось подключить push-уведомления');
+      notify(error.message || ('Не удалось выполнить этап: ' + step + '.'));
     }
   }, [notify, isDemo, currentUser?.id, persistPushSubscription, notificationPreferences]);
 
