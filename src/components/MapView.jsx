@@ -1029,7 +1029,7 @@ export default function MapView({
     if (!map || !mapReady) return undefined;
     const sourceId = 'mzs-visit-history-route';
     const layerId = 'mzs-visit-history-route-line';
-    if (!showHistory) {
+    if (!showHistory || showHeatmap) {
       if (map.getLayer(layerId)) map.removeLayer(layerId);
       if (map.getSource(sourceId)) map.removeSource(sourceId);
       return undefined;
@@ -1069,20 +1069,17 @@ export default function MapView({
       paint: {
         'line-color': ['match', ['get', 'kind'], 'unvisited', '#9AA3AE',
           activeFilter === 'mine' ? currentUserColor : activeFilter === 'friend' ? (members.find(member => member.user_id !== currentUserId)?.color_hex || groupColor) : groupColor],
-        'line-width': ['match', ['get', 'kind'], 'unvisited', 2, 2.5],
-        'line-opacity': ['match', ['get', 'kind'], 'unvisited', 0.58, 0.72],
-        'line-dasharray': ['match', ['get', 'kind'], 'unvisited', ['literal', [1, 2.2]], ['literal', [1.2, 1.6]]]
+        'line-width': 2.3,
+        'line-opacity': 0.68,
+        'line-dasharray': [1.2, 1.6]
       }
     }, map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id);
     else {
       map.setPaintProperty(layerId, 'line-color', ['match', ['get', 'kind'], 'unvisited', '#9AA3AE',
         activeFilter === 'mine' ? currentUserColor : activeFilter === 'friend' ? (members.find(member => member.user_id !== currentUserId)?.color_hex || groupColor) : groupColor]);
-      map.setPaintProperty(layerId, 'line-width', ['match', ['get', 'kind'], 'unvisited', 2, 2.5]);
-      map.setPaintProperty(layerId, 'line-opacity', ['match', ['get', 'kind'], 'unvisited', 0.58, 0.72]);
-      map.setPaintProperty(layerId, 'line-dasharray', ['match', ['get', 'kind'], 'unvisited', ['literal', [1, 2.2]], ['literal', [1.2, 1.6]]]);
     }
     return undefined;
-  }, [mapReady, showHistory, historyRecords, activeHistoryDay, restaurants, categoryRestaurants, visits, activeFilter, currentUserColor, groupColor, members, currentUserId]);
+  }, [mapReady, showHistory, showHeatmap, historyRecords, activeHistoryDay, restaurants, categoryRestaurants, visits, activeFilter, currentUserColor, groupColor, members, currentUserId]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
