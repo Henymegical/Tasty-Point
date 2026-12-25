@@ -3567,7 +3567,17 @@ function App() {
       const restaurantsById = new Map();
       (linkResult.data || []).forEach(link => {
         const place = link.restaurant_catalog;
-        if (place?.id && !restaurantsById.has(place.id)) restaurantsById.set(place.id, { ...place, custom_name: link.custom_name || 'Мак' });
+        if (!place?.id) return;
+        const existing = restaurantsById.get(place.id);
+        if (!existing) {
+          restaurantsById.set(place.id, {
+            ...place,
+            custom_name: link.custom_name || 'Мак',
+            collectionIds: link.collection_id ? [link.collection_id] : []
+          });
+        } else if (link.collection_id && !existing.collectionIds.includes(link.collection_id)) {
+          existing.collectionIds.push(link.collection_id);
+        }
       });
       const placeIds = [...restaurantsById.keys()];
       const userIds = [...memberById.keys()];
@@ -4507,11 +4517,28 @@ function App() {
       await loadGroup(currentUser, groupId);
       setSelectedId(null);
       setShowGroupManager(false);
+      return true;
     } catch (error) {
       notify(error.message || 'Не удалось переключить группу');
       setBooting(false);
+      return false;
     }
   }, [currentUser, collection?.id, loadGroup, notify]);
+
+  const openInsightPlace = useCallback(async placeId => {
+    if (!placeId) return;
+    setShowInsights(false);
+    if (restaurants.some(place => place.id === placeId)) {
+      selectPlace(placeId);
+      return;
+    }
+    const place = allGroupInsights?.restaurants?.find(item => item.id === placeId);
+    const groupId = place?.collectionIds?.find(id => availableGroups.some(group => group.id === id));
+    if (!groupId || groupId === collection?.id) return;
+    const switched = await switchGroup(groupId);
+    if (switched) selectPlace(placeId);
+  }, [restaurants, allGroupInsights, availableGroups, collection?.id, switchGroup, selectPlace]);
+
 
   const leaveGroup = useCallback(async (groupId) => {
     if (!currentUser?.id) return;
@@ -5701,7 +5728,8 @@ useEffect(() => {
       events={activityEvents} activityReady={activitySchemaReady}
       allGroupInsights={allGroupInsights} allGroupInsightsLoading={allGroupInsightsLoading}
       groupsCount={availableGroups.length || 1}
-      onLoadAllGroupInsights={loadAllGroupInsights} onClose={() => setShowInsights(false)} />}
+      onLoadAllGroupInsights={loadAllGroupInsights} onOpenPlace={openInsightPlace}
+      onClose={() => setShowInsights(false)} />}
     {showAdminPanel && canSeeAdminPanel && <AdminPanel onClose={() => setShowAdminPanel(false)} />}
     {showSettings && <SettingsModal user={currentUser} member={activeMember}
       avatarSchemaReady={avatarSchemaReady} coverSchemaReady={coverSchemaReady} colorSchemaReady={colorSchemaReady}
