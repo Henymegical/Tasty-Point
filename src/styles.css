@@ -15913,3 +15913,215 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   transform: translateY(-50%) scale(1) !important;
   filter: none !important;
 }
+
+
+/* v85 — blue-hour winter glass, organic garland and correctly suspended profile baubles. */
+
+/* Bring the winter header back into the same cold blue palette as the navigation and pair card. */
+.redesigned-app.holiday-theme .topbar.brand-only,
+.redesigned-app.holiday-theme .topbar.brand-only:hover {
+  --winter-header-height: 54px;
+  --winter-account-pivot: -9px;
+  position: absolute !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  overflow: visible !important;
+  padding: 0 68px 0 24px !important;
+  background:
+    radial-gradient(100% 180% at 18% -12%, rgba(178,213,243,.20), transparent 76%),
+    radial-gradient(55% 150% at 84% 0%, rgba(112,158,196,.12), transparent 78%),
+    linear-gradient(112deg,
+      rgba(29,47,64,.93) 0%,
+      rgba(21,37,53,.92) 50%,
+      rgba(11,23,37,.95) 100%) !important;
+  border-bottom: 1px solid rgba(178,211,239,.24) !important;
+  box-shadow:
+    0 9px 28px rgba(0,0,0,.25),
+    inset 0 1px 0 rgba(240,248,255,.11),
+    inset 0 -1px 0 rgba(166,204,232,.10) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.22) !important;
+  backdrop-filter: blur(24px) saturate(1.22) !important;
+}
+
+/* The brand goes back to the left and keeps the full handwritten glyph bounds visible. */
+.redesigned-app.holiday-theme .brand-wordmark {
+  position: absolute !important;
+  z-index: 1 !important;
+  top: 50% !important;
+  left: 24px !important;
+  width: max-content !important;
+  max-width: calc(100% - 112px) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  transform: translateY(-50%) !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  pointer-events: none;
+}
+.redesigned-app.holiday-theme .brand-wordmark b {
+  display: block;
+  max-width: none !important;
+  overflow: visible !important;
+  padding: 0 2px 7px 0;
+  margin: 0;
+  color: #f4f7fa !important;
+  font-family: 'Caveat', cursive !important;
+  font-size: clamp(25px, 2.05vw, 31px) !important;
+  font-weight: 700 !important;
+  letter-spacing: .015em !important;
+  line-height: 1.28 !important;
+  text-overflow: clip !important;
+  text-shadow: 0 1px 0 rgba(0,0,0,.24), 0 0 16px rgba(187,216,239,.12) !important;
+}
+.redesigned-app.holiday-theme .winter-brand-snow {
+  flex: 0 0 auto;
+  margin: 0 0 5px 8px !important;
+  color: #dceaf6 !important;
+  font-family: Georgia, serif;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  text-shadow: 0 0 9px rgba(184,216,241,.42) !important;
+}
+
+/* Organic asymmetric swags: several different dips and rises, not one repeated sine wave. */
+.redesigned-app.holiday-theme .topbar.brand-only::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 23px;
+  pointer-events: none;
+  opacity: .94;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 28' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='wire' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%237eaccd'/%3E%3Cstop offset='.48' stop-color='%23d8e8f6'/%3E%3Cstop offset='1' stop-color='%238db9d9'/%3E%3C/linearGradient%3E%3CradialGradient id='ice' cx='.34' cy='.28' r='.8'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='.38' stop-color='%23e6f3ff'/%3E%3Cstop offset='1' stop-color='%2398c4e4'/%3E%3C/radialGradient%3E%3CradialGradient id='pearl' cx='.32' cy='.24' r='.82'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='.52' stop-color='%23f4ead8'/%3E%3Cstop offset='1' stop-color='%23c9d5df'/%3E%3C/radialGradient%3Cfilter id='glow' x='-100%25' y='-100%25' width='300%25' height='300%25'%3E%3CfeGaussianBlur stdDeviation='2.1'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M0 2 C58 2 73 14 132 13 C190 12 193 4 250 4 C308 4 315 20 382 20 C449 20 445 6 500 6 C559 6 571 17 628 16 C688 15 687 23 748 23 C812 23 813 4 875 4 C939 4 944 16 1007 16 C1070 16 1066 2 1135 2 C1195 2 1200 20 1265 20 C1325 20 1336 7 1395 7 C1460 7 1470 17 1530 15 C1560 14 1580 5 1600 5' fill='none' stroke='url(%23wire)' stroke-width='1.55' stroke-linecap='round'/%3E%3Cpath d='M0 3 C60 3 76 15 132 14 C192 13 195 5 250 5 C310 5 318 21 382 21 C450 21 446 7 500 7 C560 7 572 18 628 17 C689 16 689 24 748 24 C813 24 814 5 875 5 C940 5 945 17 1007 17 C1071 17 1067 3 1135 3 C1196 3 1201 21 1265 21 C1326 21 1337 8 1395 8 C1461 8 1471 18 1530 16 C1561 15 1581 6 1600 6' fill='none' stroke='%23eff7ff' stroke-opacity='.42' stroke-width='.65' stroke-linecap='round'/%3E%3Cg%3E%3Ccircle cx='132' cy='13' r='6.6' fill='%23d8eaff' opacity='.28' filter='url(%23glow)'/%3E%3Ccircle cx='132' cy='13' r='3.2' fill='url(%23ice)'/%3E%3Ccircle cx='131' cy='11.8' r='.9' fill='%23ffffff'/%3E%3Canimate attributeName='opacity' values='.72;1;.84;.62;.72' dur='3.8s' begin='.1s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='250' cy='4' r='6' fill='%23e7f3ff' opacity='.24' filter='url(%23glow)'/%3E%3Ccircle cx='250' cy='4' r='3' fill='url(%23pearl)'/%3E%3Ccircle cx='249' cy='2.9' r='.8' fill='%23ffffff'/%3E%3Canimate attributeName='opacity' values='.7;.9;.65;1;.7' dur='4.7s' begin='1.1s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='382' cy='20' r='6.6' fill='%23d8eaff' opacity='.3' filter='url(%23glow)'/%3E%3Ccircle cx='382' cy='20' r='3.35' fill='url(%23ice)'/%3E%3Ccircle cx='381' cy='18.7' r='.9' fill='%23ffffff'/%3E%3Canimate attributeName='opacity' values='.68;1;.78;.58;.68' dur='3.2s' begin='2.0s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='500' cy='6' r='6' fill='%23e9f4ff' opacity='.26' filter='url(%23glow)'/%3E%3Ccircle cx='500' cy='6' r='3.15' fill='url(%23pearl)'/%3E%3Ccircle cx='499' cy='4.8' r='.8' fill='%23ffffff'/%3E%3Canimate attributeName='opacity' values='.66;.88;.7;1;.66' dur='5.2s' begin='.8s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='628' cy='16' r='6.7' fill='%23d8eaff' opacity='.3' filter='url(%23glow)'/%3E%3Ccircle cx='628' cy='16' r='3.35' fill='url(%23ice)'/%3E%3Ccircle cx='627' cy='14.8' r='.9' fill='%23ffffff'/%3E%3Canimate attributeName='opacity' values='.72;.94;.6;1;.72' dur='4.1s' begin='2.7s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='748' cy='23' r='6.7' fill='%23e6f3ff' opacity='.28' filter='url(%23glow)'/%3E%3Ccircle cx='748' cy='23' r='3.3' fill='url(%23ice)'/%3E%3Ccircle cx='747' cy='21.8' r='.9' fill='%23ffffff'/%3E%3Canimate attributeName='opacity' values='.62;.95;.72;1;.62' dur='3.5s' begin='1.5s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='875' cy='4' r='6' fill='%23e6f3ff' opacity='.26' filter='url(%23glow)'/%3E%3Ccircle cx='875' cy='4' r='3.1' fill='url(%23pearl)'/%3E%3Ccircle cx='874' cy='2.8' r='.8' fill='%23ffffff'/%3E%3Canimate attributeName='opacity' values='.65;1;.76;.58;.65' dur='4.4s' begin='.4s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='1007' cy='16' r='6.6' fill='%23d8eaff' opacity='.28' filter='url(%23glow)'/%3E%3Ccircle cx='1007' cy='16' r='3.3' fill='url(%23ice)'/%3E%3Ccircle cx='1006' cy='14.8' r='.9' fill='%23ffffff'/%3E%3Canimate attributeName='opacity' values='.7;1;.82;.6;.7' dur='3.7s' begin='1.8s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='1135' cy='2' r='6' fill='%23e6f3ff' opacity='.25' filter='url(%23glow)'/%3E%3Ccircle cx='1135' cy='2' r='3.05' fill='url(%23pearl)'/%3E%3Ccircle cx='1134' cy='.9' r='.8' fill='%23ffffff'/%3E%3Canimate attributeName='opacity' values='.64;.9;.68;1;.64' dur='5.1s' begin='2.2s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='1265' cy='20' r='6.7' fill='%23d8eaff' opacity='.29' filter='url(%23glow)'/%3E%3Ccircle cx='1265' cy='20' r='3.3' fill='url(%23ice)'/%3E%3Ccircle cx='1264' cy='18.8' r='.9' fill='%23ffffff'/%3E%3Canimate attributeName='opacity' values='.68;1;.76;.58;.68' dur='3.9s' begin='.7s' repeatCount='indefinite'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='1395' cy='7' r='6' fill='%23e6f3ff' opacity='.25' filter='url(%23glow)'/%3E%3Ccircle cx='1395' cy='7' r='3.1' fill='url(%23pearl)'/%3E%3Ccircle cx='1394' cy='5.8' r='.8' fill='%23ffffff'/%3E%3Canimate attributeName='opacity' values='.64;1;.78;.6;.64' dur='4.6s' begin='1.9s' repeatCount='indefinite'/%3E%3C/g%3E%3C/svg%3E") center top / 100% 100% no-repeat !important;
+  filter: drop-shadow(0 0 5px rgba(165,205,235,.32)) !important;
+  animation: mzs-winter-garland-shimmer 5.2s ease-in-out infinite alternate !important;
+}
+@keyframes mzs-winter-garland-shimmer {
+  0% { opacity: .78; filter: drop-shadow(0 0 3px rgba(153,196,229,.22)); }
+  48% { opacity: .98; filter: drop-shadow(0 0 7px rgba(196,224,246,.42)); }
+  100% { opacity: .86; filter: drop-shadow(0 0 4px rgba(164,207,237,.30)); }
+}
+
+/* The strand terminates exactly at the rim. Its end and the pivot are the same point. */
+.redesigned-app.holiday-theme .topbar-account {
+  transform-origin: 50% var(--winter-account-pivot) !important;
+  rotate: 0deg !important;
+  animation: none !important;
+  transition: rotate .52s cubic-bezier(.2,.72,.22,1) !important;
+}
+.redesigned-app.holiday-theme .topbar-account:hover {
+  transform: translateY(-50%) scale(1) !important;
+  rotate: 12deg !important;
+  animation: none !important;
+  filter: none !important;
+}
+.redesigned-app.holiday-theme .topbar-account::before {
+  top: var(--winter-account-pivot) !important;
+  left: 50% !important;
+  width: 1.2px !important;
+  height: calc(0px - var(--winter-account-pivot)) !important;
+  transform: translateX(-50%) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--member-mine) !important;
+  box-shadow: none !important;
+}
+
+/* Both participant baubles use the same attachment geometry and smoothly lean on hover. */
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+  transform-origin: 50% calc(0px - var(--ornament-drop)) !important;
+  rotate: 0deg !important;
+  animation: none !important;
+  transition: rotate .52s cubic-bezier(.2,.72,.22,1) !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
+  top: calc(0px - var(--ornament-drop)) !important;
+  left: 50% !important;
+  width: 1.2px !important;
+  height: var(--ornament-drop) !important;
+  transform: translateX(-50%) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--ornament-color, var(--member-mine)) !important;
+  box-shadow: none !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.profile-avatar-clickable:hover,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.profile-avatar-clickable:focus-visible {
+  transform: none !important;
+  filter: none !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:hover,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:focus-visible {
+  rotate: -11deg !important;
+}
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:hover,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:focus-visible {
+  rotate: 11deg !important;
+}
+
+/* Mobile wordmark stays left-aligned and has extra vertical room for Caveat descenders. */
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .topbar.brand-only,
+  .redesigned-app.holiday-theme .topbar.brand-only:hover {
+    --winter-header-height: 49px;
+    --winter-account-pivot: -6.5px;
+    padding: 0 56px 0 15px !important;
+  }
+  .redesigned-app.holiday-theme .brand-wordmark {
+    left: 15px !important;
+    max-width: calc(100% - 86px) !important;
+  }
+  .redesigned-app.holiday-theme .brand-wordmark b {
+    font-size: clamp(21px, 6.1vw, 24px) !important;
+    line-height: 1.34 !important;
+    padding-bottom: 7px !important;
+    letter-spacing: .01em !important;
+  }
+  .redesigned-app.holiday-theme .winter-brand-snow {
+    margin-left: 5px !important;
+    margin-bottom: 4px !important;
+    font-size: 9px !important;
+  }
+  .redesigned-app.holiday-theme .topbar.brand-only::after {
+    height: 18px !important;
+  }
+
+  /* Draw the top highlight across the viewport, including both physical screen edges. */
+  .redesigned-app.holiday-theme .nav-rail::after {
+    top: 0 !important;
+    left: 50% !important;
+    right: auto !important;
+    width: 100vw !important;
+    height: 1px !important;
+    transform: translateX(-50%) !important;
+    background: linear-gradient(90deg,
+      rgba(177,211,239,.16) 0%,
+      rgba(192,221,244,.34) 15%,
+      rgba(229,241,251,.68) 50%,
+      rgba(192,221,244,.34) 85%,
+      rgba(177,211,239,.16) 100%) !important;
+    box-shadow: 0 1px 8px rgba(165,205,235,.24) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .redesigned-app.holiday-theme .topbar.brand-only::after {
+    animation: none !important;
+  }
+  .redesigned-app.holiday-theme .topbar-account,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+    transition: none !important;
+    rotate: 0deg !important;
+  }
+  .redesigned-app.holiday-theme .topbar-account:hover,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar:hover {
+    rotate: 0deg !important;
+  }
+}
