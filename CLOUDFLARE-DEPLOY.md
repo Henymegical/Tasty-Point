@@ -4,13 +4,13 @@ This repository is prepared for Cloudflare Workers with Static Assets.
 
 ## Worker settings
 
-Connect the GitHub repository `Henymegical/Tasty-Point` to a new Worker named `mzs-map`, using `main` as its production branch.
+Connect the GitHub repository `Henymegical/Tasty-Point` to a new Worker named `mzs-map`, using `main` as its production branch. The Worker name must match `wrangler.jsonc`.
 
 In **Workers & Pages → mzs-map → Settings → Builds**, use:
 
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
-- Root directory: `/`
+- Root directory: leave empty (the repository root)
 
 Use Node.js 22 for the build environment.
 
