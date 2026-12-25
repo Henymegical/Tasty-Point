@@ -1135,8 +1135,10 @@ function VisitCountControl({ value = 1, onChange }) {
         disabled={count <= 1} aria-label="Уменьшить количество посещений">−</button>
       <output aria-live="polite">{count}</output>
       <button type="button" onClick={() => onChange(Math.min(999, count + 1))}
-        disabled={count >= 999} aria-label="Увеличить количество посещений">+</button>
+        disabled={count >= 999} aria-label="Добавить посещение за сегодня"
+        title="Добавить посещение за сегодня">+</button>
     </div>
+    <small className="visit-count-history-hint">Новые посещения записываются сегодняшним днём. Несколько нажатий за день объединяются.</small>
   </div>;
 }
 function PlaceForm({ initial, onSave, onClose, onPick, busy, isDemo = false, placeImagesSchemaReady = true }) {
@@ -4842,7 +4844,7 @@ function App() {
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!alive) return;
       setSession(nextSession); setCurrentUser(nextSession?.user || null);
-      if (!nextSession) { setCollection(null); setAvailableGroups([]); setGroupColors({}); setMembers([]); setRestaurants([]); setVisits([]); setRatings([]); setNeedsGroup(false); }
+      if (!nextSession) { setCollection(null); setAvailableGroups([]); setGroupColors({}); setMembers([]); setRestaurants([]); setVisits([]); setVisitDays([]); setVisitDaySchemaReady(true); setRatings([]); setNeedsGroup(false); }
       else setTimeout(() => loadGroup(nextSession.user).catch(err => { notify(err.message); setBooting(false); }), 0);
     });
     return () => { alive = false; authListener.subscription.unsubscribe(); };
