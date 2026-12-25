@@ -11039,3 +11039,147 @@ body { color-scheme: dark; background: #0b0d12; }
   .stats-personal-popup .stats-taste-heatmap-head b { font-size:13px; }
   .redesigned-app .place-form-modal .visit-mark-toggle b { font-size:12px; }
 }
+
+
+/* v67 — align personal and group statistics, and keep visit controls inside the impression editor. */
+.stats-personal-backdrop .stats-personal-popup {
+  width:min(620px,calc(100vw - 32px)) !important;
+  max-width:620px;
+  max-height:min(90dvh,820px);
+}
+.stats-personal-popup .stats-personal-kpis > div > .stats-personal-kpi-value {
+  display:block;
+  width:100%;
+  margin:0;
+  color:#f4f2ef;
+  font-size:36px !important;
+  line-height:1 !important;
+  font-weight:850;
+  letter-spacing:-.045em;
+  font-variant-numeric:tabular-nums;
+}
+.stats-personal-popup .stats-personal-kpis > div:first-child > .stats-personal-kpi-value { color:#f0a096; }
+.stats-personal-popup .stats-personal-kpis > div > .stats-personal-kpi-value em {
+  margin-left:3px;
+  color:#aab4c2;
+  font-size:13px;
+  font-weight:650;
+  letter-spacing:0;
+}
+.stats-personal-popup .stats-personal-charts {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:stretch;
+  gap:10px;
+}
+.stats-personal-popup .stats-personal-charts .stats-progress-card { grid-column:1/-1; }
+.stats-personal-popup .stats-personal-charts > .stats-chart-card:not(.stats-progress-card) {
+  display:flex;
+  flex-direction:column;
+  min-height:188px;
+  padding:14px;
+}
+.stats-personal-popup .stats-progress-card {
+  display:grid;
+  gap:8px;
+  padding:15px 16px;
+  background:linear-gradient(135deg,rgba(230,93,80,.075),rgba(255,255,255,.018));
+}
+.stats-personal-popup .stats-progress-card .stats-chart-heading { gap:3px; }
+.stats-personal-popup .stats-progress-card .stats-chart-heading b { font-size:14px; }
+.stats-personal-popup .stats-progress-card .stats-chart-heading small { font-size:10px; }
+.stats-personal-popup .stats-progress-layout {
+  display:flex;
+  align-items:center;
+  gap:17px;
+  min-height:98px;
+  margin-top:0;
+}
+.stats-personal-popup .stats-progress-layout .stats-progress-ring {
+  display:block;
+  width:98px;
+  height:98px;
+  flex:0 0 98px;
+}
+.stats-personal-popup .stats-progress-layout .stats-progress-copy {
+  display:grid;
+  gap:5px;
+  min-width:0;
+  flex:1 1 auto;
+}
+.stats-personal-popup .stats-progress-copy .stats-progress-eyebrow {
+  color:#aeb8c6;
+  font-size:11px;
+  font-weight:750;
+  letter-spacing:.02em;
+}
+.stats-personal-popup .stats-progress-copy .stats-progress-count {
+  display:flex;
+  align-items:baseline;
+  gap:5px;
+  color:#f0a096;
+  font-size:30px;
+  font-weight:850;
+  line-height:1;
+  letter-spacing:-.04em;
+  font-variant-numeric:tabular-nums;
+}
+.stats-personal-popup .stats-progress-copy .stats-progress-count small {
+  color:#aab4c2;
+  font-size:15px;
+  font-weight:650;
+  letter-spacing:0;
+}
+.stats-personal-popup .stats-progress-copy .stats-progress-caption {
+  color:#9ba6b5;
+  font-size:11px;
+  line-height:1.4;
+}
+.stats-personal-popup .stats-personal-charts .stats-chart-heading b { font-size:13px; }
+.stats-personal-popup .stats-personal-charts .stats-chart-heading small { font-size:10px; line-height:1.4; }
+.stats-personal-popup .stats-month-bars { margin-top:auto; padding-top:12px; }
+.stats-personal-popup .stats-rating-bars { margin-top:auto; padding-top:12px; }
+.stats-personal-popup .stats-rating-distribution-card .stats-chart-foot { margin-top:auto; }
+.stats-personal-popup .stats-favorite-saved { display:none !important; }
+.redesigned-app .stats-aggregate-chart-grid { align-items:stretch; }
+.redesigned-app .stats-aggregate-chart-grid > .stats-aggregate-card {
+  display:flex;
+  flex-direction:column;
+  min-height:188px;
+}
+.redesigned-app .stats-aggregate-card-head b { font-size:13px; }
+.redesigned-app .stats-aggregate-card-head small { font-size:10px; }
+.redesigned-app .stats-aggregate-rating-card .stats-aggregate-distribution { flex:1 1 auto; }
+.redesigned-app .stats-aggregate-rating-card .stats-distribution-total { margin-top:auto; }
+.redesigned-app .stats-aggregate-distribution-total,
+.redesigned-app .stats-distribution-total { font-size:10px; }
+.redesigned-app .stats-favorite-saved { display:none !important; }
+.redesigned-app .impression-editor-unvisit {
+  margin:4px 0 2px;
+  padding:10px 0 0;
+  border-top:1px solid rgba(220,230,242,.09);
+}
+.redesigned-app .impression-editor-unvisit .unvisit-place-toggle {
+  min-height:30px;
+}
+.redesigned-app .impression-editor-unvisit .unvisit-place-confirm {
+  margin-top:7px;
+}
+@media (max-width:760px) {
+  .stats-personal-backdrop .stats-personal-popup {
+    width:calc(100vw - 20px) !important;
+    max-width:none;
+  }
+  .stats-personal-popup .stats-personal-kpi-value,
+  .stats-personal-popup .stats-personal-kpis > div > .stats-personal-kpi-value {
+    font-size:30px !important;
+  }
+  .stats-personal-popup .stats-personal-charts { grid-template-columns:1fr; }
+  .stats-personal-popup .stats-personal-charts .stats-progress-card { grid-column:auto; }
+  .stats-personal-popup .stats-personal-charts > .stats-chart-card:not(.stats-progress-card) { min-height:0; }
+}
+@media (max-width:420px) {
+  .stats-personal-popup .stats-progress-layout { gap:11px; }
+  .stats-personal-popup .stats-progress-layout .stats-progress-ring { width:84px; height:84px; flex-basis:84px; }
+  .stats-personal-popup .stats-progress-copy .stats-progress-count { font-size:26px; }
+  .stats-personal-popup .stats-progress-copy .stats-progress-count small { font-size:13px; }
+}
