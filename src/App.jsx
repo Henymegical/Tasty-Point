@@ -654,7 +654,7 @@ function UserMiniProfileModal({ member, currentUserId, onlineMemberIds = [], pre
   const isOnline = onlineMemberIds.includes(member.user_id);
   const presence = !presenceReady ? 'Статус не определён' : isOnline ? 'В сети' : 'Не в сети';
   const displayName = member.display_name || (member.user_id === currentUserId ? 'Ты' : 'Участник');
-  return <Modal title="Профиль" subtitle={displayName}
+  return createPortal(<Modal title="Профиль" subtitle={displayName}
     onClose={onClose} className="chat-mini-profile-modal">
     <div className="chat-mini-profile">
       <section className="chat-mini-profile-hero">
@@ -686,7 +686,7 @@ function UserMiniProfileModal({ member, currentUserId, onlineMemberIds = [], pre
         </button>
       </div>
     </div>
-  </Modal>;
+  </Modal>, document.body);
 }
 
 function ImpressionPhoto({ src }) {
