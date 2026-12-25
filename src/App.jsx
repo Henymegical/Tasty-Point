@@ -5449,7 +5449,7 @@ function App() {
     finally { setBusy(false); }
   }, [isDemo, isOnline, restaurants, visits, ratings, activeUser, collection, currentUser, availableGroups, ratingSchemaReady, saveSchemaReady, refreshGroup, savePlaceCardImage, logActivity, notify]);
 
-  const unvisitPlace = useCallback(async place => {
+  const commitUnvisitPlace = useCallback(async place => {
     if (!activeUser?.id || !place?.id) return false;
     const myVisit = visits.some(item => item.restaurant_id === place.id && item.user_id === activeUser.id);
     if (!myVisit) return true;
@@ -5534,6 +5534,12 @@ function App() {
       setBusy(false);
     }
   }, [activeUser?.id, isDemo, isOnline, visits, currentUser?.id, visitDaySchemaReady, deletePlaceCardImage, refreshGroup, logActivity, availableGroups, notify]);
+
+  const unvisitPlace = useCallback(async place => {
+    if (!activeUser?.id || !place?.id) return false;
+    if (!visits.some(item => item.restaurant_id === place.id && item.user_id === activeUser.id)) return true;
+    return scheduleUndo('Посещение будет удалено · можно отменить', () => commitUnvisitPlace(place));
+  }, [activeUser?.id, visits, scheduleUndo, commitUnvisitPlace]);
 
   const saveImpression = useCallback(async (place, impression) => {
     if (!activeUser?.id) return false;
