@@ -3958,7 +3958,7 @@ body { color-scheme: dark; background: #0b0d12; }
   pointer-events: none; animation: mzs-marker-pulse 1.8s ease-out infinite;
 }
 .mzs-map-marker.both.active { outline: none !important; padding: 0 !important; }
-.mzs-map-marker-rating { z-index: 5; border-color: rgba(255,255,255,.7); }
+.mzs-map-marker-rating { z-index: 5; border-color: #f0bd62; }
 @keyframes mzs-marker-arrive {
   0% { opacity: 0; transform: scale(.35) translateY(7px); }
   72% { opacity: 1; transform: scale(1.08) translateY(-1px); }
