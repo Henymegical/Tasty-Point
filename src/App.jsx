@@ -29,7 +29,7 @@ const today = () => {
 // This only controls visibility of the admin entry; every API still enforces the server-side allowlist.
 const ADMIN_PANEL_UI_USER_IDS = new Set(['c0ee6761-5087-463f-a737-f99075a181e1']);
 // Public release stays in the 0.1 line; the last digit tracks small maintenance updates.
-const APP_DISPLAY_VERSION = '0.1.14';
+const APP_DISPLAY_VERSION = '0.1.15';
 
 const WINTER_GARLAND_LIGHTS = [
   { left: '8.5%', top: '14px', tone: 'ice', delay: '-0.6s' },
@@ -651,7 +651,7 @@ function ProfileAvatar({ member, className = '', role = '', fallback = '', onCli
   const name = member?.display_name || fallback || '?';
   const color = personColor(member);
   const isPairBauble = String(className).split(' ').includes('pair-person-avatar');
-  const avatarClass = cx('profile-avatar', role, className, onClick && 'profile-avatar-clickable');
+  const avatarClass = cx('profile-avatar', role, className, onClick && 'profile-avatar-clickable', isPairBauble && 'winter-swing-bauble');
   const avatarStyle = { borderColor: color, backgroundColor: color + '35' };
   const avatarContent = member?.avatar_url
     ? <img src={member.avatar_url} alt="" draggable="false" />
@@ -6635,7 +6635,7 @@ useEffect(() => {
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
       {holidayThemeEnabled && <div className="winter-ice-cracks" aria-hidden="true">
-        <svg viewBox="0 0 1440 54" preserveAspectRatio="none" focusable="false">
+        <svg className="winter-ice-cracks-desktop" viewBox="0 0 1440 54" preserveAspectRatio="none" focusable="false">
           <defs>
             <linearGradient id="mzs-ice-fracture" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0" stopColor="#a8d6f5" stopOpacity=".12"/>
@@ -6662,6 +6662,29 @@ useEffect(() => {
             <path d="M1440 4 1415 6 1399 15 1379 15 1363 25 1342 25 1326 37"/>
           </g>
         </svg>
+        <svg className="winter-ice-cracks-mobile" viewBox="0 0 390 49" preserveAspectRatio="xMidYMid slice" focusable="false">
+          <defs>
+            <linearGradient id="mzs-ice-fracture-mobile" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#a8d6f5" stopOpacity=".12"/>
+              <stop offset=".5" stopColor="#edf8ff" stopOpacity=".68"/>
+              <stop offset="1" stopColor="#a8d6f5" stopOpacity=".16"/>
+            </linearGradient>
+          </defs>
+          <g fill="none" stroke="url(#mzs-ice-fracture-mobile)" strokeWidth="1.05" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M0 3 14 8 27 8 38 16 53 16 65 25 81 25 93 34 109 34"/>
+            <path d="m27 8 5-6m6 14-7 10 7 9m15-17 7-8 13-3m-13 3 5 10 12 5"/>
+            <path d="M118 49 130 40 146 40 158 31 175 31 187 20 204 20 217 10"/>
+            <path d="m146 40 6 8m6-17 7-9 14-3m-14 3 6 11 14 6m-27-16-5-8"/>
+            <path d="M230 0 244 8 259 8 271 17 288 17 300 27 318 27 331 37 350 37 367 47 390 47"/>
+            <path d="m259 8 6-7m6 16-7 10 7 10m17-20 8-9 15-3m-15 3 6 11 15 6"/>
+            <path d="m318 27 7-8m6 18-8 10m25-10 8-9 9-2"/>
+          </g>
+          <g fill="none" stroke="#f2f9ff" strokeOpacity=".42" strokeWidth=".55" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M0 4 14 9 27 9 38 17 53 17 65 26 81 26"/>
+            <path d="M118 48 130 39 146 39 158 30 175 30 187 19 204 19"/>
+            <path d="M230 1 244 9 259 9 271 18 288 18 300 28 318 28 331 38"/>
+          </g>
+        </svg>
       </div>}
       {holidayThemeEnabled && <div className="winter-garland" aria-hidden="true">
         <svg viewBox="0 0 1440 54" preserveAspectRatio="none" focusable="false">
@@ -6675,7 +6698,7 @@ useEffect(() => {
           style={{ left: light.left, top: light.top, '--light-delay': light.delay }} />)}
       </div>}
       <div className="brand-wordmark"><b>Мака за строчество</b>{holidayThemeEnabled && <span className="winter-brand-snow" aria-hidden="true">❄</span>}</div>
-      <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
+      <button className={cx('avatar account-avatar topbar-account winter-swing-bauble', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
         type="button" title="Аккаунт" aria-label="Аккаунт" onClick={() => setShowSettings(true)}>
         {holidayThemeEnabled && <span className="winter-bauble-hardware" aria-hidden="true" />}
         {activeMember?.avatar_url ? <img src={activeMember.avatar_url} alt="" draggable="false"/> : <UserRound size={17}/>}
