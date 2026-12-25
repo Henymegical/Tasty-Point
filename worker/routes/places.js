@@ -4,6 +4,156 @@ import { jsonResponse, methodNotAllowed } from "../lib/http.js";
 // Private.coffee is a second public instance that explicitly allows use in apps.
 // Allow time for both the server queue and the query itself; public Overpass
 // instances can be slow even when they eventually return a valid response.
+const OFFICIAL_RESTAURANTS_URL = "https://mobile-api.vkusnoitochka.ru/api/v1/catalog/restaurants";
+
+function asNumber(value) {
+  if (typeof value === "string" && !value.trim()) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function nestedName(value) {
+  if (typeof value === "string") return value.trim();
+  if (value && typeof value === "object") {
+    return String(value.name || value.title || value.label || value.full_name || "").trim();
+  }
+  return "";
+}
+
+function coordinatePair(record) {
+  const directLat = asNumber(record.latitude ?? record.lat ?? record.lat_wgs84);
+  const directLng = asNumber(record.longitude ?? record.lon ?? record.lng ?? record.long ?? record.lng_wgs84);
+  if (directLat !== null && directLng !== null) return [directLat, directLng];
+
+  const candidates = [
+    record.coordinates,
+    record.coordinate,
+    record.location,
+    record.geo,
+    record.geo_point,
+    record.point,
+    record.position,
+    record.geometry?.coordinates
+  ];
+  for (const value of candidates) {
+    if (Array.isArray(value) && value.length >= 2) {
+      const first = asNumber(value[0]);
+      const second = asNumber(value[1]);
+      if (first !== null && second !== null) {
+        // GeoJSON and most map SDKs use [longitude, latitude].
+        return Math.abs(first) > 90 && Math.abs(second) <= 90
+          ? [second, first]
+          : [first, second];
+      }
+    }
+    if (value && typeof value === "object") {
+      const lat = asNumber(value.latitude ?? value.lat ?? value.y);
+      const lng = asNumber(value.longitude ?? value.lon ?? value.lng ?? value.x);
+      if (lat !== null && lng !== null) return [lat, lng];
+    }
+  }
+  return null;
+}
+
+function findRestaurantRecords(payload, depth = 0) {
+  if (!payload || depth > 5) return [];
+  if (Array.isArray(payload)) {
+    if (payload.some(item => item && typeof item === "object" && !Array.isArray(item))) return payload;
+    return [];
+  }
+  if (typeof payload !== "object") return [];
+  for (const key of ["items", "restaurants", "results", "result", "data", "features", "locations"]) {
+    if (payload[key] !== undefined) {
+      const found = findRestaurantRecords(payload[key], depth + 1);
+      if (found.length) return found;
+    }
+  }
+  return [];
+}
+
+function normalizeOfficialRestaurant(record) {
+  if (!record || typeof record !== "object") return null;
+  const pair = coordinatePair(record);
+  if (!pair) return null;
+  const [lat, lng] = pair;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+
+  const addressValue = record.address ?? record.full_address ?? record.fullAddress ?? record.address_line ?? record.addressLine;
+  const address = typeof addressValue === "string"
+    ? addressValue.trim()
+    : [
+        addressValue?.street || addressValue?.streetName || addressValue?.street_name,
+        addressValue?.house || addressValue?.houseNumber || addressValue?.house_number || addressValue?.building
+      ].filter(Boolean).join(", ");
+  const city = nestedName(record.city ?? record.city_name ?? record.cityName ?? record.locality);
+  const region = nestedName(record.region ?? record.region_name ?? record.regionName ?? record.area);
+  const id = String(record.id ?? record.restaurant_id ?? record.restaurantId ?? record.object_id ?? "").trim();
+  const sourceId = id || "coord:" + lat.toFixed(6) + ":" + lng.toFixed(6);
+
+  return {
+    source: "vkusnoitochka",
+    source_id: sourceId,
+    official_id: id || null,
+    name: String(record.name || record.title || record.restaurantName || "Вкусно — и точка"),
+    address,
+    city,
+    region,
+    lat,
+    lng
+  };
+}
+
+async function queryOfficialRestaurants() {
+  const deviceBytes = new Uint8Array(8);
+  crypto.getRandomValues(deviceBytes);
+  const deviceId = Array.from(deviceBytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const response = await fetch(OFFICIAL_RESTAURANTS_URL + "?modified=0", {
+    headers: {
+      Accept: "application/json",
+      "X-Device-ID": deviceId,
+      "X-City-ID": ""
+    },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error("Official catalogue HTTP " + response.status);
+  const payload = await response.json();
+  const records = findRestaurantRecords(payload);
+  const places = records.map(normalizeOfficialRestaurant).filter(Boolean);
+  if (!places.length) throw new Error("Official catalogue response contained no usable restaurant coordinates");
+
+  const unique = new Map();
+  for (const place of places) unique.set(place.source_id, place);
+  return [...unique.values()];
+}
+
+async function getOfficialRestaurants() {
+  // Cache the full national list at the Cloudflare edge. Each viewport request
+  // then filters this cached catalogue locally instead of queueing an Overpass query.
+  const cacheKey = new Request("https://mzs-internal-cache.invalid/official-restaurants-v1");
+  const cache = caches.default;
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    try {
+      const payload = await cached.json();
+      if (Array.isArray(payload?.places) && payload.places.length) return payload.places;
+    } catch {}
+  }
+
+  const places = await queryOfficialRestaurants();
+  const cacheResponse = new Response(JSON.stringify({ places }), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=1800"
+    }
+  });
+  await cache.put(cacheKey, cacheResponse);
+  return places;
+}
+
+function withinBounds(place, south, west, north, east) {
+  return place.lat >= south && place.lat <= north && place.lng >= west && place.lng <= east;
+}
+
 const OVERPASS_ENDPOINTS = [
   {
     name: "VK Maps",
@@ -75,6 +225,16 @@ export async function handlePlaces(request) {
       south < -90 || north > 90 || west < -180 || east > 180 ||
       south >= north || west >= east || north - south > 2.5 || east - west > 4) {
     return jsonResponse(400, { error: "Слишком большая или некорректная область. Приблизь карту до района или города." });
+  }
+
+  try {
+    const officialPlaces = await getOfficialRestaurants();
+    const nearby = officialPlaces.filter(place => withinBounds(place, south, west, north, east));
+    return jsonResponse(200, { places: nearby, catalogue: "official", catalogueSize: officialPlaces.length }, {
+      "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600"
+    });
+  } catch (error) {
+    console.warn("Official Vkusno i Tochka catalogue unavailable; falling back to Overpass:", error?.message || error);
   }
 
   const bbox = [south, west, north, east].join(",");
