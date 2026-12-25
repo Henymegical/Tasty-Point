@@ -2426,7 +2426,7 @@ function PersonalStatsPopup({ member, scopeName, totalPlaces, restaurants, visit
       aria-label={'Личная статистика · ' + (member.user_id === member.currentUserId ? 'Ты' : (member.display_name || 'Участник'))}>
     <div className="modal-head">
       <div><h3>Личная статистика</h3>
-        <p>{showingAll ? 'Все группы вместе' : scopeName}</p></div>
+        <p className="stats-scope-name">{showingAll ? 'Все группы вместе' : scopeName}</p></div>
       <button type="button" className="icon-button" onClick={onClose} aria-label="Вернуться к статистике"><X size={19}/></button>
     </div>
     <div className="stats-popup-scroll">

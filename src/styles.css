@@ -11356,3 +11356,66 @@ body { color-scheme: dark; background: #0b0d12; }
     font-size:10px;
   }
 }
+
+/* Final personal statistics corrections: override the scoped analytics modal rules. */
+body .stats-personal-backdrop .stats-personal-popup > .modal-head .stats-scope-name {
+  margin-top:5px;
+  color:#aeb8c6;
+  font-size:12px !important;
+  font-weight:600;
+  line-height:1.4;
+  letter-spacing:.01em;
+}
+
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value,
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value .mzs-animated-number {
+  display:block;
+  width:100%;
+  color:#f3f1ef;
+  font-size:38px !important;
+  font-weight:820 !important;
+  line-height:1 !important;
+  letter-spacing:-.055em !important;
+  font-variant-numeric:tabular-nums lining-nums;
+}
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div:first-child > strong.stats-personal-kpi-value,
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div:first-child > strong.stats-personal-kpi-value .mzs-animated-number {
+  color:#f0a096 !important;
+}
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value em {
+  display:inline;
+  margin-left:4px;
+  color:#aab5c4 !important;
+  font-size:14px !important;
+  font-weight:650 !important;
+  letter-spacing:0 !important;
+}
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > small {
+  color:#c1cad6;
+  font-size:13px !important;
+  font-weight:720;
+}
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > span {
+  color:#aab5c4;
+  font-size:11px !important;
+  line-height:1.35;
+}
+
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts .stats-progress-card {
+  justify-content:flex-start;
+  gap:10px;
+}
+body .stats-personal-backdrop .stats-personal-popup .stats-progress-layout {
+  margin-top:0;
+}
+body .stats-personal-backdrop .stats-personal-popup .stats-rating-distribution-card .stats-chart-foot {
+  margin-top:18px !important;
+  padding-top:12px;
+}
+
+@media (max-width:760px) {
+  body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value,
+  body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value .mzs-animated-number {
+    font-size:34px !important;
+  }
+}
