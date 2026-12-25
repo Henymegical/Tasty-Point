@@ -665,7 +665,8 @@ function UserMiniProfileModal({ member, currentUserId, onlineMemberIds = [], pre
   const isOnline = onlineMemberIds.includes(member.user_id);
   const presence = !presenceReady ? 'Статус не определён' : isOnline ? 'В сети' : 'Не в сети';
   const displayName = member.display_name || (member.user_id === currentUserId ? 'Ты' : 'Участник');
-  return createPortal(<Modal title="Профиль" subtitle={displayName}
+  const hasStatus = Boolean(String(member.status_text || '').trim());
+  return createPortal(<Modal title={displayName}
     onClose={onClose} className="chat-mini-profile-modal" backdropClassName="chat-mini-profile-backdrop">
     <div className="chat-mini-profile">
       <section className="chat-mini-profile-hero">
@@ -673,27 +674,41 @@ function UserMiniProfileModal({ member, currentUserId, onlineMemberIds = [], pre
           ? <img className="chat-mini-profile-cover" src={member.cover_url} alt="" draggable="false"/>
           : <div className="chat-mini-profile-cover-placeholder"/>}
         <div className="chat-mini-profile-shade"/>
-        <div className="chat-mini-profile-identity">
-          <ProfileAvatar member={member} className="chat-mini-profile-avatar"
-            role={member.user_id === currentUserId ? 'mine' : 'friend'} fallback="?"/>
-          <div>
-            <b>{displayName}</b>
-            <span className="chat-mini-profile-presence">
-              <i className={cx('chat-presence-dot', presenceReady && isOnline && 'online')}/>
-              {presence}
-            </span>
-          </div>
+        <div className="chat-mini-profile-topline">
+          <span>ПРОФИЛЬ УЧАСТНИКА</span>
+          <button type="button" className="chat-mini-profile-close" onClick={onClose} aria-label="Закрыть профиль">
+            <X size={17}/>
+          </button>
         </div>
       </section>
-      <section className="chat-mini-profile-status">
-        <small>СТАТУС</small>
-        {member.status_text
-          ? <p><span>{member.status_emoji || '💬'}</span>{member.status_text}</p>
-          : <p className="muted">Статус не установлен</p>}
+      <section className="chat-mini-profile-identity">
+        <ProfileAvatar member={member} className="chat-mini-profile-avatar"
+          role={member.user_id === currentUserId ? 'mine' : 'friend'} fallback="?"/>
+        <div className="chat-mini-profile-identity-copy">
+          <b>{displayName}</b>
+          <span className={cx('chat-mini-profile-presence', presenceReady && isOnline && 'is-online')}>
+            <i className={cx('chat-presence-dot', presenceReady && isOnline && 'online')}/>
+            {presence}
+          </span>
+        </div>
       </section>
-      <div className="chat-mini-profile-actions">
+      <div className="chat-mini-profile-body">
+        <section className="chat-mini-profile-status-card">
+          <div className="chat-mini-profile-section-heading">
+            <span className="chat-mini-profile-status-icon"><MessageCircle size={14}/></span>
+            <b>Статус</b>
+          </div>
+          {hasStatus
+            ? <p><span>{member.status_emoji || '💬'}</span>{member.status_text}</p>
+            : <p className="muted">Пока не заполнен</p>}
+        </section>
         <button type="button" className="chat-mini-profile-stats-button" onClick={() => onOpenStatistics?.(member)}>
-          <TrendingUp size={14}/> Личная статистика <ChevronRight size={14}/>
+          <span className="chat-mini-profile-stats-icon"><TrendingUp size={17}/></span>
+          <span className="chat-mini-profile-stats-copy">
+            <b>Личная статистика</b>
+            <small>Посещения, оценки и избранное</small>
+          </span>
+          <ChevronRight size={17} className="chat-mini-profile-stats-chevron"/>
         </button>
       </div>
     </div>
@@ -2410,10 +2425,9 @@ function GroupChatModal({
           const unreadCount = Number(directUnreadCounts[person.user_id]) || 0;
           return <div key={person.user_id}
             className={cx('chat-person-entry', targetUserId === person.user_id && 'active', unreadCount > 0 && 'has-unread')}>
-            <ProfileAvatar member={person} className="chat-directory-avatar" fallback="?"
-              onClick={() => onOpenProfile?.(person)}/>
             <button type="button" className="chat-person-open"
               onClick={() => { cancelComposerMode(); onSelectUser(person.user_id); }}>
+              <ProfileAvatar member={person} className="chat-directory-avatar" fallback="?"/>
               <span className="chat-person-info">
                 <b>{person.display_name || 'Участник'}</b>
                 <small>{sharedGroups || 'Участник твоей сети'}</small>
@@ -2983,7 +2997,7 @@ function StatsAggregateDashboard({showingAll,collection,groupsCount,restaurants,
   </section>;
 }
 
-function StatsParticipants({members,visits,ratings,favorites=[],currentUserId,showingAll,onSelect,onOpenProfile}) {
+function StatsParticipants({members,visits,ratings,favorites=[],currentUserId,showingAll,onSelect}) {
   return <section className="stats-participants">
     <div className="stats-participants-heading">
       <div><h3>{showingAll?'Участники всех групп':'Участники группы'}</h3>
@@ -3000,12 +3014,9 @@ function StatsParticipants({members,visits,ratings,favorites=[],currentUserId,sh
         const groupCount=Array.isArray(member.groupIds)?member.groupIds.length:1;
         const isMe=member.user_id===currentUserId;
         return <div className="stats-participant-card" key={member.user_id}>
-          <span className="stats-participant-avatar">
-            <ProfileAvatar member={member} className="stats-avatar-image" role={isMe?'mine':'friend'} fallback="?"
-              onClick={() => onOpenProfile?.(member)}/>
-          </span>
           <button type="button" className="stats-participant-main" onClick={()=>onSelect(member.user_id)}
             aria-label={'Открыть статистику: ' + (isMe?'Ты':(member.display_name||'Участник'))}>
+            <ProfileAvatar member={member} className="stats-avatar-image" role={isMe?'mine':'friend'} fallback="?"/>
             <span className="stats-participant-info"><b>{isMe?'Ты':(member.display_name||'Участник')}</b>
               <small><AnimatedNumber value={visitCount}/> посещено · <AnimatedNumber value={ownRatings.length}/> оценок · <AnimatedNumber value={favoriteCount}/> в избранном</small>
               {showingAll&&<em>{groupCount} {groupCount===1?'группа':groupCount<5?'группы':'групп'}</em>}
@@ -3050,7 +3061,7 @@ function InsightsModal({initialTab,initialScope='group',initialStatsUserId=null,
           favorites={viewFavorites} members={viewMembers} onOpenPlace={onOpenPlace} onOpenProfile={onOpenProfile}/>
         <StatsParticipants members={viewMembers} visits={viewVisits} ratings={viewRatings}
           favorites={viewFavorites} currentUserId={currentUserId} showingAll={showingAll}
-          onSelect={setSelectedStatsUserId} onOpenProfile={onOpenProfile}/>
+          onSelect={setSelectedStatsUserId}/>
       </div> : <div className="insights-content activity-content">
         {!activityReady?<div className="insight-empty"><Activity size={22}/><b>История пока не подключена</b>
           <p>Чтобы сохранять события, один раз выполни файл <code>supabase/migrate-v12.sql</code> в SQL Editor Supabase. Существующие посещения и оценки сохранятся.</p>
