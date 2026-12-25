@@ -1498,6 +1498,27 @@ function PlaceDetails({
         {!rating && !editingMyImpression && <p className="rating-not-set">Оценка пока не добавлена</p>}
 
         {isMe && editingMyImpression && <form className="rating-editor impression-editor" onSubmit={saveMyImpression}>
+          {myVisit && <div className="unvisit-place-action impression-editor-unvisit impression-visit-state">
+            <label className={cx('visit-mark-toggle', 'unvisit-place-toggle', confirmUnvisit && 'is-pending')}>
+              <input type="checkbox" checked={!confirmUnvisit}
+                onChange={event => setConfirmUnvisit(!event.target.checked)} disabled={busy}/>
+              <span><b>Посетил</b></span>
+            </label>
+            {confirmUnvisit && <div className="unvisit-place-confirm">
+              <div><b>Снять отметку о посещении?</b><small>Твои впечатления, оценка и фото будут удалены. Мак останется в списке.</small></div>
+              <div className="unvisit-place-confirm-actions">
+                <button type="button" className="button ghost compact" onClick={() => setConfirmUnvisit(false)} disabled={busy}>Отмена</button>
+                <button type="button" className="button danger compact" onClick={async () => {
+                  const removed = await onUnvisit?.(place);
+                  if (removed) {
+                    setConfirmUnvisit(false);
+                    setEditingMyImpression(false);
+                    setImpressionError('');
+                  }
+                }} disabled={busy}>{busy ? 'Удаляю…' : 'Подтвердить'}</button>
+              </div>
+            </div>}
+          </div>}
           <div className="impression-photo-editor">
             <div className="impression-photo-preview">
               {photo?.image_url ? <img src={photo.image_url} alt="Твоё фото впечатления" loading="lazy"/> : <ImagePlus size={19}/>}
@@ -1533,42 +1554,25 @@ function PlaceDetails({
               onChange={event => setImpressionDraft(old => ({ ...old, note: event.target.value }))}
               placeholder="Что запомнилось? Что брали?"/></label>
           </div>
-          <div className="impression-rating-heading"><b>Оценка по критериям</b><small>Все четыре оценки или ни одной</small></div>
-          {RATING_CATEGORIES.map(category => <div className="rating-editor-row" key={category.key}>
-            <span>{category.label}</span>
-            <div className="rating-score-buttons" role="group" aria-label={category.label}>
-              {[1, 2, 3, 4, 5].map(score => <button key={score} type="button"
-                className={impressionDraft.ratings[category.key] >= score ? 'selected' : ''}
-                aria-label={score + ' из 5'} aria-pressed={impressionDraft.ratings[category.key] === score}
-                onClick={() => setImpressionDraft(old => ({
-                  ...old, clearRating: false,
-                  ratings: { ...old.ratings, [category.key]: score }
-                }))}>
-                <Star size={16} fill={impressionDraft.ratings[category.key] >= score ? 'currentColor' : 'none'}/>
-              </button>)}
-            </div>
-          </div>)}
-          {myVisit && <div className="unvisit-place-action impression-editor-unvisit">
-            <label className={cx('visit-mark-toggle', 'unvisit-place-toggle', confirmUnvisit && 'is-pending')}>
-              <input type="checkbox" checked={!confirmUnvisit}
-                onChange={event => setConfirmUnvisit(!event.target.checked)} disabled={busy}/>
-              <span><b>Посетил</b></span>
-            </label>
-            {confirmUnvisit && <div className="unvisit-place-confirm">
-              <div><b>Снять отметку о посещении?</b><small>Твои впечатления, оценка и фото будут удалены. Мак останется в списке.</small></div>
-              <div className="unvisit-place-confirm-actions">
-                <button type="button" className="button ghost compact" onClick={() => setConfirmUnvisit(false)} disabled={busy}>Отмена</button>
-                <button type="button" className="button danger compact" onClick={async () => {
-                  const removed = await onUnvisit?.(place);
-                  if (removed) {
-                    setConfirmUnvisit(false);
-                    setEditingMyImpression(false);
-                    setImpressionError('');
-                  }
-                }} disabled={busy}>{busy ? 'Удаляю…' : 'Подтвердить'}</button>
+          <div className="impression-rating-section">
+            <div className="impression-rating-heading"><b>Оценка по критериям</b><small>Все четыре оценки или ни одной</small></div>
+            <div className="impression-rating-rows">
+            {RATING_CATEGORIES.map(category => <div className="rating-editor-row" key={category.key}>
+              <span>{category.label}</span>
+              <div className="rating-score-buttons" role="group" aria-label={category.label}>
+                {[1, 2, 3, 4, 5].map(score => <button key={score} type="button"
+                  className={impressionDraft.ratings[category.key] >= score ? 'selected' : ''}
+                  aria-label={score + ' из 5'} aria-pressed={impressionDraft.ratings[category.key] === score}
+                  onClick={() => setImpressionDraft(old => ({
+                    ...old, clearRating: false,
+                    ratings: { ...old.ratings, [category.key]: score }
+                  }))}>
+                  <Star size={16} fill={impressionDraft.ratings[category.key] >= score ? 'currentColor' : 'none'}/>
+                </button>)}
               </div>
-            </div>}
-          </div>}
+            </div>)}
+            </div>
+          </div>
           <div className="impression-editor-actions">
             {(myRating || RATING_CATEGORIES.some(category => impressionDraft.ratings[category.key] > 0)) && <button type="button" className="text-button impression-clear-rating" onClick={() =>
               setImpressionDraft(old => ({ ...old, ratings: emptyRatingDraft(), clearRating: Boolean(myRating) }))
