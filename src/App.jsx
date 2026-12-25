@@ -943,7 +943,7 @@ function PlaceForm({ initial, onSave, onClose, onPick, busy, isDemo = false, pla
           <span><b>Посетил</b></span>
         </label>
         {markVisited ? <>
-          <label>Дата посещения
+          <label>Дата первого посещения
             <input type="date" value={form.visitedOn || today()} max={today()} onChange={event => set('visitedOn', event.target.value)} />
           </label>
           <VisitCountControl value={form.visitCount || 1} onChange={value => set('visitCount', value)} />
@@ -1148,7 +1148,7 @@ function PlaceDetails({
           <ProfileAvatar member={member} className={cx('avatar', isMe ? 'avatar-mine' : 'avatar-friend')} role={isMe ? 'mine' : 'friend'} fallback={isMe ? 'Я' : 'Друг'} />
           <div className="rating-person-title">
             <b>{member?.display_name || (isMe ? 'Ты' : 'Друг')}{isMe ? <i>это ты</i> : null}</b>
-            <small>{visit ? `${formatVisitCount(getVisitCount(visit))} · последний раз ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
+            <small>{visit ? `${formatVisitCount(getVisitCount(visit))} · первое посещение ${formatDate(visit.visited_on)}` : 'Пока не посещал'}</small>
           </div>
           <strong className="rating-person-average">{average !== null ? <AnimatedNumber value={average} decimals={1}/> : '—'}</strong>
           {isMe && !editingMyImpression && <button className="rating-edit-button" type="button"
@@ -1195,7 +1195,7 @@ function PlaceDetails({
           {!placeImagesSchemaReady && <small className="rating-person-photo-status error">Для фото выполни supabase/migrate-v23.sql.</small>}
           {isDemo && <small className="rating-person-photo-status">Загрузка фото доступна после входа в аккаунт.</small>}
           <div className="impression-editor-fields">
-            <label>Дата последнего посещения<input type="date" max={today()} value={impressionDraft.visitedOn}
+            <label>Дата первого посещения<input type="date" max={today()} value={impressionDraft.visitedOn}
               onChange={event => setImpressionDraft(old => ({ ...old, visitedOn: event.target.value }))}/></label>
             <VisitCountControl value={impressionDraft.visitCount || 1}
               onChange={value => setImpressionDraft(old => ({ ...old, visitCount: value }))}/>
@@ -4520,6 +4520,7 @@ function App() {
       };
       const scoreCount = Object.values(impressionScores).filter(score => score >= 1 && score <= 5).length;
       const hasCompleteRating = scoreCount === RATING_CATEGORIES.length;
+      let firstVisitedOn = form.visitedOn || today();
       const addImpressionDetails = {
         rated: hasCompleteRating,
         rating_changed: hasCompleteRating,
@@ -4529,7 +4530,7 @@ function App() {
         note_changed: Boolean(personalNote),
         note: personalNote,
         visited_on_before: null,
-        visited_on: markVisited ? (form.visitedOn || today()) : null,
+        visited_on: markVisited ? firstVisitedOn : null,
         visit_count_before: 0,
         visit_count: visitCount
       };
@@ -4558,7 +4559,7 @@ function App() {
             customName,
             groupIds,
             markVisited,
-            visitedOn: form.visitedOn || today(),
+            visitedOn: firstVisitedOn,
             visitCount,
             note: personalNote,
             scores: markVisited && hasCompleteRating ? impressionScores : null,
@@ -4581,7 +4582,7 @@ function App() {
         if (markVisited) {
           setVisits(old => [{
             id: crypto.randomUUID(), restaurant_id: id, user_id: currentUser.id,
-            visited_on: form.visitedOn || today(), visit_count: visitCount, note: personalNote, created_at: now
+            visited_on: firstVisitedOn, visit_count: visitCount, note: personalNote, created_at: now
           }, ...old]);
         }
         if (markVisited && hasCompleteRating) {
@@ -4599,7 +4600,7 @@ function App() {
           const place = { id, ...payload, custom_name: form.customName?.trim() || 'Мак', created_at: new Date().toISOString() };
           const nextRestaurants = [place, ...restaurants];
           const now = new Date().toISOString();
-          const newVisit = { id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: form.visitedOn || today(), visit_count: visitCount, note: personalNote, created_at: now };
+          const newVisit = { id: crypto.randomUUID(), restaurant_id: id, user_id: activeUser.id, visited_on: firstVisitedOn, visit_count: visitCount, note: personalNote, created_at: now };
           const nextVisits = markVisited
             ? [newVisit, ...visits.filter(visit => !(visit.restaurant_id === id && visit.user_id === activeUser.id))]
             : visits;
@@ -4649,9 +4650,14 @@ function App() {
         }
 
         if (markVisited) {
+          const { data: existingVisit, error: existingVisitError } = await supabase.from('place_visits')
+            .select('visited_on').eq('restaurant_id', place.id).eq('user_id', currentUser.id).maybeSingle();
+          if (existingVisitError) throw existingVisitError;
+          firstVisitedOn = existingVisit?.visited_on || firstVisitedOn;
+          addImpressionDetails.visited_on = firstVisitedOn;
           const { error: visitError } = await supabase.from('place_visits').upsert({
             restaurant_id: place.id, user_id: currentUser.id,
-            visited_on: form.visitedOn || today(), visit_count: visitCount, note: personalNote
+            visited_on: firstVisitedOn, visit_count: visitCount, note: personalNote
           }, { onConflict: 'restaurant_id,user_id' });
           if (visitError) throw visitError;
         }
@@ -4724,6 +4730,7 @@ function App() {
 
     const note = String(impression.note || '').trim();
     const previousVisit = visits.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id) || null;
+    let firstVisitedOn = previousVisit?.visited_on || impression.visitedOn;
     const previousRating = ratings.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id) || null;
     const ratingBefore = previousRating
       ? Object.fromEntries(['room','location','food','vibe'].map(key => [key, Number(previousRating[key]) || 0]))
@@ -4743,7 +4750,7 @@ function App() {
       note_changed: note !== String(previousVisit?.note || '').trim(),
       note,
       visited_on_before: previousVisit?.visited_on || null,
-      visited_on: impression.visitedOn,
+      visited_on: firstVisitedOn,
       visit_count_before: previousVisit ? getVisitCount(previousVisit) : 0,
       visit_count: visitCount
     };
@@ -4764,7 +4771,7 @@ function App() {
             restaurantSource: place.source,
             restaurantSourceId: place.source_id,
             groupIds,
-            visitedOn: impression.visitedOn,
+            visitedOn: firstVisitedOn,
             visitCount,
             note,
             scores: hasCompleteRating ? scores : null,
@@ -4776,7 +4783,7 @@ function App() {
           const existing = oldVisits.find(item => item.restaurant_id === place.id && item.user_id === currentUser.id);
           const next = {
             id: existing?.id || crypto.randomUUID(), restaurant_id: place.id, user_id: currentUser.id,
-            visited_on: impression.visitedOn, visit_count: visitCount, note,
+            visited_on: firstVisitedOn, visit_count: visitCount, note,
             created_at: existing?.created_at || updatedAt
           };
           return [next, ...oldVisits.filter(item => !(item.restaurant_id === place.id && item.user_id === currentUser.id))];
@@ -4797,7 +4804,7 @@ function App() {
         const updatedAt = new Date().toISOString();
         setVisits(old => {
           const existing = old.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id);
-          const next = { id: existing?.id || crypto.randomUUID(), restaurant_id: place.id, user_id: activeUser.id, visited_on: impression.visitedOn, visit_count: visitCount, note, created_at: existing?.created_at || updatedAt };
+          const next = { id: existing?.id || crypto.randomUUID(), restaurant_id: place.id, user_id: activeUser.id, visited_on: firstVisitedOn, visit_count: visitCount, note, created_at: existing?.created_at || updatedAt };
           return [next, ...old.filter(item => !(item.restaurant_id === place.id && item.user_id === activeUser.id))];
         });
         if (hasCompleteRating) {
@@ -4810,10 +4817,15 @@ function App() {
         }
         await logActivity([collection?.id], 'impression_saved', place, activityDetails);
       } else {
+        const { data: existingVisit, error: existingVisitError } = await supabase.from('place_visits')
+          .select('visited_on').eq('restaurant_id', place.id).eq('user_id', currentUser.id).maybeSingle();
+        if (existingVisitError) throw existingVisitError;
+        firstVisitedOn = existingVisit?.visited_on || firstVisitedOn;
+        activityDetails.visited_on = firstVisitedOn;
         const { error: visitError } = await supabase.from('place_visits').upsert({
           restaurant_id: place.id,
           user_id: currentUser.id,
-          visited_on: impression.visitedOn,
+          visited_on: firstVisitedOn,
           visit_count: visitCount,
           note
         }, { onConflict: 'restaurant_id,user_id' });
