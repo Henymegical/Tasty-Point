@@ -5553,8 +5553,8 @@ useEffect(() => {
               onClick={() => { selectPlace(place.id); setShowMobilePlaces(false); }} />
           ) : <div className="empty-list">
             <div className="empty-list-icon"><MapPin size={20} /></div>
-            <b>{historyVisiblePlaceIds ? 'На эту дату пока нет маков' : restaurants.length ? 'Ничего не найдено' : 'Здесь пока пусто'}</b>
-            <p>{historyVisiblePlaceIds ? 'Перемотай историю вперёд, чтобы увидеть следующие посещения.' : restaurants.length ? 'Попробуй другой фильтр или адрес.' : 'Добавь первый ресторан — и он появится на общей карте.'}</p>
+            <b>{historyVisiblePlaceIds?.size === 0 ? 'На эту дату пока нет маков' : restaurants.length ? 'Ничего не найдено' : 'Здесь пока пусто'}</b>
+            <p>{historyVisiblePlaceIds?.size === 0 ? 'Перемотай историю вперёд, чтобы увидеть следующие посещения.' : restaurants.length ? 'Попробуй другой фильтр или адрес.' : 'Добавь первый ресторан — и он появится на общей карте.'}</p>
             {!restaurants.length && <button className="button primary compact" onClick={() => startMapPick(EMPTY_PLACE, false)}><Plus size={14} /> Добавить мак</button>}
           </div>}
         </div>
