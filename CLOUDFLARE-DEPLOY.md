@@ -14,11 +14,9 @@ Cloudflare Worker обслуживает и статические файлы с
 
 ## Переменные сборки Vite
 
-В **Workers & Pages → mzs → Settings → Builds → Build variables** должны быть:
-- `SUPABASE_URL` — URL существующего Supabase-проекта.
-- `SUPABASE_PUBLISHABLE_KEY` — публичный publishable key.
+Vite берёт публичные `SUPABASE_URL` и `SUPABASE_PUBLISHABLE_KEY` из `wrangler.jsonc`; `vite.config.js` использует этот файл как fallback. Поэтому отдельно добавлять эти значения в **Build variables** не обязательно. При необходимости их можно задать там для явного переопределения, но они должны совпадать с `wrangler.jsonc`.
 
-Это публичные значения для браузерной части приложения. Не добавляй сюда service-role/secret key.
+Это публичные значения для браузерной части приложения. Никогда не добавляй в Build variables service-role/secret key или приватный VAPID-ключ.
 
 ## Переменные работающего Worker
 
@@ -35,6 +33,18 @@ Cloudflare Worker обслуживает и статические файлы с
 Для Worker Preview в `wrangler.jsonc` отдельно объявлены публичные Supabase/VAPID-переменные и привязка `REVERSE_COORDINATOR`. Preview использует отдельное хранилище Durable Object. Cron Trigger в Preview не запускается.
 
 Preview нужен для проверки сборки и интерфейса. Production-секреты туда автоматически не копируются. Не добавляй production service-role key или приватный VAPID-ключ в Preview без необходимости.
+
+## Жёлтое предупреждение о Wrangler configuration
+
+Cloudflare показывает баннер `Update your Wrangler configuration with these changes to keep deployments in sync`, когда runtime Variables, сохранённые через dashboard, отличаются от `wrangler.jsonc`.
+
+Для этого проекта `wrangler.jsonc` — источник истины:
+- Старый dashboard `VAPID_PUBLIC_KEY` будет заменён новым публичным ключом из файла во время следующего Wrangler deploy.
+- Старый `API_ORIGIN` отсутствует в новой конфигурации и больше не нужен Worker после публикации новой версии; он будет убран при синхронизации конфигурации.
+- `SUPABASE_URL` и `SUPABASE_PUBLISHABLE_KEY` будут заданы значениями из файла.
+- Зашифрованные Secrets (`SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PRIVATE_KEY`, `MZS_ADMIN_USER_IDS`) сохраняются при обычном Wrangler deploy. Не включай `keep_vars`: это оставило бы старые dashboard Variables поверх новой конфигурации.
+
+Не копируй предложенный Cloudflare snippet вслепую в репозиторий: в нём сейчас есть старые значения. Достаточно держать этот файл и dashboard secrets в согласованном состоянии.
 
 ## Секреты работающего Worker
 
