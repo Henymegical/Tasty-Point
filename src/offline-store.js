@@ -110,17 +110,27 @@ export async function enqueueMapChange({ userId, collectionId, type, payload }) 
   if (!userId || !collectionId || !type || !payload) {
     throw new Error('Не удалось подготовить локальное изменение для синхронизации.');
   }
-  const record = {
-    id: crypto.randomUUID(),
-    userId: String(userId),
-    collectionId: String(collectionId),
-    type,
-    payload,
-    createdAt: Date.now(),
-    attempts: 0,
-    lastError: ''
-  };
-  await withStore(OUTBOX, 'readwrite', store => requestValue(store.add(record)));
+  let record;
+  await withStore(OUTBOX, 'readwrite', async store => {
+    // A readwrite transaction serializes queue writers (including other tabs).
+    // Make timestamps strictly increasing so same-millisecond actions cannot
+    // be replayed in a random primary-key order.
+    const existing = await requestValue(store.index('byUser').getAll(String(userId)));
+    const latestCreatedAt = (existing || []).reduce(
+      (latest, item) => Math.max(latest, Number(item.createdAt) || 0), 0
+    );
+    record = {
+      id: crypto.randomUUID(),
+      userId: String(userId),
+      collectionId: String(collectionId),
+      type,
+      payload,
+      createdAt: Math.max(Date.now(), latestCreatedAt + 1),
+      attempts: 0,
+      lastError: ''
+    };
+    await requestValue(store.add(record));
+  });
   return record;
 }
 
