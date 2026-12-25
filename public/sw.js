@@ -1,9 +1,9 @@
-const CACHE_NAME = 'our-macs-shell-v25';
+const CACHE_NAME = 'our-macs-shell-v26';
 const MAP_CACHE_NAME = 'our-macs-map-tiles-v1';
 const IMAGE_CACHE_NAME = 'our-macs-place-images-v1';
 const MAX_MAP_CACHE_ITEMS = 480;
 const MAX_IMAGE_CACHE_ITEMS = 60;
-const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=2', '/icon.png?v=19', '/text.png?v=1', '/manifest.webmanifest'];
+const APP_SHELL = ['/', '/index.html', '/mzs-logo.png?v=2', '/icon.png?v=19', '/manifest.webmanifest'];
 
 async function putWithLimit(cacheName, request, response, maxItems) {
   const cache = await caches.open(cacheName);
@@ -15,11 +15,24 @@ async function putWithLimit(cacheName, request, response, maxItems) {
 }
 
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
-  );
+  // A non-essential image or an offline request must never prevent the app shell
+  // from updating. Cache each core asset independently, then activate regardless.
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.all(APP_SHELL.map(async path => {
+      try {
+        const request = new Request(new URL(path, self.location.origin), {
+          credentials: 'same-origin',
+          cache: 'reload'
+        });
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response);
+      } catch {
+        // Keep installation resilient; the page can fetch this asset normally.
+      }
+    }));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
@@ -107,21 +120,52 @@ self.addEventListener('fetch', event => {
 
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
-  if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).then(response => {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put('/index.html', copy));
-      return response;
-    }).catch(() => caches.match('/index.html').then(response => response || caches.match('/'))));
-    return;
-  }
-  event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
-    if (response.ok) {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request);
+
+    // Always try the network first for document navigations. A current HTML
+    // document must never be paired with an older cached JS bundle.
+    if (request.mode === 'navigate') {
+      try {
+        const response = await fetch(request, { cache: 'no-store' });
+        if (response.ok) {
+          await cache.put(new Request(new URL('/index.html', self.location.origin)), response.clone());
+          return response;
+        }
+      } catch {
+        // Use the last known-good app shell when offline.
+      }
+      const fallback = await cache.match(new URL('/index.html', self.location.origin))
+        || await cache.match(new URL('/', self.location.origin));
+      return fallback || new Response('МЗС временно недоступна. Проверь подключение к интернету и обнови страницу.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
+    }
+
+    // Vite bundles are content-hashed. Prefer the current deployment and use
+    // the cached copy only when the network is unavailable.
+    if (url.pathname.startsWith('/assets/') ||
+        request.destination === 'script' ||
+        request.destination === 'style') {
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch {
+        return cached || new Response('', { status: 504, statusText: 'App asset unavailable' });
+      }
+    }
+
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response.ok && request.method === 'GET') {
+      await cache.put(request, response.clone()).catch(() => {});
     }
     return response;
-  })));
+  })());
 });
 
 self.addEventListener('notificationclick', event => {
