@@ -14036,3 +14036,37 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   background:rgba(160,174,195,.38);
 }
 
+/* Loading screen uses the supplied MЗС wordmark artwork instead of the small app tile. */
+.redesigned-app.loading-screen {
+  gap:19px !important;
+}
+.redesigned-app.loading-screen .loading-wordmark {
+  display:block;
+  width:112px;
+  height:112px;
+  flex:0 0 112px;
+  object-fit:cover;
+  border:1px solid rgba(226,233,243,.12);
+  border-radius:23px;
+  box-shadow:0 15px 44px rgba(0,0,0,.26),0 1px 0 rgba(255,255,255,.04) inset;
+  user-select:none;
+  -webkit-user-drag:none;
+}
+.redesigned-app.loading-screen .loading-copy {
+  margin:0;
+  gap:0;
+}
+.redesigned-app.loading-screen .loading-copy > span {
+  color:#929cab;
+  font-size:8px;
+  font-weight:700;
+  letter-spacing:.2em;
+}
+@media (max-width:520px) {
+  .redesigned-app.loading-screen .loading-wordmark {
+    width:104px;
+    height:104px;
+    flex-basis:104px;
+  }
+}
+

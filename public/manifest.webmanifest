@@ -10,7 +10,13 @@
   "theme_color": "#111210",
   "icons": [
     {
-      "src": "/icon.png?v=18",
+      "src": "/mzs-logo.png?v=2",
+      "sizes": "160x160",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.png?v=19",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
