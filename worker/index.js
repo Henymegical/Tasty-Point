@@ -31,6 +31,8 @@ async function runKeepalive(env) {
   console.log("MZS keepalive completed: 3 database requests.");
 }
 
+// Push authorization diagnostics are handled in the dedicated route while
+// keeping all browser credentials and user tokens out of Worker responses.
 async function dispatchApi(request, env) {
   const pathname = new URL(request.url).pathname;
   if (pathname === "/api/push/public-key") {
