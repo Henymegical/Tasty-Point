@@ -650,7 +650,7 @@ function isMissingAvatarSchema(error) {
 function ProfileAvatar({ member, className = '', role = '', fallback = '', onClick, ariaLabel }) {
   const name = member?.display_name || fallback || '?';
   const color = personColor(member);
-  const isPairBauble = String(className).split(/\\s+/).includes('pair-person-avatar');
+  const isPairBauble = String(className).split(' ').includes('pair-person-avatar');
   const avatarClass = cx('profile-avatar', role, className, onClick && 'profile-avatar-clickable');
   const avatarStyle = { borderColor: color, backgroundColor: color + '35' };
   const avatarContent = member?.avatar_url
