@@ -922,7 +922,9 @@ export default function MapView({
     });
   }, [categoryRestaurants, categoryPlaceIds, visits, ratings, members.length]);
 
-  const randomCandidates = categoryRestaurants;
+  const randomCandidates = categoryRestaurants.filter(place => place.lat != null && place.lng != null
+    && Number.isFinite(Number(place.lat)) && Math.abs(Number(place.lat)) <= 90
+    && Number.isFinite(Number(place.lng)) && Math.abs(Number(place.lng)) <= 180);
 
 
   const chooseRandomPlace = useCallback(() => {
@@ -1018,7 +1020,7 @@ export default function MapView({
     }, map.getStyle().layers?.find(layer => layer.type === 'symbol')?.id);
     else map.setPaintProperty(layerId, 'line-color', activeFilter === 'mine' ? currentUserColor : activeFilter === 'friend' ? (members.find(member => member.user_id !== currentUserId)?.color_hex || groupColor) : groupColor);
     return undefined;
-  }, [mapReady, showHistory, historyRecords, activeHistoryDay, restaurants, activeFilter, currentUserColor, groupColor]);
+  }, [mapReady, showHistory, historyRecords, activeHistoryDay, restaurants, activeFilter, currentUserColor, groupColor, members, currentUserId]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
