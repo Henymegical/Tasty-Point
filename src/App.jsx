@@ -5567,6 +5567,7 @@ function App() {
             visitCount,
             visitCountDelta,
             visitEventDate,
+            visitDayOperationId: visitCountDelta > 0 ? crypto.randomUUID() : null,
             previousFirstVisitDate: previousVisit?.visited_on || null,
             visitDateMoveOperationId: firstVisitDateEdited ? crypto.randomUUID() : null,
             activityDetails,
