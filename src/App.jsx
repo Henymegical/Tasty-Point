@@ -3846,6 +3846,13 @@ function App() {
     let visitRows = [];
     let visitDayRows = [];
     let visitDaysAvailable = true;
+    const visitDayProbe = await supabase.from('place_visit_days').select('id').limit(1);
+    if (visitDayProbe.error) {
+      if (visitDayProbe.error.code === 'PGRST205' ||
+        /place_visit_days|schema cache|does not exist|relation/i.test(visitDayProbe.error.message || '')) {
+        visitDaysAvailable = false;
+      } else throw visitDayProbe.error;
+    }
     let ratingRows = [];
     let favoriteRows = [];
     let ratingsAvailable = true;
@@ -3857,14 +3864,16 @@ function App() {
       if (error) throw error;
       visitRows = data || [];
 
-      const visitDayResult = await supabase.from('place_visit_days').select('*')
-        .in('restaurant_id', placeIds).in('user_id', memberIds);
-      if (visitDayResult.error) {
-        if (visitDayResult.error.code === 'PGRST205' ||
-          /place_visit_days|schema cache|does not exist|relation/i.test(visitDayResult.error.message || '')) {
-          visitDaysAvailable = false;
-        } else throw visitDayResult.error;
-      } else visitDayRows = visitDayResult.data || [];
+      if (visitDaysAvailable) {
+        const visitDayResult = await supabase.from('place_visit_days').select('*')
+          .in('restaurant_id', placeIds).in('user_id', memberIds);
+        if (visitDayResult.error) {
+          if (visitDayResult.error.code === 'PGRST205' ||
+            /place_visit_days|schema cache|does not exist|relation/i.test(visitDayResult.error.message || '')) {
+            visitDaysAvailable = false;
+          } else throw visitDayResult.error;
+        } else visitDayRows = visitDayResult.data || [];
+      }
 
       const { data: ratingData, error: ratingError } = await supabase.from('place_ratings').select('*')
         .in('restaurant_id', placeIds).in('user_id', memberIds);
