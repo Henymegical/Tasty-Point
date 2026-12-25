@@ -13247,3 +13247,78 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   .redesigned-app .chat-mini-profile-hero { min-height:138px; }
   .redesigned-app .chat-mini-profile-actions .button { min-height:44px; }
 }
+
+
+/* The top-right avatar opens the shared profile; the adjacent gear still opens settings. */
+.redesigned-app .topbar-account-group {
+  position:absolute;
+  top:50%;
+  right:17px;
+  z-index:3;
+  display:flex;
+  align-items:center;
+  gap:7px;
+  transform:translateY(-50%);
+}
+.redesigned-app .topbar-account-group > .topbar-account {
+  position:relative !important;
+  inset:auto !important;
+  top:auto !important;
+  right:auto !important;
+  left:auto !important;
+  width:36px !important;
+  min-width:36px !important;
+  height:36px !important;
+  min-height:36px !important;
+  padding:0 !important;
+  border-radius:50% !important;
+  transform:none !important;
+}
+.redesigned-app .topbar-account-group > .topbar-account.no-avatar {
+  display:grid;
+  place-items:center;
+}
+.redesigned-app .topbar-settings-shortcut {
+  display:grid;
+  place-items:center;
+  width:32px;
+  min-width:32px;
+  height:32px;
+  min-height:32px;
+  padding:0;
+  border:1px solid rgba(222,230,244,.14);
+  border-radius:10px;
+  color:#aab5c5;
+  background:rgba(255,255,255,.035);
+  cursor:pointer;
+  transition:color .16s ease,border-color .16s ease,background .16s ease,transform .16s ease;
+}
+.redesigned-app .topbar-settings-shortcut:hover {
+  border-color:rgba(222,230,244,.27);
+  color:#f0c0b9;
+  background:rgba(255,255,255,.075);
+  transform:translateY(-1px);
+}
+.redesigned-app .topbar-settings-shortcut:focus-visible {
+  outline:2px solid rgba(230,135,121,.55);
+  outline-offset:3px;
+}
+@media (max-width:760px) {
+  .redesigned-app .topbar-account-group {
+    right:11px;
+    gap:5px;
+  }
+  .redesigned-app .topbar-account-group > .topbar-account {
+    width:33px !important;
+    min-width:33px !important;
+    height:33px !important;
+    min-height:33px !important;
+  }
+  .redesigned-app .topbar-settings-shortcut {
+    width:30px;
+    min-width:30px;
+    height:30px;
+    min-height:30px;
+    border-radius:9px;
+  }
+}
