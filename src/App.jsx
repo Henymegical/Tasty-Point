@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
 import { findOrCreateCatalogPlace } from './catalog-places.js';
-import { enqueueMapChange, flushPendingMapChanges, getPendingMapChangeCount, readMapSnapshot, saveMapSnapshot } from './offline-store.js';
+import { enqueueMapChange, flushPendingMapChanges, getPendingMapChangeCount, getPendingMapChanges, readMapSnapshot, saveMapSnapshot } from './offline-store.js';
 import AdminPanel from './components/AdminPanel.jsx';
 import { formatActivity } from '../lib/activity-format.js';
 import {
@@ -253,6 +253,189 @@ function readBlobAsDataUrl(blob) {
     reader.readAsDataURL(blob);
   });
 }
+async function applyPendingChangesToSnapshot(snapshot, pendingChanges, userId) {
+  const next = {
+    ...snapshot,
+    restaurants: [...(snapshot.restaurants || [])],
+    visits: [...(snapshot.visits || [])],
+    ratings: [...(snapshot.ratings || [])],
+    placeFavorites: [...(snapshot.placeFavorites || [])],
+    placeCardImages: [...(snapshot.placeCardImages || [])]
+  };
+  const currentGroupId = String(next.collection?.id || '');
+  const currentUserId = String(userId);
+
+  const findPlace = payload => next.restaurants.find(place =>
+    (payload.restaurantId && place.id === payload.restaurantId) ||
+    (payload.restaurantSource && payload.restaurantSourceId &&
+      place.source === payload.restaurantSource &&
+      String(place.source_id) === String(payload.restaurantSourceId))
+  );
+  const belongsToSnapshot = (item, payload) => {
+    const groupIds = payload.groupIds || [item.collectionId];
+    return groupIds.some(id => String(id) === currentGroupId) ||
+      String(item.collectionId) === currentGroupId;
+  };
+  const upsertPersonalRow = (rows, row) => [
+    row,
+    ...rows.filter(item => !(item.restaurant_id === row.restaurant_id && item.user_id === row.user_id))
+  ];
+
+  for (const item of pendingChanges || []) {
+    if (String(item.userId) !== currentUserId) continue;
+    const payload = item.payload || {};
+    const userIdForRow = String(item.userId);
+    const place = findPlace(payload);
+
+    if (item.type === 'place-add') {
+      if (!belongsToSnapshot(item, payload) || !payload.restaurant) continue;
+      const restaurant = payload.restaurant;
+      const existing = next.restaurants.find(entry =>
+        entry.id === payload.localId ||
+        (restaurant.source && restaurant.source_id &&
+          entry.source === restaurant.source &&
+          String(entry.source_id) === String(restaurant.source_id))
+      );
+      const localId = existing?.id || payload.localId ||
+        'offline-' + String(restaurant.source || 'manual') + '-' + String(restaurant.source_id || item.id);
+      const localPlace = {
+        ...restaurant,
+        id: localId,
+        custom_name: payload.customName || existing?.custom_name || 'Мак',
+        created_at: existing?.created_at || new Date(item.createdAt || Date.now()).toISOString(),
+        offline_pending: true
+      };
+      next.restaurants = [localPlace, ...next.restaurants.filter(entry => entry.id !== localId)];
+      if (payload.markVisited) {
+        next.visits = upsertPersonalRow(next.visits, {
+          id: 'offline-visit-' + item.id,
+          restaurant_id: localId,
+          user_id: userIdForRow,
+          visited_on: payload.visitedOn || today(),
+          visit_count: payload.visitCount || 1,
+          note: payload.note || '',
+          created_at: item.createdAt
+        });
+      }
+      if (payload.markVisited && payload.scores) {
+        next.ratings = upsertPersonalRow(next.ratings, {
+          id: 'offline-rating-' + item.id,
+          restaurant_id: localId,
+          user_id: userIdForRow,
+          ...payload.scores,
+          updated_at: payload.updatedAt || new Date(item.createdAt || Date.now()).toISOString()
+        });
+      }
+      if (payload.photoBlob) {
+        const imageUrl = await readBlobAsDataUrl(payload.photoBlob).catch(() => '');
+        if (imageUrl) {
+          next.placeCardImages = upsertPersonalRow(next.placeCardImages, {
+            restaurant_id: localId,
+            user_id: userIdForRow,
+            storage_path: null,
+            byte_size: payload.photoBlob.size || 0,
+            updated_at: payload.updatedAt || item.createdAt,
+            image_url: imageUrl,
+            offline_pending: true
+          });
+        }
+      }
+      continue;
+    }
+
+    if (item.type === 'place-rename') {
+      if (String(item.collectionId) !== currentGroupId || !place) continue;
+      next.restaurants = next.restaurants.map(entry => entry.id === place.id
+        ? { ...entry, custom_name: payload.customName || entry.custom_name, offline_pending: true }
+        : entry);
+      continue;
+    }
+
+    if (item.type === 'place-unsave') {
+      if (!place) continue;
+      next.restaurants = next.restaurants.filter(entry => entry.id !== place.id);
+      next.visits = next.visits.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      next.ratings = next.ratings.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      next.placeFavorites = next.placeFavorites.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      next.placeCardImages = next.placeCardImages.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      continue;
+    }
+
+    if (item.type === 'impression-remove') {
+      if (!place) continue;
+      next.visits = next.visits.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      next.ratings = next.ratings.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      next.placeCardImages = next.placeCardImages.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      continue;
+    }
+
+    if (item.type === 'impression-save') {
+      if (!belongsToSnapshot(item, payload) || !place) continue;
+      const updatedAt = payload.updatedAt || item.createdAt;
+      next.visits = upsertPersonalRow(next.visits, {
+        id: 'offline-visit-' + item.id,
+        restaurant_id: place.id,
+        user_id: userIdForRow,
+        visited_on: payload.visitedOn || today(),
+        visit_count: payload.visitCount || 1,
+        note: payload.note || '',
+        created_at: updatedAt
+      });
+      if (payload.scores) {
+        next.ratings = upsertPersonalRow(next.ratings, {
+          id: 'offline-rating-' + item.id,
+          restaurant_id: place.id,
+          user_id: userIdForRow,
+          ...payload.scores,
+          updated_at: updatedAt
+        });
+      } else if (payload.clearRating) {
+        next.ratings = next.ratings.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      }
+      continue;
+    }
+
+    if (item.type === 'photo-save') {
+      if (!place || !payload.photoBlob) continue;
+      const imageUrl = await readBlobAsDataUrl(payload.photoBlob).catch(() => '');
+      if (imageUrl) {
+        next.placeCardImages = upsertPersonalRow(next.placeCardImages, {
+          restaurant_id: place.id,
+          user_id: userIdForRow,
+          storage_path: place.id + '/' + userIdForRow + '.webp',
+          byte_size: payload.photoBlob.size || 0,
+          updated_at: payload.updatedAt || item.createdAt,
+          image_url: imageUrl,
+          offline_pending: true
+        });
+      }
+      continue;
+    }
+
+    if (item.type === 'photo-delete') {
+      if (place) {
+        next.placeCardImages = next.placeCardImages.filter(entry =>
+          !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      }
+      continue;
+    }
+
+    if (item.type === 'favorite-toggle') {
+      if (!belongsToSnapshot(item, payload) || !place) continue;
+      next.placeFavorites = payload.favorite
+        ? upsertPersonalRow(next.placeFavorites, {
+            restaurant_id: place.id,
+            user_id: userIdForRow,
+            created_at: item.createdAt
+          })
+        : next.placeFavorites.filter(entry =>
+            !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+    }
+  }
+
+  return next;
+}
+
 
 async function compressPlaceCardImage(file) {
   if (!file || !/^image\/(jpeg|png|webp|avif)$/.test(file.type || '')) {
@@ -3583,7 +3766,8 @@ function App() {
       }
       if (!snapshot?.data?.collection?.id) throw loadError;
 
-      const cached = snapshot.data;
+      const pendingChanges = await getPendingMapChanges(user.id).catch(() => []);
+      const cached = await applyPendingChangesToSnapshot(snapshot.data, pendingChanges, user.id);
       const cachedGroups = cached.availableGroups || [cached.collection];
       setAvailableGroups(cachedGroups);
       setCollection(cached.collection);
@@ -4953,6 +5137,7 @@ function App() {
           collectionId: collection.id,
           type: 'place-add',
           payload: {
+            localId: id,
             restaurant: payload,
             customName,
             groupIds,
