@@ -650,6 +650,17 @@ function ProfileAvatar({ member, className = '', role = '', fallback = '', onCli
 }
 
 function UserMiniProfileModal({ member, currentUserId, onlineMemberIds = [], presenceReady, onOpenStatistics, onClose }) {
+  useEffect(() => {
+    const handleTopmostEscape = event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      onClose();
+    };
+    document.addEventListener('keydown', handleTopmostEscape, true);
+    return () => document.removeEventListener('keydown', handleTopmostEscape, true);
+  }, [onClose]);
   if (!member) return null;
   const isOnline = onlineMemberIds.includes(member.user_id);
   const presence = !presenceReady ? 'Статус не определён' : isOnline ? 'В сети' : 'Не в сети';
