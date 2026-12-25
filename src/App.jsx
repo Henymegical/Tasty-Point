@@ -6399,7 +6399,7 @@ useEffect(() => {
         </button>
         <button type="button" className="topbar-settings-shortcut" title="Настройки аккаунта"
           aria-label="Настройки аккаунта" onClick={() => setShowSettings(true)}>
-          <Settings size={16}/>
+          <Settings2 size={16}/>
         </button>
       </div>
     </header>
