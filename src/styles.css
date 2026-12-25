@@ -11358,7 +11358,7 @@ body { color-scheme: dark; background: #0b0d12; }
 }
 
 /* Final personal statistics corrections: override the scoped analytics modal rules. */
-body .redesigned-app .insights-modal .stats-personal-popup > .modal-head .stats-scope-name {
+body .stats-personal-backdrop .stats-personal-popup > .modal-head .stats-scope-name {
   margin-top:5px;
   color:#aeb8c6;
   font-size:12px !important;
@@ -11367,8 +11367,8 @@ body .redesigned-app .insights-modal .stats-personal-popup > .modal-head .stats-
   letter-spacing:.01em;
 }
 
-body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value,
-body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value .mzs-animated-number {
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value,
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value .mzs-animated-number {
   display:block;
   width:100%;
   color:#f3f1ef;
@@ -11378,11 +11378,11 @@ body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-kpis 
   letter-spacing:-.055em !important;
   font-variant-numeric:tabular-nums lining-nums;
 }
-body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-kpis > div:first-child > strong.stats-personal-kpi-value,
-body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-kpis > div:first-child > strong.stats-personal-kpi-value .mzs-animated-number {
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div:first-child > strong.stats-personal-kpi-value,
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div:first-child > strong.stats-personal-kpi-value .mzs-animated-number {
   color:#f0a096 !important;
 }
-body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value em {
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value em {
   display:inline;
   margin-left:4px;
   color:#aab5c4 !important;
@@ -11390,32 +11390,32 @@ body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-kpis 
   font-weight:650 !important;
   letter-spacing:0 !important;
 }
-body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-kpis > div > small {
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > small {
   color:#c1cad6;
   font-size:13px !important;
   font-weight:720;
 }
-body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-kpis > div > span {
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > span {
   color:#aab5c4;
   font-size:11px !important;
   line-height:1.35;
 }
 
-body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-charts .stats-progress-card {
+body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts .stats-progress-card {
   justify-content:flex-start;
   gap:10px;
 }
-body .redesigned-app .insights-modal .stats-personal-popup .stats-progress-layout {
+body .stats-personal-backdrop .stats-personal-popup .stats-progress-layout {
   margin-top:0;
 }
-body .redesigned-app .insights-modal .stats-personal-popup .stats-rating-distribution-card .stats-chart-foot {
+body .stats-personal-backdrop .stats-personal-popup .stats-rating-distribution-card .stats-chart-foot {
   margin-top:18px !important;
   padding-top:12px;
 }
 
 @media (max-width:760px) {
-  body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value,
-  body .redesigned-app .insights-modal .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value .mzs-animated-number {
+  body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value,
+  body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value .mzs-animated-number {
     font-size:34px !important;
   }
 }
