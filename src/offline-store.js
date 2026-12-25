@@ -145,6 +145,14 @@ async function runDelete(client, table, filters) {
   if (error) throw error;
 }
 
+async function runDeleteIfTableExists(client, table, filters) {
+  try {
+    await runDelete(client, table, filters);
+  } catch (error) {
+    if (!/place_favorites|schema cache|does not exist|relation/i.test(error?.message || '')) throw error;
+  }
+}
+
 async function resolveQueuedRestaurantId(client, payload) {
   if (payload.restaurantSource && payload.restaurantSourceId) {
     const { data, error } = await client.from('restaurant_catalog').select('id')
@@ -335,7 +343,7 @@ async function runQueuedChange(client, item) {
     }
     await runDelete(client, 'place_visits', { restaurant_id: restaurantId, user_id: userId });
     await runDelete(client, 'place_ratings', { restaurant_id: restaurantId, user_id: userId });
-    await runDelete(client, 'place_favorites', { restaurant_id: restaurantId, user_id: userId });
+    await runDeleteIfTableExists(client, 'place_favorites', { restaurant_id: restaurantId, user_id: userId });
     await runDelete(client, 'collection_place_saves', { restaurant_id: restaurantId, user_id: userId });
     return;
   }
