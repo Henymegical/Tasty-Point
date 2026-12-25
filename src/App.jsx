@@ -3332,7 +3332,7 @@ function App() {
   }, [isDemo, currentUser?.id, isOnline, refreshGroup, restaurants, selectedId]);
 
   useEffect(() => {
-    if (isDemo || !supabase || !currentUser?.id || !collection?.id) return undefined;
+    if (isDemo || !supabase || !currentUser?.id || !collection?.id || !favoriteSchemaReady) return undefined;
     const channel = supabase.channel('mzs-place-favorites-' + collection.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'place_favorites' }, payload => {
         const row = payload.eventType === 'DELETE' ? payload.old : payload.new;
@@ -3345,7 +3345,7 @@ function App() {
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [isDemo, currentUser?.id, collection?.id]);
+  }, [isDemo, currentUser?.id, collection?.id, favoriteSchemaReady]);
 
   useEffect(() => {
     if (isDemo || !supabase || !currentUser?.id || !collection?.id) return undefined;
