@@ -4730,7 +4730,8 @@ function App() {
 
     const note = String(impression.note || '').trim();
     const previousVisit = visits.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id) || null;
-    let firstVisitedOn = previousVisit?.visited_on || impression.visitedOn;
+    const firstVisitDateEdited = Boolean(previousVisit && impression.visitedOn !== previousVisit.visited_on);
+    let firstVisitedOn = impression.visitedOn || previousVisit?.visited_on || today();
     const previousRating = ratings.find(item => item.restaurant_id === place.id && item.user_id === activeUser.id) || null;
     const ratingBefore = previousRating
       ? Object.fromEntries(['room','location','food','vibe'].map(key => [key, Number(previousRating[key]) || 0]))
@@ -4772,6 +4773,7 @@ function App() {
             restaurantSourceId: place.source_id,
             groupIds,
             visitedOn: firstVisitedOn,
+            firstVisitDateEdited,
             visitCount,
             note,
             scores: hasCompleteRating ? scores : null,
@@ -4820,7 +4822,7 @@ function App() {
         const { data: existingVisit, error: existingVisitError } = await supabase.from('place_visits')
           .select('visited_on').eq('restaurant_id', place.id).eq('user_id', currentUser.id).maybeSingle();
         if (existingVisitError) throw existingVisitError;
-        firstVisitedOn = existingVisit?.visited_on || firstVisitedOn;
+        if (!firstVisitDateEdited) firstVisitedOn = existingVisit?.visited_on || firstVisitedOn;
         activityDetails.visited_on = firstVisitedOn;
         const { error: visitError } = await supabase.from('place_visits').upsert({
           restaurant_id: place.id,
