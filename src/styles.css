@@ -14247,3 +14247,18 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   .mzs-admin-tabs button { flex:0 0 auto; }
   .mzs-admin-test-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+
+/* The startup screen uses the same optimized text mark as sign-in and registration. */
+.redesigned-app.loading-screen .loading-mark .loading-text-logo {
+  display:block;
+  width:40px;
+  height:40px;
+  min-width:40px;
+  min-height:40px;
+  object-fit:cover;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
