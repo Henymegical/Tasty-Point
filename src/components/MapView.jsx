@@ -801,6 +801,134 @@ export default function MapView({
     );
   }, []);
 
+  const historyRecords = useMemo(() => {
+    return (visits || []).filter(visit => (historyScope === 'group' || visit.user_id === currentUserId)
+      && (visit.user_id === currentUserId || members.some(member => member.user_id === visit.user_id))
+      && visit.visited_on && Number.isFinite(Date.parse(visit.visited_on + 'T12:00:00')))
+      .sort((a, b) => a.visited_on.localeCompare(b.visited_on));
+  }, [visits, historyScope, currentUserId, members]);
+
+  const historyMin = historyRecords.length
+    ? Math.floor(Date.parse(historyRecords[0].visited_on + 'T12:00:00') / 86400000) : 0;
+  const historyMax = historyRecords.length
+    ? Math.floor(Date.parse(historyRecords[historyRecords.length - 1].visited_on + 'T12:00:00') / 86400000) : 0;
+  const activeHistoryDay = Math.min(historyMax, Math.max(historyMin, historyValue ?? historyMax));
+  const historyPlaceIds = useMemo(() => {
+    if (!showHistory) return null;
+    return new Set(historyRecords.filter(visit =>
+      Math.floor(Date.parse(visit.visited_on + 'T12:00:00') / 86400000) <= activeHistoryDay
+    ).map(visit => visit.restaurant_id));
+  }, [showHistory, historyRecords, activeHistoryDay]);
+  const historyDisplayDate = day => day
+    ? new Date(day * 86400000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+
+  const randomCandidates = useMemo(() => {
+    const friendId = members.find(member => member.user_id !== currentUserId)?.user_id;
+    return (restaurants || []).filter(place => {
+      const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
+      if (randomMode === 'group-unvisited') return placeVisits.length === 0;
+      if (randomMode === 'mine-visited') return placeVisits.some(visit => visit.user_id === currentUserId);
+      if (randomMode === 'friend-unvisited') return Boolean(friendId) && !placeVisits.some(visit => visit.user_id === friendId);
+      return false;
+    });
+  }, [restaurants, visits, members, currentUserId, randomMode]);
+
+  const chooseRandomPlace = useCallback(() => {
+    if (!randomCandidates.length) { setRandomNotice('В этой категории пока нет подходящих маков.'); return; }
+    const place = randomCandidates[Math.floor(Math.random() * randomCandidates.length)];
+    setShowRandomPicker(false);
+    setRandomNotice('');
+    const map = mapRef.current;
+    if (map && Number.isFinite(Number(place.lng)) && Number.isFinite(Number(place.lat))) {
+      map.flyTo({ center: [Number(place.lng), Number(place.lat)], zoom: Math.max(map.getZoom(), 12), duration: 560 });
+    }
+    onSelect(place.id);
+  }, [randomCandidates, onSelect]);
+
+  useEffect(() => {
+    if (!showHistory || !historyRecords.length) return;
+    setHistoryValue(current => current == null || current < historyMin || current > historyMax ? historyMax : current);
+  }, [showHistory, historyRecords.length, historyMin, historyMax]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return undefined;
+    const sourceId = 'mzs-visited-heatmap';
+    const layerId = 'mzs-visited-heatmap-layer';
+    if (!showHeatmap) {
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (map.getSource(sourceId)) map.removeSource(sourceId);
+      return undefined;
+    }
+    const visitTotals = (restaurants || []).map(place => visits.filter(visit => visit.restaurant_id === place.id)
+      .reduce((sum, visit) => sum + Math.max(1, Number(visit.visit_count) || 1), 0));
+    const maxVisitCount = Math.max(1, ...visitTotals);
+    const features = (restaurants || []).filter(place => Number.isFinite(Number(place.lat))
+      && Number.isFinite(Number(place.lng)) && visits.some(visit => visit.restaurant_id === place.id)).map(place => {
+      const placeVisits = visits.filter(visit => visit.restaurant_id === place.id);
+      const totalVisits = placeVisits.reduce((sum, visit) => sum + Math.max(1, Number(visit.visit_count) || 1), 0);
+      const uniqueVisitors = new Set(placeVisits.map(visit => visit.user_id)).size;
+      const rating = ratingAverageForPlace(place, ratings || []);
+      const ratingWeight = rating === null ? 0.12 : (rating / 5) * 0.5;
+      const frequencyWeight = Math.min(1, Math.log1p(totalVisits) / Math.log1p(maxVisitCount)) * 0.28;
+      const visitorsWeight = Math.min(1, uniqueVisitors / Math.max(1, members.length)) * 0.2;
+      return { type: 'Feature', geometry: { type: 'Point', coordinates: [Number(place.lng), Number(place.lat)] },
+        properties: { weight: Math.min(1, 0.02 + ratingWeight + frequencyWeight + visitorsWeight) } };
+    });
+    const data = { type: 'FeatureCollection', features };
+    if (map.getSource(sourceId)) map.getSource(sourceId).setData(data);
+    else map.addSource(sourceId, { type: 'geojson', data });
+    if (!map.getLayer(layerId)) map.addLayer({
+      id: layerId, type: 'heatmap', source: sourceId, maxzoom: 14,
+      paint: {
+        'heatmap-weight': ['get', 'weight'],
+        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 2, 0.65, 8, 1.25, 13, 1.8],
+        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 2, 15, 7, 28, 12, 42],
+        'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 2, 0.76, 12, 0.5, 14, 0],
+        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
+          0, 'rgba(0,0,0,0)', 0.18, 'rgba(105,139,170,0.24)',
+          0.38, 'rgba(137,169,177,0.48)', 0.62, 'rgba(184,160,159,0.68)',
+          0.82, 'rgba(240,189,98,0.82)', 1, 'rgba(230,93,80,0.92)']
+      }
+    });
+    return undefined;
+  }, [mapReady, showHeatmap, restaurants, visits, ratings, members]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return undefined;
+    const sourceId = 'mzs-visit-history-route';
+    const layerId = 'mzs-visit-history-route-line';
+    if (!showHistory) {
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (map.getSource(sourceId)) map.removeSource(sourceId);
+      return undefined;
+    }
+    const placeById = new Map((restaurants || []).map(place => [place.id, place]));
+    const path = [];
+    const seen = new Set();
+    historyRecords.forEach(visit => {
+      const day = Math.floor(Date.parse(visit.visited_on + 'T12:00:00') / 86400000);
+      if (day > activeHistoryDay || seen.has(visit.restaurant_id)) return;
+      const place = placeById.get(visit.restaurant_id);
+      if (!place || !Number.isFinite(Number(place.lng)) || !Number.isFinite(Number(place.lat))) return;
+      seen.add(visit.restaurant_id);
+      path.push([Number(place.lng), Number(place.lat)]);
+    });
+    const data = { type: 'FeatureCollection', features: path.length > 1 ? [{
+      type: 'Feature', geometry: { type: 'LineString', coordinates: path }, properties: {}
+    }] : [] };
+    if (map.getSource(sourceId)) map.getSource(sourceId).setData(data);
+    else map.addSource(sourceId, { type: 'geojson', data });
+    if (!map.getLayer(layerId)) map.addLayer({
+      id: layerId, type: 'line', source: sourceId,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': historyScope === 'mine' ? currentUserColor : groupColor,
+        'line-width': 2.25, 'line-opacity': 0.66, 'line-dasharray': [1.2, 1.6] }
+    });
+    else map.setPaintProperty(layerId, 'line-color', historyScope === 'mine' ? currentUserColor : groupColor);
+    return undefined;
+  }, [mapReady, showHistory, historyRecords, activeHistoryDay, restaurants, historyScope, currentUserColor, groupColor]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
