@@ -1207,7 +1207,7 @@ function PasswordRecoveryScreen({ hasSession }) {
 
 function FriesMark({ small = false }) {
   return <div className={cx('fries-mark mzs-mark', small && 'small')} aria-label="МЗС">
-    <img src="/mzs-logo.png?v=2" alt="" draggable="false" />
+    <img src="/icon.png?v=20" alt="" draggable="false" />
   </div>;
 }
 
