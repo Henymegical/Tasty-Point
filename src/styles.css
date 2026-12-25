@@ -8924,7 +8924,12 @@ body { color-scheme: dark; background: #0b0d12; }
   -webkit-tap-highlight-color:transparent;
 }
 .chat-message-avatar-button:focus-visible { outline:2px solid rgba(224,145,125,.8); outline-offset:3px; }
-.chat-mini-profile-modal { width:min(420px,calc(100vw - 28px)); }
+.chat-mini-profile-backdrop {
+  z-index:1600;
+}
+.chat-mini-profile-modal {
+  width:min(420px,calc(100vw - 28px));
+}
 .chat-mini-profile { display:grid; gap:14px; padding-bottom:2px; }
 .chat-mini-profile-hero {
   position:relative; min-height:150px; display:flex; align-items:flex-end; overflow:hidden;
@@ -13004,5 +13009,321 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     min-height:35px;
     padding:0 9px;
     font-size:10.5px;
+  }
+}
+
+
+/* Shared profile entry points: avatars open the same mini profile throughout the app. */
+.redesigned-app .profile-avatar-clickable {
+  appearance:none !important;
+  -webkit-appearance:none !important;
+  box-sizing:border-box;
+  padding:0 !important;
+  margin:0;
+  font:inherit;
+  line-height:1;
+  cursor:pointer;
+  transition:transform .16s ease,filter .16s ease,box-shadow .16s ease;
+}
+.redesigned-app .profile-avatar-clickable:hover {
+  filter:brightness(1.09);
+  transform:scale(1.055);
+}
+.redesigned-app .profile-avatar-clickable:focus-visible {
+  outline:2px solid rgba(230,135,121,.58);
+  outline-offset:3px;
+  z-index:2;
+}
+
+/* Sidebar member rows are profile entry points, not decorative labels. */
+.redesigned-app .pair-person.profile-trigger {
+  width:100%;
+  min-width:0;
+  padding:0;
+  border:0;
+  border-radius:8px;
+  appearance:none;
+  -webkit-appearance:none;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+  transition:background .16s ease,transform .16s ease;
+}
+.redesigned-app .pair-person.profile-trigger:hover {
+  background:rgba(255,255,255,.045);
+}
+.redesigned-app .pair-person.profile-trigger:focus-visible {
+  outline:2px solid rgba(230,135,121,.48);
+  outline-offset:2px;
+}
+
+/* The direct-message roster keeps its existing chat action separate from avatar clicks. */
+.redesigned-app .chat-people-list > .chat-person-entry {
+  display:grid;
+  grid-template-columns:34px minmax(0,1fr);
+  grid-template-rows:auto auto;
+  align-items:center;
+  column-gap:9px;
+  row-gap:1px;
+  min-width:0;
+  max-width:none;
+  width:100%;
+  box-sizing:border-box;
+  padding:8px 10px;
+  border:1px solid rgba(214,225,242,.1);
+  border-radius:12px;
+  background:rgba(255,255,255,.035);
+  color:#aab3c0;
+  transition:transform .18s,border-color .18s,background .18s,box-shadow .18s;
+}
+.redesigned-app .chat-people-list > .chat-person-entry:hover {
+  border-color:rgba(214,225,242,.2);
+  background:rgba(255,255,255,.055);
+  transform:translateY(-1px);
+}
+.redesigned-app .chat-people-list > .chat-person-entry.active {
+  border-color:rgba(230,105,91,.32);
+  background:rgba(230,105,91,.1);
+  color:#f1b0a6;
+}
+.redesigned-app .chat-person-entry > .chat-directory-avatar {
+  grid-column:1;
+  grid-row:1 / span 2;
+  justify-self:center;
+  align-self:center;
+}
+.redesigned-app .chat-person-open {
+  position:relative;
+  display:grid;
+  grid-column:2;
+  grid-row:1 / span 2;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:auto auto;
+  align-items:center;
+  gap:1px 5px;
+  width:100%;
+  min-width:0;
+  min-height:34px;
+  padding:0;
+  border:0;
+  border-radius:6px;
+  appearance:none;
+  -webkit-appearance:none;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.redesigned-app .chat-person-open:focus-visible {
+  outline:2px solid rgba(230,135,121,.5);
+  outline-offset:3px;
+}
+.redesigned-app .chat-person-open .chat-person-info {
+  grid-column:1;
+  grid-row:1 / span 2;
+  min-width:0;
+}
+.redesigned-app .chat-person-open .chat-person-status {
+  grid-column:2;
+  grid-row:2;
+  white-space:nowrap;
+}
+.redesigned-app .chat-person-entry.has-unread .chat-person-info {
+  padding-right:34px;
+}
+.redesigned-app .chat-person-entry .chat-person-unread {
+  top:-2px;
+  right:0;
+}
+@media (max-width:760px) {
+  .redesigned-app .chat-people-list > .chat-person-entry {
+    grid-template-columns:29px minmax(0,1fr);
+    column-gap:7px;
+    padding:7px;
+  }
+  .redesigned-app .chat-person-entry > .chat-directory-avatar {
+    width:29px;
+    height:29px;
+  }
+  .redesigned-app .chat-person-open {
+    min-height:30px;
+  }
+  .redesigned-app .chat-person-info b { font-size:10px; }
+  .redesigned-app .chat-person-info small { font-size:8px; }
+  .redesigned-app .chat-person-status { font-size:8px; }
+}
+
+/* Favorite rows keep place navigation on the title while each avatar opens its owner. */
+.redesigned-app .stats-favorite-place-action {
+  appearance:none;
+  -webkit-appearance:none;
+  display:grid;
+  gap:3px;
+  min-width:0;
+  flex:1 1 auto;
+  width:100%;
+  padding:0;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.redesigned-app .stats-favorite-place-action:hover b {
+  color:#ffd0c7;
+}
+.redesigned-app .stats-favorite-place-action:focus-visible {
+  outline:2px solid rgba(230,135,121,.5);
+  outline-offset:3px;
+}
+.redesigned-app .stats-favorite-avatars .profile-avatar-clickable {
+  position:relative;
+}
+.redesigned-app .stats-favorite-avatars .profile-avatar-clickable:hover {
+  z-index:3;
+}
+
+/* In participant cards, the avatar opens the mini profile and the rest opens statistics. */
+.redesigned-app .stats-participant-card {
+  cursor:default;
+}
+.redesigned-app .stats-participant-main {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  flex:1 1 auto;
+  min-width:0;
+  min-height:42px;
+  padding:0;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.redesigned-app .stats-participant-main:focus-visible {
+  outline:2px solid rgba(230,135,121,.48);
+  outline-offset:3px;
+}
+.redesigned-app .stats-participant-main .stats-participant-info {
+  flex:1 1 auto;
+}
+.redesigned-app .stats-participant-main > strong {
+  flex:0 0 auto;
+  color:#efb29f;
+  font-size:11px;
+  font-variant-numeric:tabular-nums;
+}
+.redesigned-app .stats-participant-main > svg {
+  flex:0 0 auto;
+  color:#778495;
+}
+.redesigned-app .stats-participant-avatar .profile-avatar-clickable {
+  width:34px;
+  height:34px;
+}
+
+/* Extend the existing chat mini profile with a clear path to personal statistics. */
+.redesigned-app .chat-mini-profile-actions {
+  display:grid;
+  gap:8px;
+  padding-top:2px;
+}
+.redesigned-app .chat-mini-profile-actions .button {
+  min-height:42px;
+  justify-content:center;
+  gap:8px;
+  border-radius:11px;
+  font-size:11px;
+  font-weight:800;
+}
+.redesigned-app .chat-mini-profile-actions .button svg {
+  width:16px;
+  height:16px;
+}
+@media (max-width:560px) {
+  .redesigned-app .chat-mini-profile-hero { min-height:138px; }
+  .redesigned-app .chat-mini-profile-actions .button { min-height:44px; }
+}
+
+
+/* The top-right avatar opens the shared profile; the adjacent gear still opens settings. */
+.redesigned-app .topbar-account-group {
+  position:absolute;
+  top:50%;
+  right:17px;
+  z-index:3;
+  display:flex;
+  align-items:center;
+  gap:7px;
+  transform:translateY(-50%);
+}
+.redesigned-app .topbar-account-group > .topbar-account {
+  position:relative !important;
+  inset:auto !important;
+  top:auto !important;
+  right:auto !important;
+  left:auto !important;
+  width:36px !important;
+  min-width:36px !important;
+  height:36px !important;
+  min-height:36px !important;
+  padding:0 !important;
+  border-radius:50% !important;
+  transform:none !important;
+}
+.redesigned-app .topbar-account-group > .topbar-account.no-avatar {
+  display:grid;
+  place-items:center;
+}
+.redesigned-app .topbar-settings-shortcut {
+  display:grid;
+  place-items:center;
+  width:32px;
+  min-width:32px;
+  height:32px;
+  min-height:32px;
+  padding:0;
+  border:1px solid rgba(222,230,244,.14);
+  border-radius:10px;
+  color:#aab5c5;
+  background:rgba(255,255,255,.035);
+  cursor:pointer;
+  transition:color .16s ease,border-color .16s ease,background .16s ease,transform .16s ease;
+}
+.redesigned-app .topbar-settings-shortcut:hover {
+  border-color:rgba(222,230,244,.27);
+  color:#f0c0b9;
+  background:rgba(255,255,255,.075);
+  transform:translateY(-1px);
+}
+.redesigned-app .topbar-settings-shortcut:focus-visible {
+  outline:2px solid rgba(230,135,121,.55);
+  outline-offset:3px;
+}
+@media (max-width:760px) {
+  .redesigned-app .topbar-account-group {
+    right:11px;
+    gap:5px;
+  }
+  .redesigned-app .topbar-account-group > .topbar-account {
+    width:33px !important;
+    min-width:33px !important;
+    height:33px !important;
+    min-height:33px !important;
+  }
+  .redesigned-app .topbar-settings-shortcut {
+    width:30px;
+    min-width:30px;
+    height:30px;
+    min-height:30px;
+    border-radius:9px;
   }
 }
