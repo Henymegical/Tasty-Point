@@ -4553,6 +4553,17 @@ function App() {
           }
         });
         setRestaurants(old => [localPlace, ...old]);
+        if (form.photoBlob) {
+          const imageUrl = await readBlobAsDataUrl(form.photoBlob).catch(() => null);
+          if (imageUrl) setPlaceCardImages(old => [
+            ...old.filter(image => !(image.restaurant_id === id && image.user_id === currentUser.id)),
+            {
+              restaurant_id: id, user_id: currentUser.id,
+              storage_path: null, byte_size: form.photoBlob.size, updated_at: now,
+              image_url: imageUrl, offline_pending: true
+            }
+          ]);
+        }
         if (markVisited) {
           setVisits(old => [{
             id: crypto.randomUUID(), restaurant_id: id, user_id: currentUser.id,
