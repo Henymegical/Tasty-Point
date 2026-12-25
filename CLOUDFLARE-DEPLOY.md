@@ -23,7 +23,7 @@ Add these two variables to the production build environment:
 
 These are the public browser credentials already used by the Vite build. Do not add a Supabase service-role/secret key to build variables.
 
-The Worker runtime variable `API_ORIGIN` is already set in `wrangler.jsonc`. It forwards same-origin `/api/*` requests to the existing Vercel production API. This intentionally keeps authentication checks, admin endpoints, geocoding, OpenStreetMap lookup, Web Push and the Vercel keepalive cron in place during the hosting change.
+The Worker runtime variables `API_ORIGIN` and `VAPID_PUBLIC_KEY` are set in `wrangler.jsonc`. The Worker serves `/api/push/public-key` directly from its public VAPID setting, without an extra trip through Vercel; the remaining same-origin `/api/*` routes are proxied to the existing Vercel production API. Proxy responses include `X-MZS-API-Proxy: cloudflare-worker` for route diagnostics. The private VAPID key and Supabase service-role credentials remain exclusively on Vercel.
 
 ## First launch checklist
 
