@@ -1603,7 +1603,7 @@ function SettingsModal({
 }
 
 function ConfirmDelete({ place, onCancel, onConfirm, busy }) {
-  return <Modal title="Убрать мак из твоей коллекции?" subtitle="Он останется на общей карте, если друг тоже его сохранил. Твои дата посещения, впечатления и оценка будут удалены." onClose={onCancel}>
+  return <Modal title="Убрать мак из твоей коллекции?" subtitle="Он останется на общей карте, если друг тоже его сохранил. Дата первого посещения, впечатления и оценка будут удалены." onClose={onCancel}>
     <div className="delete-summary"><div className="place-thumb not-visited"><Store size={18} /></div><div><b>{place.name}</b><small>{[place.city, place.address].filter(Boolean).join(', ')}</small></div></div>
     <div className="modal-actions"><button className="button ghost" onClick={onCancel}>Оставить</button><button className="button danger" onClick={onConfirm} disabled={busy}>{busy ? 'Убираю…' : 'Убрать у себя'} <Trash2 size={15} /></button></div>
   </Modal>;
