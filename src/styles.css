@@ -6954,32 +6954,6 @@ body { color-scheme: dark; background: #0b0d12; }
   font-size:8px;
   line-height:1.4;
 }
-.redesigned-app .settings-status-emojis {
-  display:flex;
-  align-items:center;
-  gap:5px;
-  overflow-x:auto;
-  padding:1px 0 4px;
-  scrollbar-width:thin;
-}
-.redesigned-app .settings-status-emojis button {
-  width:30px;
-  height:30px;
-  flex:0 0 30px;
-  display:grid;
-  place-items:center;
-  padding:0;
-  border:1px solid rgba(255,255,255,.07);
-  border-radius:8px;
-  background:rgba(255,255,255,.025);
-  font-size:15px;
-  cursor:pointer;
-}
-.redesigned-app .settings-status-emojis button.active {
-  border-color:rgba(230,120,105,.48);
-  background:rgba(230,93,80,.14);
-  box-shadow:0 0 0 2px rgba(230,93,80,.08);
-}
 .redesigned-app .settings-status-input-row {
   display:flex;
   align-items:center;
@@ -6993,49 +6967,6 @@ body { color-scheme: dark; background: #0b0d12; }
   flex:0 0 34px;
 }
 
-/* v52: fit the full status emoji palette and save control inside mobile settings. */
-.redesigned-app .settings-status-editor,
-.redesigned-app .settings-status-emojis,
-.redesigned-app .settings-status-input-row {
-  min-width:0;
-  max-width:100%;
-  box-sizing:border-box;
-}
-.redesigned-app .settings-status-emojis {
-  flex-wrap:wrap;
-  overflow:visible;
-  row-gap:5px;
-  scrollbar-width:none;
-}
-.redesigned-app .settings-status-emojis button {
-  box-sizing:border-box;
-}
-.redesigned-app .settings-status-input-row {
-  width:100%;
-}
-.redesigned-app .settings-status-input-row input {
-  width:0;
-  max-width:100%;
-  box-sizing:border-box;
-}
-.redesigned-app .settings-status-input-row .settings-icon-action {
-  width:34px;
-  min-width:34px;
-  max-width:34px;
-  box-sizing:border-box;
-}
-@media (max-width:560px) {
-  .redesigned-app .settings-status-emojis {
-    gap:4px;
-    row-gap:5px;
-  }
-  .redesigned-app .settings-status-emojis button {
-    width:28px;
-    height:28px;
-    flex-basis:28px;
-    font-size:14px;
-  }
-}
 
 
 /* Profile details opened from a participant's statistics. */
@@ -13792,4 +13723,10 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   color:#c2ccda !important;
   background:rgba(205,218,237,.065) !important;
   box-shadow:inset 0 1px rgba(255,255,255,.025) !important;
+}
+
+
+/* The presence label sits just a touch closer to the profile name. */
+.chat-mini-profile-identity-copy > .chat-mini-profile-presence {
+  margin-left:-3px !important;
 }
