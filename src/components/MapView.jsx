@@ -901,7 +901,7 @@ export default function MapView({
       });
     }
     return visibleVisitedIds;
-  }, [showHistory, activeFilter, categoryRestaurants, historyRecords, activeHistoryDay, visits, members]);
+  }, [showHistory, activeFilter, categoryRestaurants, historyRecords, activeHistoryDay, visits, members, currentUserId]);
 
   useEffect(() => {
     onHistoryVisiblePlacesChange?.(historyPlaceIds ? [...historyPlaceIds] : null);
