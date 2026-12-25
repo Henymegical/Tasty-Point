@@ -179,6 +179,17 @@ async function recordPlaceVisitDay(client, operationId, restaurantId, visitedOn,
   if (error) throw error;
 }
 
+async function removePlaceVisitDays(client, operationId, restaurantId, countDelta) {
+  const delta = Math.max(0, Math.min(999, Math.floor(Number(countDelta) || 0)));
+  if (!delta) return;
+  const { error } = await client.rpc('mzs_remove_place_visit_days', {
+    p_operation_id: operationId,
+    p_restaurant_id: restaurantId,
+    p_count_delta: delta
+  });
+  if (error) throw error;
+}
+
 async function movePlaceVisitDay(client, operationId, restaurantId, fromDate, toDate) {
   if (!fromDate || !toDate || fromDate === toDate) return;
   const { error } = await client.rpc('mzs_move_place_visit_day', {
@@ -426,6 +437,9 @@ async function runQueuedChange(client, item) {
     if (Number(payload.visitCountDelta) > 0) {
       await recordPlaceVisitDay(client, payload.visitDayOperationId || item.id, restaurantId,
         payload.visitEventDate || new Date().toISOString().slice(0, 10), payload.visitCountDelta);
+    } else if (Number(payload.visitCountDelta) < 0) {
+      await removePlaceVisitDays(client, payload.visitDayOperationId || item.id, restaurantId,
+        Math.abs(payload.visitCountDelta));
     }
     await recordQueuedActivities(client, item, restaurantId, [{
       eventType: 'impression_saved',
