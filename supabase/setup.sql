@@ -2356,3 +2356,51 @@ ON CONFLICT (restaurant_id, user_id, visited_on) DO NOTHING;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;
+
+
+-- МЗС v30: перенос даты первого посещения с сохранением всех остальных дней.
+BEGIN;
+CREATE OR REPLACE FUNCTION public.mzs_move_place_visit_day(
+  p_operation_id uuid,
+  p_restaurant_id uuid,
+  p_from_date date,
+  p_to_date date
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_user_id uuid := auth.uid();
+  v_inserted integer;
+BEGIN
+  IF v_user_id IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  IF p_operation_id IS NULL OR p_restaurant_id IS NULL OR p_from_date IS NULL OR p_to_date IS NULL THEN
+    RAISE EXCEPTION 'Visit date change is incomplete';
+  END IF;
+  IF p_from_date = p_to_date THEN RETURN; END IF;
+  IF NOT public.is_restaurant_in_my_groups(p_restaurant_id) THEN
+    RAISE EXCEPTION 'Place is not available in your groups';
+  END IF;
+  INSERT INTO public.place_visit_day_operations (operation_id, restaurant_id, user_id, visited_on, visit_count_delta)
+  VALUES (p_operation_id, p_restaurant_id, v_user_id, p_to_date, 1)
+  ON CONFLICT (operation_id) DO NOTHING;
+  GET DIAGNOSTICS v_inserted = ROW_COUNT;
+  IF v_inserted = 0 THEN RETURN; END IF;
+  DELETE FROM public.place_visit_days
+  WHERE restaurant_id = p_restaurant_id AND user_id = v_user_id
+    AND visited_on = p_from_date AND visit_count <= 1;
+  UPDATE public.place_visit_days
+  SET visit_count = visit_count - 1, updated_at = clock_timestamp()
+  WHERE restaurant_id = p_restaurant_id AND user_id = v_user_id AND visited_on = p_from_date;
+  INSERT INTO public.place_visit_days (restaurant_id, user_id, visited_on, visit_count)
+  VALUES (p_restaurant_id, v_user_id, p_to_date, 1)
+  ON CONFLICT (restaurant_id, user_id, visited_on)
+  DO UPDATE SET visit_count = LEAST(999, public.place_visit_days.visit_count + 1), updated_at = clock_timestamp();
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.mzs_move_place_visit_day(uuid, uuid, date, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.mzs_move_place_visit_day(uuid, uuid, date, date) TO authenticated;
+NOTIFY pgrst, 'reload schema';
+COMMIT;
