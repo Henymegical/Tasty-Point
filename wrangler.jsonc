@@ -18,6 +18,16 @@
   "vars": {
     "VAPID_PUBLIC_KEY": "BO--72Fl87o0tQfePfnGSQiFdBX3I0fhR482Y1b9hFTQyRgBMNXcDCtZUPjHzAK_nnSk2Oqi9puLQL0sbUMAyWY"
   },
+  "previews": {
+    "vars": {
+      "VAPID_PUBLIC_KEY": "BO--72Fl87o0tQfePfnGSQiFdBX3I0fhR482Y1b9hFTQyRgBMNXcDCtZUPjHzAK_nnSk2Oqi9puLQL0sbUMAyWY"
+    },
+    "durable_objects": {
+      "bindings": [
+        { "name": "REVERSE_COORDINATOR", "class_name": "ReverseGeocodeCoordinator" }
+      ]
+    }
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

@@ -29,6 +29,12 @@ Worker должен называться `mzs` (это имя текущего C
 
 Публичный `VAPID_PUBLIC_KEY` уже записан в `wrangler.jsonc`; его не нужно дублировать вручную.
 
+## Preview для pull request
+
+Cloudflare Worker Previews используют отдельную конфигурацию: production-переменные и секреты туда автоматически не переносятся. В `wrangler.jsonc` для Preview отдельно объявлены публичный `VAPID_PUBLIC_KEY` и привязка `REVERSE_COORDINATOR`; Cloudflare создаёт для Preview отдельное хранилище Durable Object. Cron Trigger в Preview не запускается.
+
+Preview нужен для проверки сборки и интерфейса. Серверные API, которым нужны Supabase runtime credentials или приватный VAPID-ключ, заработают в Preview только после отдельной настройки соответствующих Preview variables/secrets. Не копируй production service-role key в Preview без необходимости: безопаснее проверять полноценные API после настройки production Worker.
+
 ## Секреты работающего Worker
 
 Добавь через тип **Secret**, не через обычные Variables:
