@@ -258,6 +258,7 @@ async function applyPendingChangesToSnapshot(snapshot, pendingChanges, userId) {
     ...snapshot,
     restaurants: [...(snapshot.restaurants || [])],
     visits: [...(snapshot.visits || [])],
+    visitDays: [...(snapshot.visitDays || [])],
     ratings: [...(snapshot.ratings || [])],
     placeFavorites: [...(snapshot.placeFavorites || [])],
     placeCardImages: [...(snapshot.placeCardImages || [])]
@@ -280,6 +281,26 @@ async function applyPendingChangesToSnapshot(snapshot, pendingChanges, userId) {
     row,
     ...rows.filter(item => !(item.restaurant_id === row.restaurant_id && item.user_id === row.user_id))
   ];
+
+  const addVisitDayCount = (rows, restaurantId, date, delta, rowId) => {
+    const count = Math.max(0, Math.min(999, Math.floor(Number(delta) || 0)));
+    if (!count || !date) return rows;
+    const existing = rows.find(item => item.restaurant_id === restaurantId
+      && item.user_id === currentUserId && item.visited_on === date);
+    if (existing) return rows.map(item => item === existing
+      ? { ...item, visit_count: Math.min(999, Number(item.visit_count || 0) + count), offline_pending: true }
+      : item);
+    return [{
+      id: rowId || 'offline-visit-day-' + Date.now(),
+      restaurant_id: restaurantId,
+      user_id: currentUserId,
+      visited_on: date,
+      visit_count: count,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      offline_pending: true
+    }, ...rows];
+  };
 
   for (const item of pendingChanges || []) {
     if (String(item.userId) !== currentUserId) continue;
@@ -319,6 +340,10 @@ async function applyPendingChangesToSnapshot(snapshot, pendingChanges, userId) {
           created_at: item.createdAt
         });
       }
+      if (payload.markVisited) {
+        next.visitDays = addVisitDayCount(next.visitDays, localId,
+          payload.visitedOn || today(), payload.visitCount || 1, 'offline-day-' + item.id);
+      }
       if (payload.markVisited && payload.scores) {
         next.ratings = upsertPersonalRow(next.ratings, {
           id: 'offline-rating-' + item.id,
@@ -357,6 +382,7 @@ async function applyPendingChangesToSnapshot(snapshot, pendingChanges, userId) {
       if (!place) continue;
       next.restaurants = next.restaurants.filter(entry => entry.id !== place.id);
       next.visits = next.visits.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      next.visitDays = next.visitDays.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
       next.ratings = next.ratings.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
       next.placeFavorites = next.placeFavorites.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
       next.placeCardImages = next.placeCardImages.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
@@ -366,6 +392,7 @@ async function applyPendingChangesToSnapshot(snapshot, pendingChanges, userId) {
     if (item.type === 'impression-remove') {
       if (!place) continue;
       next.visits = next.visits.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      next.visitDays = next.visitDays.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
       next.ratings = next.ratings.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
       next.placeCardImages = next.placeCardImages.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
       continue;
@@ -393,6 +420,10 @@ async function applyPendingChangesToSnapshot(snapshot, pendingChanges, userId) {
         });
       } else if (payload.clearRating) {
         next.ratings = next.ratings.filter(entry => !(entry.restaurant_id === place.id && entry.user_id === userIdForRow));
+      }
+      if (Number(payload.visitCountDelta) > 0) {
+        next.visitDays = addVisitDayCount(next.visitDays, place.id,
+          payload.visitEventDate || today(), payload.visitCountDelta, 'offline-day-' + item.id);
       }
       continue;
     }
@@ -2970,6 +3001,8 @@ function App() {
   const [profileDirectoryMembers, setProfileDirectoryMembers] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
   const [visits, setVisits] = useState([]);
+  const [visitDays, setVisitDays] = useState([]);
+  const [visitDaySchemaReady, setVisitDaySchemaReady] = useState(true);
   const [ratings, setRatings] = useState([]);
   const [placeFavorites, setPlaceFavorites] = useState([]);
   const [favoriteSchemaReady, setFavoriteSchemaReady] = useState(true);
@@ -3075,6 +3108,8 @@ function App() {
       members,
       restaurants,
       visits,
+      visitDays,
+      visitDaySchemaReady,
       ratings,
       placeFavorites,
       placeCardImages,
@@ -3089,7 +3124,7 @@ function App() {
     void saveMapSnapshot(currentUser.id, collection.id, snapshot).catch(error => {
       console.warn('[МЗС offline] Не удалось сохранить снимок карты:', error);
     });
-  }, [isDemo, currentUser?.id, session?.user?.id, collection?.id, availableGroups, members, restaurants, visits, ratings, placeFavorites, placeCardImages, activityEvents, favoriteSchemaReady, placeCardImagesSchemaReady, ratingSchemaReady, saveSchemaReady, activitySchemaReady]);
+  }, [isDemo, currentUser?.id, session?.user?.id, collection?.id, availableGroups, members, restaurants, visits, visitDays, visitDaySchemaReady, ratings, placeFavorites, placeCardImages, activityEvents, favoriteSchemaReady, placeCardImagesSchemaReady, ratingSchemaReady, saveSchemaReady, activitySchemaReady]);
 
   const canSeeAdminPanel = isAdmin || (!isDemo && ADMIN_PANEL_UI_USER_IDS.has(currentUser?.id));
 
@@ -3522,7 +3557,7 @@ function App() {
     if (memberError) throw memberError;
     if (!memberships?.length) {
       setAvailableGroups([]); setGroupColors({});
-      setCollection(null); setMembers([]); setProfileDirectoryMembers([]); setRestaurants([]); setVisits([]); setRatings([]);
+      setCollection(null); setMembers([]); setProfileDirectoryMembers([]); setRestaurants([]); setVisits([]); setVisitDays([]); setVisitDaySchemaReady(true); setRatings([]);
       setPlaceFavorites([]); setFavoriteSchemaReady(true);
       setPlaceCardImages([]); setPlaceCardImagesSchemaReady(true);
       setActivityEvents([]); setSaveSchemaReady(true); setActivitySchemaReady(true);
@@ -3706,6 +3741,8 @@ function App() {
       }
     }
     let visitRows = [];
+    let visitDayRows = [];
+    let visitDaysAvailable = true;
     let ratingRows = [];
     let favoriteRows = [];
     let ratingsAvailable = true;
@@ -3716,6 +3753,15 @@ function App() {
         .in('restaurant_id', placeIds).in('user_id', memberIds);
       if (error) throw error;
       visitRows = data || [];
+
+      const visitDayResult = await supabase.from('place_visit_days').select('*')
+        .in('restaurant_id', placeIds).in('user_id', memberIds);
+      if (visitDayResult.error) {
+        if (visitDayResult.error.code === 'PGRST205' ||
+          /place_visit_days|schema cache|does not exist|relation/i.test(visitDayResult.error.message || '')) {
+          visitDaysAvailable = false;
+        } else throw visitDayResult.error;
+      } else visitDayRows = visitDayResult.data || [];
 
       const { data: ratingData, error: ratingError } = await supabase.from('place_ratings').select('*')
         .in('restaurant_id', placeIds).in('user_id', memberIds);
@@ -3749,6 +3795,8 @@ function App() {
     setMembers(enrichedMembers);
     setRestaurants(placeRows);
     setVisits(visitRows);
+    setVisitDays(visitDayRows);
+    setVisitDaySchemaReady(visitDaysAvailable);
     setRatings(ratingRows);
     setPlaceFavorites(favoriteRows);
     setFavoriteSchemaReady(favoritesAvailable);
@@ -3804,6 +3852,8 @@ function App() {
       setProfileDirectoryMembers(cached.members || []);
       setRestaurants(cached.restaurants || []);
       setVisits(cached.visits || []);
+      setVisitDays(cached.visitDays || []);
+      setVisitDaySchemaReady(cached.visitDaySchemaReady !== false);
       setRatings(cached.ratings || []);
       setPlaceFavorites(cached.placeFavorites || []);
       setPlaceCardImages(cached.placeCardImages || []);
