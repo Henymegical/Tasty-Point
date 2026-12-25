@@ -11835,3 +11835,42 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-kpis > div >
     font-size:27px;
   }
 }
+
+/* Button resets for favorite rows rendered in both aggregate and personal portals. */
+.stats-favorite-row-action {
+  appearance:none;
+  -webkit-appearance:none;
+  color:inherit;
+  font:inherit;
+  text-align:left;
+}
+.stats-personal-backdrop .stats-favorite-row-action {
+  width:100%;
+  margin:0;
+  cursor:pointer;
+  transition:border-color .16s ease,background .16s ease,transform .16s ease;
+}
+.stats-personal-backdrop .stats-favorite-row-action:hover {
+  border-color:rgba(230,135,121,.26);
+  background:rgba(230,93,80,.055);
+  transform:translateY(-1px);
+}
+.stats-personal-backdrop .stats-favorite-open {
+  flex:0 0 auto;
+  color:#7f8b9a;
+  transition:color .16s ease,transform .16s ease;
+}
+.stats-personal-backdrop .stats-favorite-row-action:hover .stats-favorite-open {
+  color:#e8a59a;
+  transform:translateX(2px);
+}
+.redesigned-app .stats-rebuilt-dashboard .stats-top-place-row > span.stats-top-place-copy {
+  width:auto;
+  height:auto;
+  min-height:0;
+  border-radius:0;
+  color:inherit;
+  background:transparent;
+  font:inherit;
+  place-items:stretch;
+}
