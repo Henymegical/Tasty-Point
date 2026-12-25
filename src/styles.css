@@ -16414,3 +16414,11 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     box-shadow: 0 1px 9px rgba(165,205,235,.24) !important;
   }
 }
+
+
+/* Keyboard focus should show its focus ring without retaining a hover lean. */
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine.profile-avatar-clickable:focus-visible,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend.profile-avatar-clickable:focus-visible {
+  transform: rotate(0deg) !important;
+  rotate: none !important;
+}
