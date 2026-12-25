@@ -1,105 +1,75 @@
-const jsonHeaders = {
-  "Content-Type": "application/json; charset=utf-8",
-  "Cache-Control": "no-store",
-  "X-MZS-API-Proxy": "cloudflare-worker"
-};
+import { jsonResponse, withWorkerHeaders } from "./lib/http.js";
+import { handlePushSubscribe, handlePushActivity } from "./routes/push-basic.js";
+import { handlePushSend } from "./routes/push-send.js";
+import { handleAdminAccess } from "./routes/admin-access.js";
+import { handleAdminOverview } from "./routes/admin.js";
+import { handlePlaces } from "./routes/places.js";
+import { handleGeocode } from "./routes/geocode.js";
+import { ReverseGeocodeCoordinator } from "./durable/reverse-geocode.js";
 
-function jsonResponse(status, payload) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: jsonHeaders
-  });
+async function runKeepalive(env) {
+  const supabaseUrl = String(env.SUPABASE_URL || "").replace(/\/$/, "");
+  const publishableKey = env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !publishableKey) {
+    console.error("MZS keepalive skipped: Supabase URL or publishable key is missing.");
+    return;
+  }
+  for (let index = 0; index < 3; index += 1) {
+    const response = await fetch(supabaseUrl + "/rest/v1/rpc/mzs_keepalive", {
+      method: "POST",
+      headers: { apikey: publishableKey, Authorization: "Bearer " + publishableKey, "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error("Supabase keepalive failed (" + response.status + "): " + detail.slice(0, 300));
+    }
+    await response.text().catch(() => "");
+    if (index < 2) await new Promise(resolve => setTimeout(resolve, 1200));
+  }
+  console.log("MZS keepalive completed: 3 database requests.");
 }
+
+async function dispatchApi(request, env) {
+  const pathname = new URL(request.url).pathname;
+  if (pathname === "/api/push/public-key") {
+    if (request.method !== "GET") return jsonResponse(405, { error: "Method not allowed" }, { Allow: "GET" });
+    if (!env.VAPID_PUBLIC_KEY) return jsonResponse(503, { error: "Web Push ещё не настроен в Cloudflare." });
+    return jsonResponse(200, { publicKey: env.VAPID_PUBLIC_KEY }, { "Cache-Control": "public, max-age=3600" });
+  }
+  if (pathname === "/api/push/subscribe") return handlePushSubscribe(request, env);
+  if (pathname === "/api/push/activity") return handlePushActivity(request, env);
+  if (pathname === "/api/push/send") return handlePushSend(request, env);
+  if (pathname === "/api/admin/access") return handleAdminAccess(request, env);
+  if (pathname === "/api/admin/overview") return handleAdminOverview(request, env);
+  if (pathname === "/api/places") return handlePlaces(request);
+  if (pathname === "/api/geocode") return handleGeocode(request);
+  if (pathname === "/api/reverse") {
+    const url = new URL(request.url);
+    url.searchParams.set("origin", url.origin);
+    const coordinator = env.REVERSE_COORDINATOR.get(env.REVERSE_COORDINATOR.idFromName("global-nominatim-rate-limit"));
+    return coordinator.fetch(new Request("https://reverse.internal" + url.pathname + url.search, request));
+  }
+  return jsonResponse(404, { error: "API route not found." });
+}
+
+export { ReverseGeocodeCoordinator };
 
 export default {
   async fetch(request, env) {
-    const requestUrl = new URL(request.url);
-    const pathname = requestUrl.pathname;
-
-    // Serve the public VAPID key directly from this Worker. It is deliberately
-    // public client configuration, and avoiding an extra Worker -> Vercel hop
-    // removes a network dependency from the first step of browser push setup.
-    if (pathname === "/api/push/public-key") {
-      if (request.method !== "GET") {
-        return jsonResponse(405, { error: "Method not allowed" });
-      }
-      if (!env.VAPID_PUBLIC_KEY) {
-        return jsonResponse(503, { error: "Web Push public key is not configured on Cloudflare." });
-      }
-      return jsonResponse(200, { publicKey: env.VAPID_PUBLIC_KEY });
-    }
-
-    // Non-API routes are served from the versioned static asset bundle.
-    // The configuration invokes this Worker first for /api/*.
-    if (!pathname.startsWith("/api/")) {
-      return env.ASSETS.fetch(request);
-    }
-
-    let backendOrigin;
+    const pathname = new URL(request.url).pathname;
+    if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     try {
-      backendOrigin = new URL(env.API_ORIGIN);
-    } catch {
-      return jsonResponse(503, { error: "API_ORIGIN is not configured." });
-    }
-
-    // Keep the upstream fixed to HTTPS; never accept an upstream URL from a
-    // request parameter, which would turn this route into an open proxy.
-    if (backendOrigin.protocol !== "https:" || backendOrigin.username || backendOrigin.password) {
-      return jsonResponse(500, { error: "API_ORIGIN must be a valid HTTPS origin." });
-    }
-
-    const upstreamUrl = new URL(pathname + requestUrl.search, backendOrigin.origin);
-
-    try {
-      // Preserve method, body, query string and authorization headers for
-      // the existing Vercel API handlers. Let fetch set the upstream Host.
-      const headers = new Headers(request.headers);
-      // Hop-by-hop headers and the original Host/length do not describe the
-      // new request to Vercel and can make a streamed body fail upstream.
-      for (const name of [
-        "host", "content-length", "content-encoding", "transfer-encoding",
-        "connection", "keep-alive", "proxy-connection", "upgrade"
-      ]) headers.delete(name);
-
-      const init = {
-        method: request.method,
-        headers,
-        redirect: "manual"
-      };
-      if (request.method !== "GET" && request.method !== "HEAD") {
-        // API payloads here are small JSON documents. Buffering avoids forwarding
-        // a one-shot incoming stream with stale framing headers to the Vercel API.
-        init.body = await request.arrayBuffer();
-      }
-
-      const upstreamResponse = await fetch(new Request(upstreamUrl, init));
-      const responseHeaders = new Headers(upstreamResponse.headers);
-      responseHeaders.set("X-MZS-API-Proxy", "cloudflare-worker");
-      responseHeaders.set("X-MZS-Upstream-Status", String(upstreamResponse.status));
-      if (!upstreamResponse.ok) {
-        console.error("MZS Cloudflare API upstream returned an error", {
-          path: pathname,
-          method: request.method,
-          status: upstreamResponse.status,
-          vercelRequestId: upstreamResponse.headers.get("x-vercel-id") || ""
-        });
-      }
-      return new Response(upstreamResponse.body, {
-        status: upstreamResponse.status,
-        statusText: upstreamResponse.statusText,
-        headers: responseHeaders
-      });
+      return withWorkerHeaders(await dispatchApi(request, env));
     } catch (error) {
-      console.error("MZS Cloudflare API proxy failed", {
-        path: pathname,
-        method: request.method,
-        name: error?.name || "Error",
-        message: String(error?.message || error).slice(0, 240)
-      });
-      return jsonResponse(502, {
-        error: "Сервер API временно недоступен. Попробуй ещё раз.",
-        proxy: "cloudflare-worker"
-      });
+      console.error("MZS API request failed:", { path: pathname, method: request.method, message: String(error?.message || error).slice(0, 240) });
+      return withWorkerHeaders(jsonResponse(500, { error: "Внутренняя ошибка сервера. Попробуй ещё раз." }));
     }
+  },
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runKeepalive(env).catch(error => {
+      console.error("MZS scheduled keepalive failed:", error?.message || error);
+    }));
   }
 };

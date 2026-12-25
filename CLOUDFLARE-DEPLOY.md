@@ -1,36 +1,70 @@
-# Deploying МЗС on Cloudflare Workers
+# МЗС на Cloudflare Workers
 
-This repository is prepared for Cloudflare Workers with Static Assets.
+Cloudflare Worker обслуживает и статические файлы сайта, и все серверные API. Vercel для работы приложения не используется. Supabase остаётся базой данных, авторизацией и хранилищем.
 
-## Worker settings
+## Cloudflare Worker
 
-Connect the GitHub repository `Henymegical/Tasty-Point` to a new Worker named `mzs-map`, using `main` as its production branch. The Worker name must match `wrangler.jsonc`.
+Worker должен называться `mzs-map`, использовать production-ветку `main` и корень репозитория.
 
-In **Workers & Pages → mzs-map → Settings → Builds**, use:
-
+**Build settings:**
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
-- Root directory: leave empty (the repository root)
+- Root directory: пусто
+- Build environment: Node.js 22
 
-Use Node.js 22 for the build environment.
+## Переменные сборки Vite
 
-## Build environment variables
+В **Workers & Pages → mzs-map → Settings → Builds → Build variables** добавь:
+- `SUPABASE_URL` — URL существующего проекта Supabase.
+- `SUPABASE_PUBLISHABLE_KEY` — его публичный publishable key (или anon key, если проект использует старое имя).
 
-Add these two variables to the production build environment:
+Они используются Vite только для браузерной части. Это публичные значения.
 
-- `SUPABASE_URL`: the existing Supabase project URL.
-- `SUPABASE_PUBLISHABLE_KEY`: the existing Supabase publishable key.
+## Переменные работающего Worker
 
-These are the public browser credentials already used by the Vite build. Do not add a Supabase service-role/secret key to build variables.
+В **Settings → Variables and Secrets → Variables** добавь:
+- `SUPABASE_URL` — тот же URL проекта Supabase.
+- `SUPABASE_PUBLISHABLE_KEY` — тот же публичный publishable key.
+- `VAPID_SUBJECT` — адрес сайта, например `https://your-domain.example`. Если не задан, Worker использует текущий origin сайта.
 
-The Worker runtime variables `API_ORIGIN` and `VAPID_PUBLIC_KEY` are set in `wrangler.jsonc`. The Worker serves `/api/push/public-key` directly from its public VAPID setting, without an extra trip through Vercel; the remaining same-origin `/api/*` routes are proxied to the existing Vercel production API. Proxy responses include `X-MZS-API-Proxy: cloudflare-worker` for route diagnostics. The private VAPID key and Supabase service-role credentials remain exclusively on Vercel.
+Публичный `VAPID_PUBLIC_KEY` уже записан в `wrangler.jsonc`; его не нужно дублировать вручную.
 
-## First launch checklist
+## Секреты работающего Worker
 
-1. Authorize the Cloudflare GitHub App for this repository and create the Worker.
-2. Add the two build variables above and run the first production build.
-3. Open the generated `workers.dev` URL and verify sign-in, map loading, address search, place search, chat and push subscription.
-4. Add the new `workers.dev` origin to Supabase Auth's allowed redirect URLs and Site URL as appropriate for the app's auth flow.
-5. Keep the existing Vercel project and production alias online until the Cloudflare URL has passed those checks.
+Добавь через тип **Secret**, не через обычные Variables:
+- `SUPABASE_SERVICE_ROLE_KEY` — существующий Supabase service-role/secret key.
+- `VAPID_PRIVATE_KEY` — существующий приватный VAPID-ключ.
+- `MZS_ADMIN_USER_IDS` — ID администраторов через запятую.
 
-The app's Supabase database and Storage are not migrated or modified by this deployment change.
+Не вставляй эти значения в GitHub, README, Vite Build variables или чат. Старые VAPID-ключи сохраняются: действующие браузерные подписки не нужно создавать заново.
+
+## Что делает Worker
+
+| Путь / задача | Назначение |
+|---|---|
+| `/api/push/public-key` | Публичный VAPID-ключ |
+| `/api/push/subscribe` | Сохранение подписки устройства и настроек уведомлений |
+| `/api/push/activity` | Обновление активности устройства |
+| `/api/push/send` | Отправка push для чатов и истории |
+| `/api/admin/access` | Проверка прав администратора |
+| `/api/admin/overview` | Сводная статистика админки |
+| `/api/places` | Поиск маков через OpenStreetMap |
+| `/api/geocode` | Поиск адреса через Photon |
+| `/api/reverse` | Обратное геокодирование Photon + Nominatim |
+
+Для Web Push используется Web Crypto-реализация RFC 8291/8292, совместимая с Workers. Node.js-пакет `web-push` больше не участвует в новой серверной реализации.
+
+Обратное геокодирование использует один SQLite-backed Durable Object. Он кэширует ответы и централизованно сериализует запросы к Nominatim, сохраняя ограничение не чаще одного запроса в секунду на всё приложение. Namespace создаётся Wrangler при первом deploy из миграции `v1`.
+
+Ежедневный keepalive перенесён в Cloudflare Cron Trigger `37 8 * * *` (08:37 UTC). Worker трижды вызывает существующую RPC-функцию `mzs_keepalive`; таблицы и данные Supabase не меняются.
+
+## Первое переключение
+
+1. Сначала добавь runtime Variables и Secrets из разделов выше.
+2. Убедись, что Vite Build variables заполнены.
+3. Запусти deployment ветки `main`. Wrangler создаст Durable Object namespace и привяжет Cron Trigger.
+4. На постоянном адресе сайта проверь вход/выход, восстановление пароля, карту, поиск адресов и ресторанов, групповые и личные чаты, подключение Push, получение реального уведомления, админку и загрузку файлов.
+5. Проверь логи Worker на ошибки Supabase, Push и Nominatim.
+6. Только после успешной проверки отключай Vercel: сначала удали его Cron и проектные настройки, затем можно удалить legacy-директорию `api/` и `lib/serverAdmin.js` / `lib/serverPush.js`. Сейчас эти legacy-файлы оставлены для безопасного отката до завершения проверки.
+
+База Supabase, таблицы, авторизация, Storage, пользовательские группы и push-подписки не мигрируют и не пересоздаются.
