@@ -15754,6 +15754,22 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend {
   --ornament-color: var(--member-friend);
 }
+/* Match the more specific per-role rules from the earlier profile-color layer. */
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
+  top: calc(0px - var(--ornament-drop)) !important;
+  width: 9px !important;
+  height: calc(var(--ornament-drop) + 4px) !important;
+  background:
+    linear-gradient(90deg,
+      transparent 43%,
+      color-mix(in srgb, var(--ornament-color) 88%, white 12%) 47% 53%,
+      transparent 57%) center top / 100% 100% no-repeat,
+    radial-gradient(circle at 50% 100%,
+      transparent 0 2.1px,
+      color-mix(in srgb, var(--ornament-color) 82%, white 18%) 2.2px 2.8px,
+      transparent 3px) center bottom / 8px 7px no-repeat !important;
+}
 .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar > img {
   position: relative;
   z-index: 1;
