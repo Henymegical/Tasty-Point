@@ -13854,3 +13854,80 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   .rating-filter-dropdown-menu button { min-height: 38px; font-size: 11px; }
 }
 
+/* Final alignment pass from the supplied screenshots. */
+.redesigned-app .sidebar .rating-filter-select {
+  margin-right:-11px !important;
+}
+.redesigned-app .sidebar .rating-filter-select-trigger {
+  box-sizing:border-box;
+  padding-right:11px;
+  border-radius:8px 10px 10px 8px;
+}
+.redesigned-app .sidebar .rating-filter-select-trigger:hover:not(:disabled) {
+  background:rgba(215,225,239,.07);
+}
+
+/* Keep online presence visually attached to the person's name, not floating below it. */
+.chat-mini-profile-identity-copy {
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:center !important;
+  justify-items:initial !important;
+  align-content:center;
+  flex-wrap:wrap;
+  gap:9px !important;
+  min-width:0;
+  padding-bottom:4px !important;
+}
+.chat-mini-profile-identity-copy > b {
+  flex:0 1 auto;
+  min-width:0;
+  max-width:100%;
+  margin:0 !important;
+  line-height:1.15 !important;
+}
+.chat-mini-profile-identity-copy > .chat-mini-profile-presence {
+  display:inline-flex !important;
+  flex:0 0 auto;
+  align-items:center !important;
+  justify-content:center !important;
+  justify-self:auto !important;
+  align-self:center !important;
+  box-sizing:border-box !important;
+  width:max-content !important;
+  max-width:100%;
+  min-height:21px !important;
+  height:21px !important;
+  margin:0 !important;
+  padding:0 8px !important;
+  border:1px solid rgba(205,218,237,.14) !important;
+  border-radius:999px !important;
+  background:rgba(205,218,237,.065) !important;
+  color:#c2ccda !important;
+  font-size:9px !important;
+  font-weight:650 !important;
+  line-height:1 !important;
+  letter-spacing:0 !important;
+  text-align:center !important;
+  white-space:nowrap !important;
+  transform:none !important;
+}
+.chat-mini-profile-identity-copy > .chat-mini-profile-presence.is-online {
+  border-color:rgba(104,190,145,.24) !important;
+  color:#b8dfca !important;
+  background:rgba(64,154,111,.10) !important;
+}
+.chat-mini-profile-identity-copy > .chat-mini-profile-presence .chat-presence-dot {
+  display:none !important;
+}
+@media (max-width:520px) {
+  .chat-mini-profile-identity-copy { gap:7px !important; }
+  .chat-mini-profile-identity-copy > b { font-size:18px !important; }
+  .chat-mini-profile-identity-copy > .chat-mini-profile-presence {
+    min-height:20px !important;
+    height:20px !important;
+    padding:0 7px !important;
+    font-size:8px !important;
+  }
+}
+
