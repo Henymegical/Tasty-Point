@@ -166,6 +166,7 @@ BEGIN
   ON CONFLICT (restaurant_id, user_id, visited_on)
   DO UPDATE SET
     visit_count = LEAST(999, public.place_visit_days.visit_count + 1),
+    legacy_seed = false,
     updated_at = clock_timestamp();
 END;
 $function$;
