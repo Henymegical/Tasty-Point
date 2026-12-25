@@ -145,7 +145,7 @@ async function runDelete(client, table, filters) {
   if (error) throw error;
 }
 
-async function isMissingOptionalTable(error) {
+function isMissingOptionalTable(error) {
   return /PGRST205|42P01|schema cache|does not exist|could not find the table/i.test(error?.message || '');
 }
 
