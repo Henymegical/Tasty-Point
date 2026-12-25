@@ -11183,3 +11183,176 @@ body { color-scheme: dark; background: #0b0d12; }
   .stats-personal-popup .stats-progress-copy .stats-progress-count { font-size:26px; }
   .stats-personal-popup .stats-progress-copy .stats-progress-count small { font-size:13px; }
 }
+
+/* Personal statistics polish — clear numeric hierarchy and a compact two-card chart row. */
+.stats-personal-popup .stats-personal-kpis {
+  gap:10px;
+}
+.stats-personal-popup .stats-personal-kpis > div {
+  min-width:0;
+  min-height:126px;
+  align-content:center;
+  justify-items:start;
+  gap:9px;
+  padding:15px 14px;
+  border-radius:14px;
+}
+.stats-personal-popup .stats-personal-kpis > div > small {
+  color:#b8c2d0;
+  font-size:13px;
+  font-weight:700;
+  line-height:1.25;
+  letter-spacing:.01em;
+}
+.stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value {
+  display:block;
+  width:100%;
+  margin:0;
+  color:#f3f1ef;
+  font-size:clamp(30px, 6.4vw, 42px) !important;
+  font-weight:800;
+  line-height:.96 !important;
+  letter-spacing:-.055em;
+  font-variant-numeric:tabular-nums lining-nums;
+  white-space:nowrap;
+}
+.stats-personal-popup .stats-personal-kpis > div:first-child > strong.stats-personal-kpi-value {
+  color:#f0a096;
+}
+.stats-personal-popup .stats-personal-kpis > div > strong.stats-personal-kpi-value em {
+  margin-left:4px;
+  color:#aab5c4;
+  font-size:14px;
+  font-weight:650;
+  letter-spacing:-.01em;
+  vertical-align:baseline;
+}
+.stats-personal-popup .stats-personal-kpis > div > span {
+  color:#aab5c4;
+  font-size:11px;
+  line-height:1.35;
+}
+
+.stats-personal-popup .stats-personal-charts {
+  display:grid;
+  grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);
+  align-items:stretch;
+  gap:10px;
+}
+.stats-personal-popup .stats-personal-charts .stats-progress-card,
+.stats-personal-popup .stats-personal-charts > .stats-chart-card:nth-child(2) {
+  grid-column:auto !important;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  min-height:190px;
+  padding:14px;
+}
+.stats-personal-popup .stats-personal-charts .stats-progress-card {
+  justify-content:space-between;
+  background:linear-gradient(145deg,rgba(230,93,80,.085),rgba(255,255,255,.018));
+}
+.stats-personal-popup .stats-personal-charts .stats-chart-heading {
+  gap:4px;
+}
+.stats-personal-popup .stats-personal-charts .stats-chart-heading b {
+  color:#edf0f4;
+  font-size:14px;
+  font-weight:750;
+  line-height:1.3;
+}
+.stats-personal-popup .stats-personal-charts .stats-chart-heading small {
+  color:#98a4b4;
+  font-size:10px;
+  line-height:1.4;
+}
+.stats-personal-popup .stats-progress-layout {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:0;
+  margin-top:10px;
+}
+.stats-personal-popup .stats-progress-layout .stats-progress-ring {
+  display:block;
+  width:82px;
+  height:82px;
+  flex:0 0 82px;
+}
+.stats-personal-popup .stats-progress-layout .stats-progress-copy {
+  display:grid;
+  gap:5px;
+  min-width:0;
+}
+.stats-personal-popup .stats-progress-copy .stats-progress-eyebrow {
+  color:#aeb8c6;
+  font-size:10px;
+  font-weight:700;
+}
+.stats-personal-popup .stats-progress-copy .stats-progress-count {
+  color:#f0a096;
+  font-size:27px;
+  font-weight:800;
+  line-height:1;
+  letter-spacing:-.045em;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.stats-personal-popup .stats-progress-copy .stats-progress-count small {
+  color:#aab4c2;
+  font-size:13px;
+  font-weight:650;
+  letter-spacing:0;
+}
+.stats-personal-popup .stats-progress-copy .stats-progress-caption {
+  color:#9ba6b5;
+  font-size:10px;
+  line-height:1.35;
+}
+.stats-personal-popup .stats-personal-charts > .stats-chart-card:nth-child(2) {
+  justify-content:space-between;
+}
+.stats-personal-popup .stats-personal-charts > .stats-chart-card:nth-child(2) .stats-month-bars {
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:5px;
+  height:112px;
+  margin-top:12px;
+}
+.stats-personal-popup .stats-personal-charts > .stats-chart-card:nth-child(2) .stats-month-column > span {
+  font-size:10px;
+}
+.stats-personal-popup .stats-personal-charts > .stats-chart-card:nth-child(2) .stats-month-column > small {
+  color:#9ba6b5;
+  font-size:10px;
+}
+.stats-personal-popup .stats-personal-charts .stats-rating-distribution-card {
+  grid-column:1/-1;
+  min-width:0;
+}
+
+@media (max-width:520px) {
+  .stats-personal-popup .stats-personal-charts {
+    grid-template-columns:minmax(0,1fr);
+  }
+  .stats-personal-popup .stats-personal-charts .stats-progress-card,
+  .stats-personal-popup .stats-personal-charts > .stats-chart-card:nth-child(2),
+  .stats-personal-popup .stats-personal-charts .stats-rating-distribution-card {
+    grid-column:auto !important;
+    min-height:0;
+  }
+  .stats-personal-popup .stats-progress-layout .stats-progress-ring {
+    width:88px;
+    height:88px;
+    flex-basis:88px;
+  }
+  .stats-personal-popup .stats-personal-kpis > div {
+    min-height:112px;
+    padding:12px 10px;
+  }
+  .stats-personal-popup .stats-personal-kpis > div > small {
+    font-size:11px;
+  }
+  .stats-personal-popup .stats-personal-kpis > div > span {
+    font-size:10px;
+  }
+}
