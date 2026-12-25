@@ -1048,6 +1048,7 @@ function PlaceDetails({
     setEditingDetails(false);
     setEditingMyImpression(false);
     setImpressionError('');
+    setConfirmUnvisit(false);
     setImpressionDraft({
       visitedOn: myVisit?.visited_on || today(),
       visitCount: getVisitCount(myVisit),
@@ -1116,6 +1117,7 @@ function PlaceDetails({
       clearRating: false
     });
     setImpressionError('');
+    setConfirmUnvisit(false);
     setEditingMyImpression(true);
   }
 
@@ -1247,8 +1249,9 @@ function PlaceDetails({
             <button type="button" className="button ghost compact" onClick={() => {
               setEditingMyImpression(false);
               setImpressionError('');
+              setConfirmUnvisit(false);
             }}>Отмена</button>
-            <button type="submit" className="button primary compact" disabled={busy || !impressionDraft.visitedOn}>Сохранить</button>
+            <button type="submit" className="button primary compact" disabled={busy || !impressionDraft.visitedOn || confirmUnvisit}>Сохранить</button>
           </div>
           {impressionError && <p className="form-error impression-inline-error">{impressionError}</p>}
           {!ratingSchemaReady && <p className="rating-migration-hint">Для сохранения оценок выполни supabase/migrate-v7.sql.</p>}
