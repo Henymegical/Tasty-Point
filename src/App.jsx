@@ -9,6 +9,7 @@ import {
   Users, X, LoaderCircle, Maximize2, Minimize2
 } from 'lucide-react';
 import MapView from './components/MapView.jsx';
+import { enqueueMapChange, flushPendingMapChanges, getPendingMapChangeCount, readMapSnapshot, saveMapSnapshot } from './offline-store.js';
 import AdminPanel from './components/AdminPanel.jsx';
 import { formatActivity } from '../lib/activity-format.js';
 import {
@@ -2522,6 +2523,8 @@ function App() {
   const [restaurants, setRestaurants] = useState([]);
   const [visits, setVisits] = useState([]);
   const [ratings, setRatings] = useState([]);
+  const [placeFavorites, setPlaceFavorites] = useState([]);
+  const [favoriteSchemaReady, setFavoriteSchemaReady] = useState(true);
   const [placeCardImages, setPlaceCardImages] = useState([]);
   const [placeCardImagesSchemaReady, setPlaceCardImagesSchemaReady] = useState(true);
   const [ratingSchemaReady, setRatingSchemaReady] = useState(true);
@@ -2561,6 +2564,10 @@ function App() {
   const [deletePlace, setDeletePlace] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [offlineSyncStatus, setOfflineSyncStatus] = useState('online');
+  const syncRunningRef = useRef(false);
   const [pickMode, setPickMode] = useState(false);
   const [pickReturnToForm, setPickReturnToForm] = useState(false);
   const [pendingPlace, setPendingPlace] = useState(EMPTY_PLACE);
@@ -2579,6 +2586,47 @@ function App() {
 
   const activeUser = isDemo ? { id: demoActiveUser } : currentUser;
   const activeMember = members.find(m => m.user_id === activeUser?.id);
+
+  useEffect(() => {
+    const handleOnline = () => { setIsOnline(true); setOfflineSyncStatus('pending'); };
+    const handleOffline = () => { setIsOnline(false); setOfflineSyncStatus('offline'); };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    if (!activeUser?.id || isDemo) {
+      setPendingSyncCount(0);
+      return undefined;
+    }
+    getPendingMapChangeCount(activeUser.id).then(count => {
+      if (alive) setPendingSyncCount(count);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [activeUser?.id, isDemo]);
+
+  useEffect(() => {
+    if (isDemo || !currentUser?.id || !collection?.id) return;
+    const snapshot = {
+      collection,
+      availableGroups,
+      members,
+      restaurants,
+      visits,
+      ratings,
+      placeFavorites,
+      placeCardImages,
+      activityEvents,
+      savedAt: Date.now()
+    };
+    void saveMapSnapshot(currentUser.id, collection.id, snapshot).catch(() => {});
+  }, [isDemo, currentUser?.id, collection?.id, availableGroups, members, restaurants, visits, ratings, placeFavorites, placeCardImages, activityEvents]);
+
   const canSeeAdminPanel = isAdmin || (!isDemo && ADMIN_PANEL_UI_USER_IDS.has(currentUser?.id));
 
   const presenceGroupIds = [...new Set([...(availableGroups || []).map(group => group.id), collection?.id].filter(Boolean))];
