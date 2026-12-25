@@ -25,7 +25,7 @@
     "vars": {
       "SUPABASE_URL": "https://oltqzzyftmehzwgqkeav.supabase.co",
       "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_N6WabVYz5BIDtSeTuJ57qA_AxAdrkgw",
-      "VAPID_PUBLIC_KEY": "BO--72F187o0tQfePfnGSQiFdBX3I0fhR482Y1b9hFTQyRgBMNXcDCtZUPjHzAK_nnSk2Oqi9puLQL0sbUMAyWY",
+      "VAPID_PUBLIC_KEY": "BO--72Fl87o0tQfePfnGSQiFdBX3I0fhR482Y1b9hFTQyRgBMNXcDCtZUPjHzAK_nnSk2Oqi9puLQL0sbUMAyWY",
       "VAPID_SUBJECT": "https://mzs.strochcorp.workers.dev/"
     },
     "durable_objects": {
