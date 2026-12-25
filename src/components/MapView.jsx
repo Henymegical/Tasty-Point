@@ -910,10 +910,12 @@ export default function MapView({
       if (!stats || place.lat == null || place.lng == null || !Number.isFinite(lat) ||
         !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return [];
       const rating = ratingAverageForPlace(place, ratings || []);
-      const ratingWeight = rating === null ? 0.12 : rating / 5;
+      // Every visited place contributes a broad base; ratings and repeat visits
+      // make the surrounding field denser rather than creating isolated hot dots.
+      const ratingWeight = rating === null ? 0.18 : rating / 5;
       const repeatWeight = Math.min(1, Math.log1p(stats.total) / Math.log1p(maximum));
       const visitorWeight = Math.min(1, stats.users.size / Math.max(1, members.length));
-      const weight = Math.min(1, 0.56 + ratingWeight * 0.20 + repeatWeight * 0.16 + visitorWeight * 0.08);
+      const weight = Math.min(1, 0.48 + ratingWeight * 0.30 + repeatWeight * 0.16 + visitorWeight * 0.06);
       return [{
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [lng, lat] },
@@ -968,18 +970,19 @@ export default function MapView({
         paint: {
           'heatmap-weight': ['get', 'weight'],
           'heatmap-intensity': ['interpolate', ['linear'], ['zoom'],
-            2, 1.15, 8, 1.35, 14, 1.55, 18, 1.7, 20, 1.75],
+            2, 1.05, 8, 1.18, 14, 1.32, 18, 1.42, 20, 1.48],
           'heatmap-radius': ['interpolate', ['linear'], ['zoom'],
-            2, 22, 6, 30, 11, 38, 15, 44, 19, 48],
+            2, 42, 6, 54, 11, 68, 15, 80, 19, 90],
           'heatmap-opacity': ['interpolate', ['linear'], ['zoom'],
-            2, 0.68, 10, 0.66, 16, 0.62, 20, 0.58],
+            2, 0.62, 10, 0.64, 16, 0.66, 20, 0.68],
           'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
             0, 'rgba(0,0,0,0)',
-            0.08, 'rgba(89,140,170,0.42)',
-            0.28, 'rgba(116,173,179,0.58)',
-            0.52, 'rgba(184,160,159,0.70)',
-            0.76, 'rgba(241,186,100,0.82)',
-            1, 'rgba(230,93,80,0.92)']
+            0.035, 'rgba(91,137,164,0.34)',
+            0.12, 'rgba(112,159,171,0.48)',
+            0.30, 'rgba(151,171,166,0.60)',
+            0.52, 'rgba(184,160,159,0.72)',
+            0.74, 'rgba(232,174,111,0.82)',
+            1, 'rgba(230,93,80,0.90)']
         }
       }, firstSymbolLayer);
     }
@@ -1242,9 +1245,6 @@ export default function MapView({
               aria-label="Случайный мак из выбранного фильтра"><Shuffle size={16}/></button>
           </div>
           {randomNotice && <div className="mzs-map-random-notice" role="status">{randomNotice}</div>}
-          {showHeatmap && <div className="mzs-heatmap-legend" aria-live="polite">
-            <i/><span>Тепловая карта · {heatmapFeatures.length} {placeWord(heatmapFeatures.length)}</span>
-          </div>}
         </div>,
         toolsContainer
       )}
