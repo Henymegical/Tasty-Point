@@ -29,7 +29,19 @@ const today = () => {
 // This only controls visibility of the admin entry; every API still enforces the server-side allowlist.
 const ADMIN_PANEL_UI_USER_IDS = new Set(['c0ee6761-5087-463f-a737-f99075a181e1']);
 // Public release stays in the 0.1 line; the last digit tracks small maintenance updates.
-const APP_DISPLAY_VERSION = '0.1.10';
+const APP_DISPLAY_VERSION = '0.1.11';
+
+const WINTER_GARLAND_LIGHTS = [
+  { left: '8.5%', top: '14px', tone: 'ice', delay: '-0.6s' },
+  { left: '18%', top: '6px', tone: 'pearl', delay: '-2.1s' },
+  { left: '28%', top: '21px', tone: 'ice', delay: '-1.2s' },
+  { left: '38%', top: '10px', tone: 'pearl', delay: '-3.0s' },
+  { left: '49%', top: '26px', tone: 'ice', delay: '-1.8s' },
+  { left: '59%', top: '10px', tone: 'pearl', delay: '-0.3s' },
+  { left: '69%', top: '18px', tone: 'ice', delay: '-2.7s' },
+  { left: '78%', top: '6px', tone: 'pearl', delay: '-1.5s' },
+  { left: '86.5%', top: '10px', tone: 'ice', delay: '-3.4s' }
+];
 
 function base64UrlToUint8Array(value) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -6615,6 +6627,17 @@ useEffect(() => {
   return <div className={cx('app-shell redesigned-app', pickMode && 'is-picking', showMobilePlaces && 'mobile-list-open', selectedPlace && !pickMode && 'place-card-open', holidayThemeEnabled && 'holiday-theme')}
     style={{ '--member-mine': currentUserColor, '--member-friend': friendUserColor, '--member-both': collectionColor, '--group-color': collectionColor }}>
     <header className="topbar brand-only" aria-label="Мака за строчество">
+      {holidayThemeEnabled && <div className="winter-garland" aria-hidden="true">
+        <svg viewBox="0 0 1440 54" preserveAspectRatio="none" focusable="false">
+          <path d="M0 8 C55 8 74 19 128 18 C186 17 202 5 260 6 C322 7 345 23 405 24 C468 25 490 10 548 10 C610 10 636 27 698 27 C760 27 780 9 842 8 C905 7 928 18 990 18 C1052 18 1070 6 1125 6 C1182 6 1203 12 1250 13 C1270 13 1285 8 1295 8 L1440 8"
+            fill="none" stroke="rgba(176,210,237,.48)" strokeWidth="1.15" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+          <path d="M0 9 C55 9 74 20 128 19 C186 18 202 6 260 7 C322 8 345 24 405 25 C468 26 490 11 548 11 C610 11 636 28 698 28 C760 28 780 10 842 9 C905 8 928 19 990 19 C1052 19 1070 7 1125 7 C1182 7 1203 13 1250 14 C1270 14 1285 9 1295 9 L1440 9"
+            fill="none" stroke="rgba(235,246,255,.18)" strokeWidth=".65" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+        </svg>
+        {WINTER_GARLAND_LIGHTS.map((light, index) => <span key={index}
+          className={`winter-garland-light ${light.tone}`}
+          style={{ left: light.left, top: light.top, '--light-delay': light.delay }} />)}
+      </div>}
       <div className="brand-wordmark"><b>Мака за строчество</b>{holidayThemeEnabled && <span className="winter-brand-snow" aria-hidden="true">❄</span>}</div>
       <button className={cx('avatar account-avatar topbar-account', activeMember?.avatar_url ? 'has-avatar' : 'no-avatar')}
         type="button" title="Аккаунт" aria-label="Аккаунт" onClick={() => setShowSettings(true)}>
