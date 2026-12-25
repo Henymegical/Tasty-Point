@@ -15807,3 +15807,17 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     box-shadow: 0 1px 8px rgba(204,144,160,.18) !important;
   }
 }
+
+
+/* The account avatar gets the same quiet scale response in the standard theme too. */
+.redesigned-app .topbar-account,
+.redesigned-app .topbar-account:hover {
+  transition: transform .16s ease, filter .16s ease !important;
+}
+.redesigned-app .topbar-account:hover {
+  transform: translateY(-50%) scale(1.055) !important;
+  background: rgba(255,255,255,.075) !important;
+  border-color: rgba(222,230,244,.24) !important;
+  box-shadow: inset 0 1px rgba(255,255,255,.09), 0 3px 12px rgba(0,0,0,.16) !important;
+  filter: brightness(1.035);
+}
