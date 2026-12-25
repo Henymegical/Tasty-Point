@@ -12427,3 +12427,11 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   transform: none !important;
   box-shadow: none !important;
 }
+
+
+.redesigned-app .visit-count-history-hint {
+  color: #8792a1;
+  font-size: 9px;
+  line-height: 1.35;
+  margin-top: -3px;
+}
