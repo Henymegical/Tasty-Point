@@ -5887,7 +5887,7 @@ function App() {
     let queuedOffline = false;
     try {
       if (!isDemo && (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine))) {
-        const groupIds = availableGroups.length ? availableGroups.map(group => group.id) : [collection.id];
+        const groupIds = [collection.id];
         await enqueueMapChange({
           userId: currentUser.id,
           collectionId: collection.id,
