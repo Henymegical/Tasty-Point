@@ -1,11 +1,35 @@
-import { adminRequest, authenticateRequest, parseJsonBody } from "../lib/supabase.js";
+import { adminRequest, authenticateRequest, authenticateRequestDetailed, parseJsonBody } from "../lib/supabase.js";
 import { jsonResponse, methodNotAllowed } from "../lib/http.js";
 
 export async function handlePushSubscribe(request, env) {
   if (request.method !== "POST") return methodNotAllowed("POST");
   try {
-    const userId = await authenticateRequest(request, env);
-    if (!userId) return jsonResponse(401, { error: "Нужно войти в аккаунт." });
+    const auth = await authenticateRequestDetailed(request, env);
+    if (!auth.user) {
+      const status = auth.reason === "worker_supabase_config_missing" ? 503
+        : auth.reason === "supabase_auth_unreachable" ? 502
+        : 401;
+      console.warn("Push subscription authentication rejected:", {
+        reason: auth.reason,
+        upstreamStatus: auth.status || null,
+        code: auth.code || null,
+        detail: auth.detail || null
+      });
+      return jsonResponse(status, {
+        error: status === 401
+          ? "Supabase не принял сессию аккаунта. Попробуй обновить авторизацию."
+          : status === 503
+            ? "На Worker не настроены публичные параметры Supabase."
+            : "Worker не смог связаться с Supabase Auth.",
+        authCheck: {
+          reason: auth.reason,
+          status: auth.status || null,
+          code: auth.code || null,
+          detail: auth.detail || null
+        }
+      });
+    }
+    const userId = auth.user.id;
     const body = await parseJsonBody(request);
     const subscription = body.subscription;
     const preferences = body.preferences || {};
