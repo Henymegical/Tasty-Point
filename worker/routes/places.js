@@ -133,10 +133,11 @@ async function queryOfficialRestaurants() {
   return [...unique.values()];
 }
 
-async function getOfficialRestaurants() {
-  // Cache the full national list at the Cloudflare edge. Each viewport request
-  // then filters this cached catalogue locally instead of queueing an Overpass query.
-  const cacheKey = new Request("https://mzs-internal-cache.invalid/official-restaurants-v1");
+async function getOfficialRestaurants(requestUrl) {
+  // Cache API keys must use this Worker zone's hostname. Use a private same-origin
+  // synthetic path so every viewport request shares one national catalogue entry.
+  const cacheUrl = new URL("/__mzs_internal_cache__/official-restaurants-v1", requestUrl);
+  const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   const cache = caches.default;
   const cached = await cache.match(cacheKey);
   if (cached) {
@@ -235,7 +236,7 @@ export async function handlePlaces(request) {
   }
 
   try {
-    const officialPlaces = await getOfficialRestaurants();
+    const officialPlaces = await getOfficialRestaurants(request.url);
     const nearby = officialPlaces.filter(place => withinBounds(place, south, west, north, east));
     return jsonResponse(200, { places: nearby, catalogue: "official", catalogueSize: officialPlaces.length }, {
       "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600"
