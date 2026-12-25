@@ -144,6 +144,16 @@ async function runDelete(client, table, filters) {
   if (error) throw error;
 }
 
+async function resolveQueuedRestaurantId(client, payload) {
+  if (payload.restaurantSource && payload.restaurantSourceId) {
+    const { data, error } = await client.from('restaurant_catalog').select('id')
+      .eq('source', payload.restaurantSource).eq('source_id', payload.restaurantSourceId).maybeSingle();
+    if (error) throw error;
+    if (data?.id) return data.id;
+  }
+  return payload.restaurantId;
+}
+
 async function runQueuedChange(client, item) {
   const payload = item.payload || {};
   const userId = item.userId;
@@ -199,12 +209,31 @@ async function runQueuedChange(client, item) {
       }, { onConflict: 'restaurant_id,user_id' });
       if (ratingError) throw ratingError;
     }
+    if (payload.photoBlob) {
+      if (payload.photoBlob.type !== 'image/webp' || payload.photoBlob.size > 12288) {
+        throw new Error('Локальное фото не прошло проверку формата или размера.');
+      }
+      const storagePath = restaurantId + '/' + userId + '.webp';
+      const imageRow = {
+        restaurant_id: restaurantId, user_id: userId,
+        storage_path: storagePath, byte_size: payload.photoBlob.size,
+        updated_at: payload.updatedAt || new Date().toISOString()
+      };
+      const { error: imageRowError } = await client.from('place_card_images')
+        .upsert(imageRow, { onConflict: 'restaurant_id,user_id' });
+      if (imageRowError) throw imageRowError;
+      const { error: photoUploadError } = await client.storage.from('place-card-images').upload(storagePath, payload.photoBlob, {
+        contentType: 'image/webp', cacheControl: '31536000', upsert: true
+      });
+      if (photoUploadError) throw photoUploadError;
+    }
     return;
   }
 
   if (item.type === 'impression-save') {
+    const restaurantId = await resolveQueuedRestaurantId(client, payload);
     const { error: visitError } = await client.from('place_visits').upsert({
-      restaurant_id: payload.restaurantId,
+      restaurant_id: restaurantId,
       user_id: userId,
       visited_on: payload.visitedOn,
       visit_count: payload.visitCount,
@@ -222,14 +251,14 @@ async function runQueuedChange(client, item) {
       if (error) throw error;
     } else if (payload.clearRating) {
       await runDelete(client, 'place_ratings', {
-        restaurant_id: payload.restaurantId,
+        restaurant_id: restaurantId,
         user_id: userId
       });
     }
 
     const saves = (payload.groupIds || [item.collectionId]).map(collectionId => ({
       collection_id: collectionId,
-      restaurant_id: payload.restaurantId,
+      restaurant_id: restaurantId,
       user_id: userId
     }));
     const { error: saveError } = await client.from('collection_place_saves')
@@ -239,15 +268,16 @@ async function runQueuedChange(client, item) {
   }
 
   if (item.type === 'favorite-toggle') {
+    const restaurantId = await resolveQueuedRestaurantId(client, payload);
     if (payload.favorite) {
       const { error } = await client.from('place_favorites').upsert({
-        restaurant_id: payload.restaurantId,
+        restaurant_id: restaurantId,
         user_id: userId
       }, { onConflict: 'restaurant_id,user_id', ignoreDuplicates: true });
       if (error) throw error;
     } else {
       await runDelete(client, 'place_favorites', {
-        restaurant_id: payload.restaurantId,
+        restaurant_id: restaurantId,
         user_id: userId
       });
     }
@@ -255,26 +285,28 @@ async function runQueuedChange(client, item) {
   }
 
   if (item.type === 'place-unsave') {
+    const restaurantId = await resolveQueuedRestaurantId(client, payload);
     // Delete only the current user's own photo and personal records.
     const imageResult = await client.from('place_card_images')
-      .select('storage_path').eq('restaurant_id', payload.restaurantId).eq('user_id', userId).maybeSingle();
+      .select('storage_path').eq('restaurant_id', restaurantId).eq('user_id', userId).maybeSingle();
     if (!imageResult.error && imageResult.data?.storage_path) {
       const { error: storageError } = await client.storage.from('place-card-images').remove([imageResult.data.storage_path]);
       if (storageError) throw storageError;
-      await runDelete(client, 'place_card_images', { restaurant_id: payload.restaurantId, user_id: userId });
+      await runDelete(client, 'place_card_images', { restaurant_id: restaurantId, user_id: userId });
     }
-    await runDelete(client, 'place_visits', { restaurant_id: payload.restaurantId, user_id: userId });
-    await runDelete(client, 'place_ratings', { restaurant_id: payload.restaurantId, user_id: userId });
-    await runDelete(client, 'place_favorites', { restaurant_id: payload.restaurantId, user_id: userId });
-    await runDelete(client, 'collection_place_saves', { restaurant_id: payload.restaurantId, user_id: userId });
+    await runDelete(client, 'place_visits', { restaurant_id: restaurantId, user_id: userId });
+    await runDelete(client, 'place_ratings', { restaurant_id: restaurantId, user_id: userId });
+    await runDelete(client, 'place_favorites', { restaurant_id: restaurantId, user_id: userId });
+    await runDelete(client, 'collection_place_saves', { restaurant_id: restaurantId, user_id: userId });
     return;
   }
 
   if (item.type === 'place-rename') {
+    const restaurantId = await resolveQueuedRestaurantId(client, payload);
     const { error } = await client.from('collection_places')
       .update({ custom_name: payload.customName })
       .eq('collection_id', item.collectionId)
-      .eq('restaurant_id', payload.restaurantId);
+      .eq('restaurant_id', restaurantId);
     if (error) throw error;
     return;
   }
