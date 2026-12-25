@@ -14086,135 +14086,147 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 
 
 
-/* Temporary test tools panel: persistent entry point for safe diagnostics. */
-.redesigned-app .test-tools-modal {
-  width:min(560px, calc(100vw - 28px));
-  max-width:min(560px, calc(100vw - 28px));
+
+
+/* Lightweight square text mark used beside the registration and sign-in wordmark. */
+.auth-logo .auth-text-logo,
+.mobile-auth-logo .auth-text-logo {
+  display:block;
+  flex:0 0 auto;
+  width:42px;
+  height:42px;
+  object-fit:cover;
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:10px;
+  background:transparent;
+  box-shadow:0 3px 12px rgba(0,0,0,.18);
 }
-.test-tools-content {
-  display:flex;
-  flex-direction:column;
-  gap:14px;
-  padding:18px;
+@media (max-width:760px) {
+  .mobile-auth-logo .auth-text-logo {
+    width:31px;
+    height:31px;
+    border-radius:9px;
+  }
 }
-.test-tools-card,
-.test-tools-result {
-  display:flex;
-  flex-direction:column;
-  gap:14px;
-  min-width:0;
-  padding:15px;
-  border:1px solid #303847;
-  border-radius:15px;
-  background:linear-gradient(145deg, rgba(30,37,49,.96), rgba(20,25,35,.96));
-}
-.test-tools-card-heading {
-  display:flex;
+
+/* Catalogue diagnostics are part of the admin panel, not the main navigation. */
+.mzs-admin-tests-page { max-width:760px; }
+.mzs-admin-test-card { display:flex; flex-direction:column; gap:13px; }
+.mzs-admin-test-card .mzs-admin-card-head {
+  justify-content:flex-start;
   align-items:flex-start;
-  gap:12px;
-  min-width:0;
+  margin:0;
 }
-.test-tools-icon {
+.mzs-admin-test-card .mzs-admin-card-head h3 { color:#f0efeb; font-size:13px; }
+.mzs-admin-test-card .mzs-admin-card-head small {
+  display:block;
+  margin-top:5px;
+  color:#8995a5;
+  font-size:10px;
+  line-height:1.5;
+}
+.mzs-admin-test-icon {
   display:grid;
   place-items:center;
-  width:38px;
-  height:38px;
-  flex:0 0 38px;
-  color:#c6d0dc;
-  border:1px solid #3b4657;
-  border-radius:11px;
+  width:36px;
+  height:36px;
+  flex:0 0 36px;
+  border:1px solid #3a4657;
+  border-radius:10px;
+  background:#242d3b;
+  color:#c5d0df;
+}
+.mzs-admin-test-run {
+  min-height:36px;
+  align-self:flex-start;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  padding:0 13px;
+  border:1px solid #424d5e;
+  border-radius:9px;
   background:#252e3b;
-}
-.test-tools-card-heading > div { min-width:0; }
-.test-tools-card-heading b {
-  display:block;
-  color:#edf0f5;
-  font-size:12px;
-  line-height:1.45;
-}
-.test-tools-card-heading p {
-  margin:5px 0 0;
-  color:#8995a6;
+  color:#e8edf3;
+  font:inherit;
   font-size:10px;
-  line-height:1.6;
+  font-weight:750;
+  cursor:pointer;
+  transition:background .15s ease,border-color .15s ease;
 }
-.test-tools-run { align-self:flex-start; min-width:160px; }
-.test-tools-run:disabled { opacity:.7; cursor:wait; }
-.test-tools-request-error,
-.test-tools-diagnostic-error {
+.mzs-admin-test-run:hover:not(:disabled) { background:#303b4a; border-color:#56657a; }
+.mzs-admin-test-run:disabled { opacity:.62; cursor:wait; }
+.mzs-admin-test-error {
   display:flex;
   align-items:flex-start;
-  gap:9px;
-  padding:11px 12px;
-  color:#e9b1aa;
-  border:1px solid rgba(201,100,91,.28);
-  border-radius:11px;
-  background:rgba(120,47,45,.12);
-  font-size:11px;
+  gap:8px;
+  padding:10px 11px;
+  border:1px solid rgba(200,105,97,.28);
+  border-radius:9px;
+  background:rgba(131,54,51,.12);
+  color:#e7aaa4;
+  font-size:10px;
   line-height:1.55;
 }
-.test-tools-request-error svg { flex:0 0 auto; margin-top:1px; }
-.test-tools-result.is-success { border-color:rgba(83,157,119,.38); }
-.test-tools-result.is-failure { border-color:rgba(201,100,91,.34); }
-.test-tools-result-heading {
+.mzs-admin-test-error svg { flex:0 0 auto; margin-top:1px; }
+.mzs-admin-test-result {
   display:flex;
   align-items:center;
   gap:9px;
-  color:#e8edf3;
+  color:#e5ebf2;
   font-size:11px;
   line-height:1.45;
 }
-.test-tools-result-indicator {
+.mzs-admin-test-result-dot {
   width:8px;
   height:8px;
   flex:0 0 8px;
   border-radius:50%;
-  background:#bd6f67;
-  box-shadow:0 0 0 3px rgba(189,111,103,.12);
+  background:#bd776e;
+  box-shadow:0 0 0 3px rgba(189,119,110,.12);
 }
-.test-tools-result.is-success .test-tools-result-indicator {
+.mzs-admin-test-result.success .mzs-admin-test-result-dot {
   background:#72c69b;
   box-shadow:0 0 0 3px rgba(114,198,155,.12);
 }
-.test-tools-metrics {
+.mzs-admin-test-metrics {
   display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-columns:repeat(3,minmax(0,1fr));
   gap:8px;
 }
-.test-tools-metrics > div {
+.mzs-admin-test-metrics > div {
   display:flex;
   flex-direction:column;
   gap:4px;
   min-width:0;
   padding:9px 10px;
   border:1px solid rgba(255,255,255,.055);
-  border-radius:10px;
-  background:rgba(7,10,15,.22);
+  border-radius:9px;
+  background:rgba(8,12,18,.24);
 }
-.test-tools-metrics small,
-.test-tools-detail small {
+.mzs-admin-test-metrics small,
+.mzs-admin-test-detail small {
   color:#8490a0;
   font-size:9px;
 }
-.test-tools-metrics b {
-  overflow-wrap:anywhere;
-  color:#e5eaf1;
+.mzs-admin-test-metrics b {
+  color:#e8edf3;
   font-size:12px;
-  font-weight:650;
+  font-weight:700;
+  overflow-wrap:anywhere;
   font-variant-numeric:tabular-nums;
 }
-.test-tools-detail {
+.mzs-admin-test-detail {
   display:flex;
   flex-direction:column;
   gap:5px;
-  min-width:0;
   color:#bbc4d0;
   font-size:10px;
   line-height:1.55;
 }
-.test-tools-detail span,
-.test-tools-detail code { overflow-wrap:anywhere; }
-.test-tools-detail code {
+.mzs-admin-test-detail span,
+.mzs-admin-test-detail code { overflow-wrap:anywhere; }
+.mzs-admin-test-detail code {
   padding:8px;
   border:1px solid rgba(255,255,255,.06);
   border-radius:8px;
@@ -14222,23 +14234,16 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   color:#d0b5ad;
   white-space:normal;
 }
-.test-tools-checked-at {
-  color:#707d8e;
-  font-size:9px;
-}
-.test-tools-footnote {
-  margin:0 2px;
-  color:#778394;
-  font-size:9px;
+.mzs-admin-test-timestamp { color:#768294; font-size:9px; }
+.mzs-admin-test-note {
+  margin:0;
+  color:#7f8b9b;
+  font-size:10px;
   line-height:1.55;
 }
-.nav-rail-action.nav-rail-tests { color:#b9c7d7; }
-.nav-rail-action.nav-rail-tests:hover {
-  color:#eaf0f8;
-  border-color:#526176;
-  background:#252e3a;
-}
-@media (max-width:520px) {
-  .test-tools-content { padding:13px; }
-  .test-tools-card, .test-tools-result { padding:12px; }
+@media (max-width:760px) {
+  .mzs-admin-tests-page { max-width:none; }
+  .mzs-admin-tabs { overflow-x:auto; }
+  .mzs-admin-tabs button { flex:0 0 auto; }
+  .mzs-admin-test-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }

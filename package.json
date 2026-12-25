@@ -10,7 +10,10 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "deploy:worker": "wrangler deploy"
+    "deploy:worker": "wrangler deploy",
+    "prebuild": "node scripts/optimize-brand-assets.js",
+    "predev": "node scripts/optimize-brand-assets.js",
+    "prepreview": "node scripts/optimize-brand-assets.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
@@ -23,6 +26,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.4",
-    "wrangler": "^4.177.0"
+    "wrangler": "^4.177.0",
+    "sharp": "0.35.6"
   }
 }
