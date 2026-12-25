@@ -12357,7 +12357,6 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   max-width: 100% !important;
   width: 100% !important;
   box-sizing: border-box !important;
-  overflow-x: clip;
 }
 .redesigned-app .chat-modal .chat-message-avatar-button {
   flex: 0 0 36px !important;
