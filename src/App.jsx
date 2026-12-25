@@ -3018,21 +3018,32 @@ function App() {
     }
     const accessToken = sessionData?.session?.access_token;
     if (!accessToken) throw new Error('Сессия аккаунта не найдена. Войди заново.');
+    const sendSubscription = token => fetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({
+        subscription: subscription.toJSON(),
+        previousEndpoint,
+        active: document.visibilityState === 'visible' && document.hasFocus(),
+        preferences: {
+          messagesEnabled: Boolean(preferences.messages),
+          activityEnabled: Boolean(preferences.activity)
+        }
+      })
+    });
+
     let response;
     try {
-      response = await fetch('/api/push/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
-        body: JSON.stringify({
-          subscription: subscription.toJSON(),
-          previousEndpoint,
-          active: document.visibilityState === 'visible' && document.hasFocus(),
-          preferences: {
-            messagesEnabled: Boolean(preferences.messages),
-            activityEnabled: Boolean(preferences.activity)
-          }
-        })
-      });
+      response = await sendSubscription(accessToken);
+      if (response.status === 401) {
+        // A page can keep an expired access token after being suspended.
+        // Refresh once, then retry registration with the newly issued JWT.
+        const refreshed = await supabase.auth.refreshSession();
+        const refreshedToken = refreshed?.data?.session?.access_token;
+        if (!refreshed.error && refreshedToken && refreshedToken !== accessToken) {
+          response = await sendSubscription(refreshedToken);
+        }
+      }
     } catch (error) {
       console.error('[МЗС push] Сетевой сбой при сохранении подписки', {
         origin: window.location.origin, name: error?.name, message: error?.message
@@ -3044,14 +3055,23 @@ function App() {
     try { payload = responseText ? JSON.parse(responseText) : {}; } catch {}
     if (!response.ok) {
       const serverError = readableError(payload?.error || payload?.message || responseText);
-      const proxy = response.headers.get('x-mzs-api-proxy') || 'неизвестный маршрут';
+      const proxy = response.headers.get('x-mzs-api-proxy') || 'Cloudflare Worker';
       const upstreamStatus = response.headers.get('x-mzs-upstream-status');
+      const authCheck = payload?.authCheck;
+      const authDetails = authCheck
+        ? ' Проверка авторизации: ' + String(authCheck.reason || 'unknown') +
+          (authCheck.status ? ' (Supabase HTTP ' + authCheck.status + ')' : '') +
+          (authCheck.code ? ', код ' + authCheck.code : '') + '.'
+        : '';
       console.error('[МЗС push] Сервер отклонил сохранение подписки', {
-        status: response.status, upstreamStatus, proxy, response: responseText.slice(0, 600)
+        status: response.status, upstreamStatus, proxy,
+        authCheck: authCheck || null,
+        response: responseText.slice(0, 600)
       });
       throw new Error(
         'Не удалось сохранить подписку (HTTP ' + response.status + ').' +
         (upstreamStatus ? ' Ответ API: HTTP ' + upstreamStatus + '.' : '') +
+        authDetails +
         (serverError ? ' ' + serverError : '')
       );
     }
