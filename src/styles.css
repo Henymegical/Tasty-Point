@@ -16484,3 +16484,164 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     height: calc(var(--ornament-drop) - 5px) !important;
   }
 }
+
+
+/* v92 — correct mobile suspension geometry, extend the real rail edge, restore winter glass. */
+
+/* The original mobile top edge is nav-rail::before. Stretch that exact line across the viewport;
+   ::after remains disabled so there is no doubled border. */
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .nav-rail {
+    position: relative !important;
+    width: 100% !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    border-top-color: transparent !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    clip-path: none !important;
+    box-shadow: 0 -8px 26px rgba(0,0,0,.22) !important;
+  }
+  .redesigned-app.holiday-theme .nav-rail::before {
+    content: "" !important;
+    display: block !important;
+    position: absolute !important;
+    z-index: 3 !important;
+    top: 0 !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 100vw !important;
+    height: 1px !important;
+    transform: translateX(-50%) !important;
+    pointer-events: none !important;
+    background: linear-gradient(90deg,
+      rgba(176,188,204,.38) 0%,
+      rgba(190,203,218,.44) 24%,
+      rgba(218,229,239,.55) 50%,
+      rgba(190,203,218,.44) 76%,
+      rgba(176,188,204,.38) 100%) !important;
+    box-shadow: 0 1px 7px rgba(174,199,220,.14) !important;
+  }
+  .redesigned-app.holiday-theme .nav-rail::after {
+    content: none !important;
+    display: none !important;
+  }
+
+  /* The avatar begins 10.5px below the compact pair-card rim.
+     Match the thread endpoint to that real geometry so the cord meets the upper frame. */
+  .redesigned-app.holiday-theme .pair-bauble-hover-zone,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+    --ornament-drop: 10.5px !important;
+  }
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+    transform-origin: 50% calc(0px - var(--ornament-drop)) !important;
+  }
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
+    top: calc(0px - var(--ornament-drop)) !important;
+    width: 1px !important;
+    height: calc(var(--ornament-drop) + 1px) !important;
+    background: var(--ornament-color, var(--member-mine)) !important;
+    box-shadow: none !important;
+  }
+}
+
+/* Restore the translucent, blurred glass that lets the map show softly through winter surfaces.
+   Keep the winter palette, fine rims and ornament highlights; only the heavy opaque fills are reduced. */
+.redesigned-app.holiday-theme .topbar.brand-only,
+.redesigned-app.holiday-theme .topbar.brand-only:hover {
+  background:
+    radial-gradient(64% 190% at 50% -24%, rgba(148,88,111,.20), transparent 76%),
+    radial-gradient(42% 160% at 7% 0%, rgba(111,65,82,.14), transparent 72%),
+    radial-gradient(32% 150% at 92% 0%, rgba(102,144,176,.12), transparent 76%),
+    linear-gradient(112deg,
+      rgba(39,49,65,.66) 0%,
+      rgba(29,39,55,.62) 48%,
+      rgba(15,24,39,.68) 100%) !important;
+  border-bottom-color: rgba(205,174,190,.28) !important;
+  box-shadow:
+    0 9px 28px rgba(0,0,0,.22),
+    inset 0 1px 0 rgba(255,245,250,.11),
+    inset 0 -1px 0 rgba(205,174,190,.12) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.38) !important;
+  backdrop-filter: blur(24px) saturate(1.38) !important;
+}
+
+.redesigned-app.holiday-theme .nav-rail,
+.redesigned-app.holiday-theme .nav-rail:hover {
+  background:
+    radial-gradient(115% 24% at 50% 0%, rgba(175,211,239,.16), transparent 76%),
+    linear-gradient(180deg,
+      rgba(25,45,59,.74) 0%,
+      rgba(18,36,50,.70) 48%,
+      rgba(11,25,38,.76) 100%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.42) !important;
+  backdrop-filter: blur(24px) saturate(1.42) !important;
+  box-shadow:
+    9px 0 28px rgba(0,0,0,.22),
+    inset -1px 0 rgba(219,237,255,.065),
+    inset 0 1px rgba(255,255,255,.055) !important;
+}
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .nav-rail,
+  .redesigned-app.holiday-theme .nav-rail:hover {
+    background:
+      radial-gradient(110% 180% at 50% 0%, rgba(178,213,243,.15), transparent 82%),
+      linear-gradient(112deg,
+        rgba(25,45,59,.72),
+        rgba(13,27,43,.76)) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(1.42) !important;
+    backdrop-filter: blur(24px) saturate(1.42) !important;
+    box-shadow: 0 -8px 26px rgba(0,0,0,.22) !important;
+  }
+}
+
+.redesigned-app.holiday-theme .sidebar {
+  background:
+    radial-gradient(115% 36% at 12% 0%, rgba(170,207,239,.15), transparent 74%),
+    radial-gradient(90% 42% at 100% 100%, rgba(93,135,178,.095), transparent 72%),
+    linear-gradient(148deg,
+      rgba(31,48,67,.68) 0%,
+      rgba(22,36,53,.64) 47%,
+      rgba(12,23,37,.70) 100%) !important;
+  border-right-color: rgba(185,214,241,.24) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(1.38) !important;
+  backdrop-filter: blur(26px) saturate(1.38) !important;
+  box-shadow:
+    14px 0 40px rgba(0,0,0,.25),
+    inset -1px 0 rgba(219,237,255,.075),
+    inset 0 1px rgba(255,255,255,.055) !important;
+}
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .sidebar {
+    background:
+      radial-gradient(115% 36% at 12% 0%, rgba(170,207,239,.16), transparent 74%),
+      linear-gradient(148deg,
+        rgba(31,48,67,.70) 0%,
+        rgba(22,36,53,.66) 47%,
+        rgba(12,23,37,.72) 100%) !important;
+    border-top-color: rgba(192,222,247,.28) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(1.4) !important;
+    backdrop-filter: blur(26px) saturate(1.4) !important;
+    box-shadow:
+      0 -16px 42px rgba(0,0,0,.34),
+      inset 0 1px rgba(233,245,255,.08) !important;
+  }
+}
+.redesigned-app.holiday-theme .pair-panel {
+  background:
+    radial-gradient(100% 160% at 50% 0%, rgba(169,207,240,.14), transparent 80%),
+    linear-gradient(135deg,
+      rgba(75,106,132,.58),
+      rgba(22,37,54,.62)) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.28) !important;
+  backdrop-filter: blur(16px) saturate(1.28) !important;
+  border-color: rgba(183,212,239,.22) !important;
+  box-shadow:
+    inset 0 1px rgba(255,255,255,.085),
+    0 6px 18px rgba(0,0,0,.15) !important;
+}
