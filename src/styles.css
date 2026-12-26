@@ -17037,3 +17037,57 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
       rgba(21,41,61,.62) 48%,
       rgba(10,24,40,.68) 100%) !important;
 }
+
+
+/* v97 — remove the desktop rail's header seam and soften the mobile glass edge. */
+
+/* The horizontal gradient above the first rail control belongs to the desktop rail itself. */
+@media (min-width: 761px) {
+  .redesigned-app .nav-rail::after {
+    content: none !important;
+    display: none !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* Keep the mobile top rim understated: nearly invisible in standard mode, softer in winter mode. */
+@media (max-width: 760px) {
+  .redesigned-app:not(.holiday-theme) .nav-rail,
+  .redesigned-app:not(.holiday-theme) .nav-rail:hover {
+    border-top: 1px solid rgba(235,245,253,.12) !important;
+  }
+  .redesigned-app.holiday-theme .nav-rail,
+  .redesigned-app.holiday-theme .nav-rail:hover {
+    border-top: 1px solid rgba(235,245,253,.30) !important;
+  }
+
+  /* Reduce the strength of the glass gradient without changing the panel's base color. */
+  .redesigned-app:not(.holiday-theme) .nav-rail,
+  .redesigned-app:not(.holiday-theme) .nav-rail:hover {
+    background:
+      linear-gradient(180deg,
+        rgba(255,255,255,.025) 0%,
+        rgba(255,255,255,.008) 38%,
+        transparent 100%),
+      linear-gradient(112deg,
+        rgba(35,40,52,.58) 0%,
+        rgba(25,29,40,.54) 48%,
+        rgba(12,15,23,.58) 100%) !important;
+  }
+  .redesigned-app.holiday-theme .nav-rail,
+  .redesigned-app.holiday-theme .nav-rail:hover {
+    background:
+      linear-gradient(180deg,
+        rgba(190,224,248,.16) 0%,
+        rgba(153,202,237,.08) 31%,
+        rgba(78,129,169,.020) 68%,
+        transparent 100%),
+      radial-gradient(ellipse 118% 76% at 50% 0%,
+        rgba(177,218,246,.18),
+        transparent 79%),
+      linear-gradient(112deg,
+        rgba(25,45,59,.72),
+        rgba(13,27,43,.76)) !important;
+  }
+}
