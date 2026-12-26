@@ -30,7 +30,7 @@ const today = () => {
 // This only controls visibility of the admin entry; every API still enforces the server-side allowlist.
 const ADMIN_PANEL_UI_USER_IDS = new Set(['c0ee6761-5087-463f-a737-f99075a181e1']);
 // Public release stays in the 0.1 line; the last digit tracks small maintenance updates.
-const APP_DISPLAY_VERSION = '0.1.27';
+const APP_DISPLAY_VERSION = '0.1.28';
 
 const WINTER_GARLAND_LIGHTS = [
   { left: '8.5%', tone: 'ice', delay: '-0.6s' },
@@ -6652,51 +6652,48 @@ useEffect(() => {
         <svg className="winter-ice-cracks-desktop" viewBox="0 0 1440 54" preserveAspectRatio="none" focusable="false">
           <defs>
             <linearGradient id="mzs-ice-fracture" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#a8d6f5" stopOpacity=".12"/>
-              <stop offset=".48" stopColor="#edf8ff" stopOpacity=".68"/>
-              <stop offset="1" stopColor="#a8d6f5" stopOpacity=".16"/>
+              <stop offset="0" stopColor="#b8ddf5" stopOpacity=".08"/>
+              <stop offset=".5" stopColor="#edf8ff" stopOpacity=".48"/>
+              <stop offset="1" stopColor="#b8ddf5" stopOpacity=".12"/>
             </linearGradient>
           </defs>
-          <g fill="none" stroke="url(#mzs-ice-fracture)" strokeWidth=".9" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M334 0 350 7 370 7 384 16 405 16 421 28 441 28 454 38"/>
-            <path d="m370 7 7-6m7 15-7 11 9 9m29-20 8-10 17-4m-17 4 5 13 16 8"/>
-            <path d="M742 0 758 8 778 8 794 18 815 18 831 30 852 30"/>
-            <path d="m778 8 7-7m9 17-8 11 8 12m21-23 8-9 17-4m-17 4 7 13 16 7"/>
-            <path d="M1082 0 1098 7 1117 7 1133 17 1154 17 1170 28 1192 28 1205 39"/>
-            <path d="m1117 7 8-6m8 16-7 12 9 10m19-22 8-9 18-3m-18 3 7 13 17 7"/>
-            <path d="M1440 3 1415 5 1399 14 1379 14 1363 24 1342 24 1326 36 1308 36"/>
-            <path d="m1399 14-7-9m-13 9-8 12 7 11m-36-13-8-9-18-4m18 4-6 13-16 8"/>
-            <path d="M510 54 523 45 542 45 555 36 574 36"/>
-            <path d="m542 45 5 8m8-17 8-10 15-3"/>
+          <g fill="none" stroke="url(#mzs-ice-fracture)" strokeWidth=".72" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M332 0 346 6 364 6 378 14 395 14 408 24 426 24 440 34"/>
+            <path d="m364 6 5-5m9 13-5 8 6 7m16-15 7-5 13-3m-7 15 5 8"/>
+            <path d="M718 0 732 7 750 7 764 15 782 15 797 26 815 26"/>
+            <path d="m750 7 5-5m9 13-5 8 6 8m17-16 7-5 13-3m-13 3 5 9"/>
+            <path d="M1080 0 1094 6 1112 6 1126 14 1144 14 1158 24 1177 24 1190 34"/>
+            <path d="m1112 6 5-5m9 13-5 8 6 7m17-15 7-5 13-3m-13 3 5 9"/>
+            <path d="M1440 4 1422 6 1407 14 1389 14 1374 23 1355 23 1341 33"/>
+            <path d="m1407 14-5-7m-13 7-6 9 5 8m-38-8-7-7-13-3"/>
           </g>
-          <g fill="none" stroke="#f0f8ff" strokeOpacity=".36" strokeWidth=".55" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M334 1 350 8 370 8 384 17 405 17 421 29 441 29"/>
-            <path d="M742 1 758 9 778 9 794 19 815 19 831 31 852 31"/>
-            <path d="M1082 1 1098 8 1117 8 1133 18 1154 18 1170 29 1192 29"/>
-            <path d="M1440 4 1415 6 1399 15 1379 15 1363 25 1342 25 1326 37"/>
+          <g fill="none" stroke="#f4faff" strokeOpacity=".17" strokeWidth=".42" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M333 1 347 7 364 7 379 15 395 15 409 25 426 25"/>
+            <path d="M719 1 733 8 750 8 765 16 782 16 798 27 815 27"/>
+            <path d="M1081 1 1095 7 1112 7 1127 15 1144 15 1159 25 1177 25"/>
+            <path d="M1439 5 1422 7 1407 15 1389 15 1374 24 1355 24"/>
           </g>
         </svg>
         <svg className="winter-ice-cracks-mobile" viewBox="0 0 390 49" preserveAspectRatio="xMidYMid slice" focusable="false">
           <defs>
             <linearGradient id="mzs-ice-fracture-mobile" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#a8d6f5" stopOpacity=".12"/>
-              <stop offset=".5" stopColor="#edf8ff" stopOpacity=".68"/>
-              <stop offset="1" stopColor="#a8d6f5" stopOpacity=".16"/>
+              <stop offset="0" stopColor="#b8ddf5" stopOpacity=".08"/>
+              <stop offset=".5" stopColor="#edf8ff" stopOpacity=".46"/>
+              <stop offset="1" stopColor="#b8ddf5" stopOpacity=".12"/>
             </linearGradient>
           </defs>
-          <g fill="none" stroke="url(#mzs-ice-fracture-mobile)" strokeWidth="1.05" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M0 3 14 8 27 8 38 16 53 16 65 25 81 25 93 34 109 34"/>
-            <path d="m27 8 5-6m6 14-7 10 7 9m15-17 7-8 13-3m-13 3 5 10 12 5"/>
-            <path d="M118 49 130 40 146 40 158 31 175 31 187 20 204 20 217 10"/>
-            <path d="m146 40 6 8m6-17 7-9 14-3m-14 3 6 11 14 6m-27-16-5-8"/>
-            <path d="M230 0 244 8 259 8 271 17 288 17 300 27 318 27 331 37 350 37 367 47 390 47"/>
-            <path d="m259 8 6-7m6 16-7 10 7 10m17-20 8-9 15-3m-15 3 6 11 15 6"/>
-            <path d="m318 27 7-8m6 18-8 10m25-10 8-9 9-2"/>
+          <g fill="none" stroke="url(#mzs-ice-fracture-mobile)" strokeWidth=".78" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M0 2 13 7 27 7 39 14 54 14 67 23 82 23 94 31"/>
+            <path d="m27 7 5-5m7 12-5 7 6 7m19-14 6-5 12-2m-12 2 5 8"/>
+            <path d="M142 49 155 40 170 40 183 31 198 31 211 21 226 21 238 12"/>
+            <path d="m170 40 5 7m8-16 7-8 12-3m-12 3 5 8 11 5"/>
+            <path d="M238 0 251 7 267 7 280 15 296 15 310 25 328 25 342 35 360 35 375 44 390 44"/>
+            <path d="m267 7 5-5m8 13-5 8 6 8m15-16 7-6 13-2m-13 2 5 9m15 7 6-7"/>
           </g>
-          <g fill="none" stroke="#f2f9ff" strokeOpacity=".42" strokeWidth=".55" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M0 4 14 9 27 9 38 17 53 17 65 26 81 26"/>
-            <path d="M118 48 130 39 146 39 158 30 175 30 187 19 204 19"/>
-            <path d="M230 1 244 9 259 9 271 18 288 18 300 28 318 28 331 38"/>
+          <g fill="none" stroke="#f4faff" strokeOpacity=".17" strokeWidth=".42" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M1 3 14 8 27 8 40 15 54 15 68 24 82 24"/>
+            <path d="M143 48 156 39 170 39 184 30 198 30 212 20 226 20"/>
+            <path d="M239 1 252 8 267 8 281 16 296 16 311 26 328 26 343 36 360 36"/>
           </g>
         </svg>
       </div>}
