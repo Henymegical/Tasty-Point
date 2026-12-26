@@ -16785,6 +16785,12 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 /* v93 — anchor the winter mobile rail at the physical bottom, remove its top line,
    and keep the header glass in the cool blue family. */
 @media (max-width: 760px) {
+  .redesigned-app.holiday-theme {
+    position: relative !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
   .redesigned-app.holiday-theme .app-body {
     position: absolute !important;
     inset: 0 !important;
