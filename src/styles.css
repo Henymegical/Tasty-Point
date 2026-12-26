@@ -17153,3 +17153,14 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     display: none !important;
   }
 }
+
+
+/* v0.1.28 — finer, quieter ice fractures in the winter header. */
+.redesigned-app.holiday-theme .winter-ice-cracks {
+  opacity: .34;
+}
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .winter-ice-cracks {
+    opacity: .26;
+  }
+}
