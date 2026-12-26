@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import MapView from './MapView.jsx';
 import { supabase } from '../lib.js';
+import { WINTER_GARLAND_SHAPES } from '../winter-garland.js';
 
 const activityLabels = {
   place_added: 'добавил мак',
@@ -258,7 +259,13 @@ function ratingAverage(rating) {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
-export default function AdminPanel({ onClose, holidayThemeEnabled = false, onHolidayThemeChange }) {
+export default function AdminPanel({
+  onClose,
+  holidayThemeEnabled = false,
+  onHolidayThemeChange,
+  garlandVariant = 1,
+  onGarlandVariantChange
+}) {
   const [tab, setTab] = useState('overview');
   const [holidayThemeSaving, setHolidayThemeSaving] = useState(false);
   const [holidayThemeError, setHolidayThemeError] = useState('');
@@ -323,6 +330,38 @@ export default function AdminPanel({ onClose, holidayThemeEnabled = false, onHol
       setHolidayThemeSaving(false);
     }
   }, [holidayThemeEnabled, onHolidayThemeChange]);
+
+  const updateGarlandVariant = useCallback(async nextValue => {
+    const nextVariant = Number(nextValue);
+    if (!Number.isInteger(nextVariant) || nextVariant < 1 || nextVariant > WINTER_GARLAND_SHAPES.length
+      || nextVariant === garlandVariant) return;
+    setHolidayThemeSaving(true);
+    setHolidayThemeError('');
+    try {
+      const { data: authData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = authData?.session?.access_token;
+      if (!token) throw new Error('Сессия закончилась. Войди в аккаунт заново.');
+      const response = await fetch('/api/global-theme', {
+        method: 'PUT',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        },
+        cache: 'no-store',
+        body: JSON.stringify({ garlandVariant: nextVariant })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Не удалось сохранить форму гирлянды.');
+      const savedVariant = Number(payload.garlandVariant);
+      onGarlandVariantChange?.(Number.isInteger(savedVariant) && savedVariant >= 1 && savedVariant <= 10
+        ? savedVariant : nextVariant);
+    } catch (themeError) {
+      setHolidayThemeError(themeError?.message || 'Не удалось сохранить форму гирлянды.');
+    } finally {
+      setHolidayThemeSaving(false);
+    }
+  }, [garlandVariant, onGarlandVariantChange]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -477,7 +516,44 @@ export default function AdminPanel({ onClose, holidayThemeEnabled = false, onHol
             {holidayThemeSaving && <div className="mzs-admin-holiday-saving">Сохраняем настройку…</div>}
             {holidayThemeError && <div className="mzs-admin-holiday-error">{holidayThemeError}</div>}
           </section>
-          <p className="mzs-admin-test-note">Изменение применяется ко всем открытым приложениям через синхронизацию Supabase и сохраняется после перезагрузки. Чтобы включить функцию в базе, один раз выполни <code>supabase/migrate-v31.sql</code> в SQL Editor.</p>
+
+          <section className="mzs-admin-card mzs-admin-garland-card">
+            <div className="mzs-admin-garland-heading">
+              <div>
+                <b>Изгиб гирлянды</b>
+                <p>Выбери одну из десяти форм. Она одновременно появится у всех пользователей.</p>
+              </div>
+              <span>Вариант {garlandVariant}</span>
+            </div>
+            <div className="mzs-admin-garland-grid" role="group" aria-label="Форма гирлянды">
+              {WINTER_GARLAND_SHAPES.map((shape, index) => (
+                <button
+                  type="button"
+                  key={shape.name}
+                  className={'mzs-admin-garland-option' + (garlandVariant === index + 1 ? ' is-active' : '')}
+                  aria-pressed={garlandVariant === index + 1}
+                  aria-label={'Вариант ' + (index + 1) + ': ' + shape.name}
+                  title={shape.name}
+                  onClick={() => updateGarlandVariant(index + 1)}
+                  disabled={holidayThemeSaving}
+                >
+                  <svg viewBox="0 0 1440 54" preserveAspectRatio="none" aria-hidden="true">
+                    <path d={shape.path}/>
+                    {shape.lightY.map((y, lightIndex) => (
+                      <circle key={lightIndex} cx={lightIndex * 180} cy={y} r="5"/>
+                    ))}
+                  </svg>
+                  <span className="mzs-admin-garland-option-label">
+                    <i>{index + 1}</i><b>{shape.name}</b>
+                  </span>
+                  {garlandVariant === index + 1 && <small>Выбрано для всех</small>}
+                </button>
+              ))}
+            </div>
+            {holidayThemeSaving && <div className="mzs-admin-holiday-saving">Сохраняем оформление для всех…</div>}
+            {holidayThemeError && <div className="mzs-admin-holiday-error">{holidayThemeError}</div>}
+          </section>
+          <p className="mzs-admin-test-note">Новогоднее оформление и форма гирлянды синхронизируются между всеми пользователями и сохраняются после перезагрузки. Для новых настроек один раз выполни <code>supabase/migrate-v32.sql</code> в SQL Editor.</p>
         </div>}
 
         {!loading && !error && data && tab === 'overview' && <>
