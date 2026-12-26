@@ -17119,3 +17119,17 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     display: none !important;
   }
 }
+
+
+/* v0.1.25 — anchor mini-profile name and presence to the same left edge beside the avatar. */
+.chat-mini-profile-identity > .chat-mini-profile-identity-copy {
+  align-items:flex-start !important;
+  text-align:left !important;
+}
+.chat-mini-profile-identity > .chat-mini-profile-identity-copy > b {
+  align-self:flex-start !important;
+  text-align:left !important;
+}
+.chat-mini-profile-identity > .chat-mini-profile-identity-copy > .chat-mini-profile-presence {
+  align-self:flex-start !important;
+}
