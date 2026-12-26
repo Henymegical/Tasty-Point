@@ -14290,6 +14290,19 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 .redesigned-app.holiday-theme .map-shell {
   isolation:isolate;
 }
+/* v0.1.26 — a restrained icy-blue wash sits beneath the winter haze and snowfall. */
+.redesigned-app.holiday-theme .map-shell::before {
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset:0;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 18% 24%, rgba(54,139,202,.16), transparent 58%),
+    radial-gradient(ellipse at 82% 78%, rgba(43,111,174,.13), transparent 62%),
+    linear-gradient(135deg, rgba(55,126,181,.10), rgba(32,83,137,.085) 56%, rgba(105,166,210,.075));
+  opacity:.72;
+}
 .redesigned-app.holiday-theme .map-shell::after {
   content:"";
   position:absolute;
