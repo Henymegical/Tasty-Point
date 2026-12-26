@@ -16945,3 +16945,32 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
         rgba(13,27,43,.76)) !important;
   }
 }
+
+
+/* v95 — finish the header bauble cord and simplify the nav rail edges. */
+
+/* The account bauble in the main header uses the same ice-white thread as participant baubles. */
+.redesigned-app.holiday-theme .topbar.brand-only > .topbar-account.winter-swing-bauble::before {
+  background: linear-gradient(180deg,
+    rgba(250,253,255,.96) 0%,
+    rgba(222,237,249,.92) 72%,
+    rgba(192,216,235,.86) 100%) !important;
+  box-shadow: 0 0 3px rgba(218,237,251,.22) !important;
+}
+
+/* Desktop: remove the hard vertical edge on the right side of the navigation container. */
+@media (min-width: 761px) {
+  .redesigned-app .nav-rail {
+    border-right: 0 !important;
+  }
+}
+
+/* Mobile: use a fine frosted-white top rim on the bottom navigation in both themes. */
+@media (max-width: 760px) {
+  .redesigned-app .nav-rail,
+  .redesigned-app .nav-rail:hover,
+  .redesigned-app.holiday-theme .nav-rail,
+  .redesigned-app.holiday-theme .nav-rail:hover {
+    border-top: 1px solid rgba(235,245,253,.46) !important;
+  }
+}
