@@ -16858,3 +16858,90 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
   -webkit-backdrop-filter: blur(24px) saturate(1.4) !important;
   backdrop-filter: blur(24px) saturate(1.4) !important;
 }
+
+
+/* v94 — quiet winter polish: pale suspension threads, neutral divider, shared group dot and mobile rail glow. */
+
+/* Participant baubles hang on soft ice-white threads, independent of profile colors. */
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
+.redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
+  background: linear-gradient(180deg,
+    rgba(250,253,255,.96) 0%,
+    rgba(222,237,249,.92) 72%,
+    rgba(192,216,235,.86) 100%) !important;
+  box-shadow: 0 0 3px rgba(218,237,251,.22) !important;
+}
+
+/* The separator is neutral frosted silver, not warm or rose tinted. */
+.redesigned-app.holiday-theme .nav-rail-section-divider {
+  background: linear-gradient(90deg,
+    transparent,
+    rgba(221,232,242,.30),
+    transparent) !important;
+}
+
+/* Remove the top highlight/radial wash from the participant card in winter mode.
+   Keep its frosted surface and quiet directional body tint. */
+.redesigned-app.holiday-theme .pair-panel {
+  background: linear-gradient(135deg,
+    rgba(75,106,132,.54),
+    rgba(22,37,54,.62)) !important;
+}
+.redesigned-app.holiday-theme .pair-panel::before {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+
+/* The group's color marker gets the winter version's clean pearl rim and subtle glow in both themes. */
+.redesigned-app .nav-rail-group-dot {
+  width: 8px !important;
+  height: 8px !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  box-shadow:
+    0 0 0 1.4px rgba(242,239,225,.88),
+    0 0 8px var(--group-color) !important;
+}
+.redesigned-app.holiday-theme .nav-rail-group-dot {
+  box-shadow:
+    0 0 0 1.4px rgba(242,239,225,.88),
+    0 0 8px var(--group-color) !important;
+}
+
+/* A broad, downward-fading blue glow rises from the upper rim of the mobile glass rail.
+   No border or pseudo-element is used, so the removed divider line stays removed. */
+@media (max-width: 760px) {
+  .redesigned-app .nav-rail,
+  .redesigned-app .nav-rail:hover {
+    background:
+      linear-gradient(180deg,
+        rgba(174,214,244,.17) 0%,
+        rgba(145,192,226,.09) 30%,
+        rgba(75,122,159,.025) 66%,
+        transparent 100%),
+      radial-gradient(ellipse 118% 74% at 50% 0%,
+        rgba(163,207,239,.20),
+        transparent 78%),
+      linear-gradient(112deg,
+        rgba(25,45,59,.72),
+        rgba(13,27,43,.76)) !important;
+  }
+  .redesigned-app.holiday-theme .nav-rail,
+  .redesigned-app.holiday-theme .nav-rail:hover {
+    background:
+      linear-gradient(180deg,
+        rgba(190,224,248,.19) 0%,
+        rgba(153,202,237,.10) 31%,
+        rgba(78,129,169,.025) 68%,
+        transparent 100%),
+      radial-gradient(ellipse 118% 76% at 50% 0%,
+        rgba(177,218,246,.22),
+        transparent 79%),
+      linear-gradient(112deg,
+        rgba(25,45,59,.72),
+        rgba(13,27,43,.76)) !important;
+  }
+}
