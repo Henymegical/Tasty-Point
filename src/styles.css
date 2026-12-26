@@ -16436,3 +16436,51 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     rotate: 0deg !important;
   }
 }
+
+
+/* v91 — stretch the existing rail edge to the viewport and lower mobile bauble cord anchors slightly. */
+
+/* Reuse the existing rail highlight as its only top edge; do not add another border or inset stroke. */
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .nav-rail {
+    border-top-color: transparent !important;
+    box-shadow: 0 -8px 26px rgba(0,0,0,.25) !important;
+  }
+  .redesigned-app.holiday-theme .nav-rail::after {
+    content: "" !important;
+    display: block !important;
+    position: absolute !important;
+    z-index: 3 !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: auto !important;
+    width: auto !important;
+    height: 1px !important;
+    transform: none !important;
+    opacity: 1 !important;
+    background: linear-gradient(90deg,
+      rgba(176,188,204,.34) 0%,
+      rgba(190,203,218,.42) 24%,
+      rgba(210,221,233,.48) 50%,
+      rgba(190,203,218,.42) 76%,
+      rgba(176,188,204,.34) 100%) !important;
+    box-shadow: none !important;
+    pointer-events: none !important;
+  }
+
+  /* In the compact panel the circle sits closer to the upper frame.
+     Bring the cord pivot down, without changing desktop geometry. */
+  .redesigned-app.holiday-theme .pair-bauble-hover-zone {
+    --ornament-drop: 7.5px !important;
+  }
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar {
+    --ornament-drop: 7.5px !important;
+  }
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
+    top: calc(0px - var(--ornament-drop)) !important;
+    height: calc(var(--ornament-drop) - 5px) !important;
+  }
+}
