@@ -17091,3 +17091,23 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
         rgba(13,27,43,.76)) !important;
   }
 }
+
+
+/* v98 — soften only the winter gradient on the mobile bottom navigation. */
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .nav-rail,
+  .redesigned-app.holiday-theme .nav-rail:hover {
+    background:
+      linear-gradient(180deg,
+        rgba(190,224,248,.09) 0%,
+        rgba(153,202,237,.045) 31%,
+        rgba(78,129,169,.01) 68%,
+        transparent 100%),
+      radial-gradient(ellipse 118% 76% at 50% 0%,
+        rgba(177,218,246,.10),
+        transparent 79%),
+      linear-gradient(112deg,
+        rgba(25,45,59,.72),
+        rgba(13,27,43,.76)) !important;
+  }
+}
