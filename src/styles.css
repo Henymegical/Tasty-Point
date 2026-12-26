@@ -17111,3 +17111,11 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
         rgba(13,27,43,.76)) !important;
   }
 }
+
+
+/* v99 — hide the winter mobile bottom rail while a place detail card is open. */
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme.place-card-open .nav-rail {
+    display: none !important;
+  }
+}
