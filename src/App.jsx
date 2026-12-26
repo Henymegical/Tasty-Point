@@ -3341,6 +3341,8 @@ function App() {
 
   const selectPlace = useCallback(id => {
     setSelectedId(id);
+    // On phones, selecting any place closes the expanded restaurant list in both themes.
+    if (window.matchMedia('(max-width: 760px)').matches) setShowMobilePlaces(false);
   }, []);
   const handleHistoryVisiblePlacesChange = useCallback(ids => {
     setHistoryVisiblePlaceIds(ids ? new Set(ids) : null);
