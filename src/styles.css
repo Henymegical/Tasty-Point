@@ -16974,3 +16974,66 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
     border-top: 1px solid rgba(235,245,253,.46) !important;
   }
 }
+
+
+/* v96 — shorten mobile ornament cords and keep winter lighting inside winter mode. */
+
+/* On compact participant cards, stop the thread at the top of the metal eyelet.
+   The 4px length matches the short account-bauble thread in the mobile header. */
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar::before,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.mine::before,
+  .redesigned-app.holiday-theme .pair-panel .pair-person-avatar.profile-avatar.friend::before {
+    top: -10.5px !important;
+    height: 4px !important;
+    background: linear-gradient(180deg,
+      rgba(250,253,255,.96),
+      rgba(222,237,249,.92)) !important;
+    box-shadow: none !important;
+  }
+}
+
+/* The right-side rail seam came from its horizontal drop shadow, not only its border. */
+@media (min-width: 761px) {
+  .redesigned-app .nav-rail {
+    border-right: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
+/* Restore the neutral graphite rail in the standard theme; blue glow belongs to winter mode only. */
+@media (max-width: 760px) {
+  .redesigned-app:not(.holiday-theme) .nav-rail,
+  .redesigned-app:not(.holiday-theme) .nav-rail:hover {
+    background:
+      linear-gradient(180deg,
+        rgba(255,255,255,.035) 0%,
+        rgba(255,255,255,.012) 38%,
+        transparent 100%),
+      linear-gradient(112deg,
+        rgba(35,40,52,.58) 0%,
+        rgba(25,29,40,.54) 48%,
+        rgba(12,15,23,.58) 100%) !important;
+  }
+}
+
+/* Slightly calm the main header surface without dimming its text or controls. */
+.redesigned-app:not(.holiday-theme) .topbar,
+.redesigned-app:not(.holiday-theme) .topbar:hover {
+  background:
+    radial-gradient(78% 180% at 16% 0%, rgba(230,93,80,.085), transparent 66%),
+    linear-gradient(112deg,
+      rgba(39,43,56,.76) 0%,
+      rgba(26,30,42,.71) 48%,
+      rgba(15,19,28,.76) 100%) !important;
+}
+.redesigned-app.holiday-theme .topbar.brand-only,
+.redesigned-app.holiday-theme .topbar.brand-only:hover {
+  background:
+    radial-gradient(76% 180% at 16% 0%, rgba(147,198,233,.18), transparent 68%),
+    radial-gradient(34% 150% at 91% 0%, rgba(105,164,207,.10), transparent 74%),
+    linear-gradient(112deg,
+      rgba(26,50,70,.66) 0%,
+      rgba(21,41,61,.62) 48%,
+      rgba(10,24,40,.68) 100%) !important;
+}
