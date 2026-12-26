@@ -17146,3 +17146,10 @@ body .stats-personal-backdrop .stats-personal-popup .stats-personal-charts
 .chat-mini-profile-identity > .chat-mini-profile-identity-copy > .chat-mini-profile-presence {
   align-self:flex-start !important;
 }
+
+/* v0.1.27 — keep the winter phone bottom rail hidden while choosing a map point. */
+@media (max-width: 760px) {
+  .redesigned-app.holiday-theme.is-picking .nav-rail {
+    display: none !important;
+  }
+}
